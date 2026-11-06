@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "id": "SYNTHETIC_WORLD",
+  "name": "Scenario tecnico sintetico — NON storico",
+  "reference_date": "2000-01-01",
+  "scenario_kind": "synthetic_fixture",
+  "geography_convention": "Due Stati e tre province inventati. Adiacenze astratte terrestri, senza geometrie o confini reali. Non rappresenta il mondo completo.",
+  "sources": [
+    {
+      "id": "FIXTURE",
+      "title": "Fixture tecnica originale",
+      "reference": "design/specs/SCENARIO_DATA.md"
+    }
+  ],
+  "countries": [
+    {
+      "id": "ALBA",
+      "name": "Alba",
+      "playable": true,
+      "reference_government": {
+        "kind": "parliamentary_republic",
+        "label": "Repubblica parlamentare sintetica"
+      },
+      "currency_id": "SOL",
+      "capital_province_id": "ALBA_NORD",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "BRUMA",
+      "name": "Bruma",
+      "playable": true,
+      "reference_government": {
+        "kind": "presidential_republic",
+        "label": "Repubblica presidenziale sintetica"
+      },
+      "currency_id": "LUNA",
+      "capital_province_id": "BRUMA_CENTRO",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "central_banks": [
+    {
+      "id": "BANK_SOL",
+      "name": "Banca di Alba",
+      "member_country_ids": [
+        "ALBA"
+      ],
+      "mandate": "Mandato sintetico, non simula ancora politica monetaria.",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "BANK_LUNA",
+      "name": "Banca di Bruma",
+      "member_country_ids": [
+        "BRUMA"
+      ],
+      "mandate": "Mandato sintetico, non simula ancora politica monetaria.",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "currencies": [
+    {
+      "id": "SOL",
+      "name": "Sol",
+      "central_bank_id": "BANK_SOL",
+      "minor_unit_digits": 2,
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "LUNA",
+      "name": "Luna",
+      "central_bank_id": "BANK_LUNA",
+      "minor_unit_digits": 2,
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "resources": [
+    {
+      "id": "GRAIN",
+      "name": "Cereali",
+      "unit": "tonnellate",
+      "category": "food",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "ENERGY",
+      "name": "Energia",
+      "unit": "MWh",
+      "category": "energy",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "FLOUR",
+      "name": "Farina",
+      "unit": "tonnellate",
+      "category": "intermediate",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "infrastructure_types": [
+    {
+      "id": "MILL",
+      "name": "Mulino",
+      "capacity_unit": "lotti/giorno",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "id": "MILLING",
+      "name": "Macinazione",
+      "inputs": [
+        {
+          "resource_id": "GRAIN",
+          "amount": 1
+        },
+        {
+          "resource_id": "ENERGY",
+          "amount": 0.1
+        }
+      ],
+      "outputs": [
+        {
+          "resource_id": "FLOUR",
+          "amount": 0.8
+        }
+      ],
+      "required_infrastructure_ids": [
+        "MILL"
+      ],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "provinces": [
+    {
+      "id": "ALBA_NORD",
+      "name": "Alba Nord",
+      "sovereign_country_id": "ALBA",
+      "controller_country_id": "ALBA",
+      "population": 100000,
+      "adjacent_province_ids": [
+        "ALBA_SUD"
+      ],
+      "stocks": [
+        {
+          "resource_id": "GRAIN",
+          "amount": 100
+        },
+        {
+          "resource_id": "ENERGY",
+          "amount": 50
+        }
+      ],
+      "infrastructure": [
+        {
+          "infrastructure_id": "MILL",
+          "capacity": 5
+        }
+      ],
+      "production": [
+        {
+          "recipe_id": "MILLING",
+          "batches_per_day_capacity": 5
+        }
+      ],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "ALBA_SUD",
+      "name": "Alba Sud",
+      "sovereign_country_id": "ALBA",
+      "controller_country_id": "ALBA",
+      "population": 50000,
+      "adjacent_province_ids": [
+        "ALBA_NORD",
+        "BRUMA_CENTRO"
+      ],
+      "stocks": [],
+      "infrastructure": [],
+      "production": [],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "BRUMA_CENTRO",
+      "name": "Bruma Centro",
+      "sovereign_country_id": "BRUMA",
+      "controller_country_id": "BRUMA",
+      "population": 80000,
+      "adjacent_province_ids": [
+        "ALBA_SUD"
+      ],
+      "stocks": [
+        {
+          "resource_id": "GRAIN",
+          "amount": 80
+        }
+      ],
+      "infrastructure": [],
+      "production": [],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ]
+}

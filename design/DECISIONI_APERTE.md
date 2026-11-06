@@ -34,3 +34,7 @@ Vedere [Specifiche di governo e campagna](specs/GOVERNO_E_CAMPAGNA.md) per i flu
 ## Ordine consigliato
 
 Le decisioni 1–4 sono recepite e le specifiche funzionali di governo/campagna sono state prodotte. Il prossimo passo è concordare 5–7 e preparare i contratti dati prima di costruire scenario ed economia. Le decisioni successive vanno chiuse prima dei rispettivi moduli, evitando default silenziosi.
+
+## Avanzamento tecnico: contratti dati v1
+
+Sono disponibili schema, validatore, test, audit di sola lettura e una fixture sintetica in [SCENARIO_DATA.md](specs/SCENARIO_DATA.md). Questo completa il primo contratto tecnico, non l'approvazione delle scelte 5–7 né il popolamento storico globale. Il prossimo incremento tecnico è il motore deterministico e la persistenza su fixture, mantenendo esplicite le scelte di scenario ancora aperte.
