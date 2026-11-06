@@ -42,7 +42,9 @@ def main(argv=None):
             'rng_draws': resumed['rng']['draws'],
             'next_draw_verified': actual_draw,
             'resume_matches_continuous': True,
-            'note': 'Diagnostica del motore: nessuna economia o campagna completa simulata.',
+            'production_micro_units': resumed['production']['stocks'],
+            'total_batches': resumed['production']['batches'],
+            'note': 'Produzione su fixture sintetica; niente mercati, politica o campagna completa.',
         }, ensure_ascii=False, indent=2))
         return 0
     except (OSError, ValueError) as error:

@@ -1,4 +1,4 @@
-"""Pure deterministic foundation. No economic/political simulation yet."""
+"""Deterministic clock and daily production; no markets or political simulation."""
 from copy import deepcopy
 from datetime import date, timedelta
 
@@ -8,10 +8,12 @@ from tools.validate_scenario import (
     ROOT, initialize_country_control, load_json, validate_scenario,
 )
 
+from engine.production import initialize_production, run_production_day, validate_production
+
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v1.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v2.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -51,6 +53,7 @@ def validate_state(state):
         errors.append('clock.days_elapsed: date outside supported calendar')
     if state['rng']['draws'] == 0 and state['rng']['state'] != state['rng']['initial_seed']:
         errors.append('rng.state: must equal seed before first draw')
+    errors.extend(validate_production(state))
     return errors
 
 
@@ -64,8 +67,9 @@ def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
     state = {
-        'schema_version': 1,
-        'engine_version': 'foundation-1',
+        'schema_version': 2,
+        'engine_version': 'production-1',
+        'production': initialize_production(scenario),
         'scenario': deepcopy(scenario),
         'control': control,
         'clock': {'date': scenario['reference_date'], 'days_elapsed': 0,
@@ -100,10 +104,13 @@ def _advance_days_in_place(state, days):
         new_date = date.fromisoformat(state['clock']['date']) + timedelta(days=days)
     except (OverflowError, ValueError) as error:
         raise ValueError('Requested advance exceeds supported calendar') from error
-    state['clock']['date'] = new_date.isoformat()
-    state['clock']['days_elapsed'] += days
-    # No artificial events, resource updates or random draws just to fill a tick.
-    # Future daily systems must run here in an explicitly versioned order.
+    # Preflight above avoids partial dispatch even on calendar overflow.
+    for _ in range(days):
+        state['clock']['date'] = (date.fromisoformat(state['clock']['date'])
+                                  + timedelta(days=1)).isoformat()
+        run_production_day(state)
+        state['clock']['days_elapsed'] += 1
+    assert state['clock']['date'] == new_date.isoformat()
 
 
 def step_days(state, days=1):

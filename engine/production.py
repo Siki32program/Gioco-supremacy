@@ -1,0 +1,137 @@
+"""Daily whole-batch production with exact integer micro-units.
+
+All recipes reserve opening stocks in stable ID order. Outputs become available
+only after all reservations: no same-day cascade or resource creation loops.
+"""
+from fractions import Fraction
+
+SCALE = 1_000_000
+
+
+def units(value):
+    scaled = Fraction(str(value)) * SCALE
+    if scaled < 0 or scaled.denominator != 1:
+        raise ValueError('Production quantities require at most six decimal places')
+    return int(scaled)
+
+
+def whole_capacity(value):
+    # First production model intentionally supports whole batches, not partial ones.
+    return units(value) // SCALE
+
+
+def initialize_production(scenario):
+    resources = sorted(item['id'] for item in scenario['resources'])
+    infra = {item['id']: item for item in scenario['infrastructure_types']}
+    recipes = {item['id']: item for item in scenario['recipes']}
+    for recipe in recipes.values():
+        for item in recipe['inputs'] + recipe['outputs']:
+            units(item['amount'])
+    result = {'scale': SCALE, 'stocks': {}, 'consumed': {}, 'produced': {},
+              'batches': {}, 'last_day_batches': {}}
+    for province in sorted(scenario['provinces'], key=lambda item: item['id']):
+        pid = province['id']
+        stocks = {rid: 0 for rid in resources}
+        for stock in province['stocks']:
+            stocks[stock['resource_id']] = units(stock['amount'])
+        result['stocks'][pid] = stocks
+        for key in ('consumed', 'produced'):
+            result[key][pid] = {rid: 0 for rid in resources}
+        for key in ('batches', 'last_day_batches'):
+            result[key][pid] = {item['recipe_id']: 0 for item in province['production']}
+        for installation in province['infrastructure']:
+            units(installation['capacity'])
+        for line in province['production']:
+            whole_capacity(line['batches_per_day_capacity'])
+            for iid in recipes[line['recipe_id']]['required_infrastructure_ids']:
+                if infra[iid]['capacity_unit'] != 'lotti/giorno':
+                    raise ValueError(f'{iid}: production v1 requires infrastructure unit lotti/giorno')
+    return result
+
+
+def run_production_day(state):
+    """Internal dispatcher stage: mutate only the caller-owned copied state."""
+    scenario, economy = state['scenario'], state['production']
+    recipes = {item['id']: item for item in scenario['recipes']}
+    for province in sorted(scenario['provinces'], key=lambda item: item['id']):
+        pid = province['id']
+        available = economy['stocks'][pid].copy()
+        remaining = {item['infrastructure_id']: whole_capacity(item['capacity'])
+                     for item in province['infrastructure']}
+        incoming = {rid: 0 for rid in available}
+        for line in sorted(province['production'], key=lambda item: item['recipe_id']):
+            rid = line['recipe_id']
+            recipe = recipes[rid]
+            count = whole_capacity(line['batches_per_day_capacity'])
+            for iid in recipe['required_infrastructure_ids']:
+                count = min(count, remaining.get(iid, 0))
+            for item in recipe['inputs']:
+                count = min(count, available[item['resource_id']] // units(item['amount']))
+            economy['last_day_batches'][pid][rid] = count
+            economy['batches'][pid][rid] += count
+            for iid in recipe['required_infrastructure_ids']:
+                remaining[iid] -= count
+            for item in recipe['inputs']:
+                resource = item['resource_id']
+                quantity = units(item['amount']) * count
+                available[resource] -= quantity
+                economy['consumed'][pid][resource] += quantity
+            for item in recipe['outputs']:
+                resource = item['resource_id']
+                quantity = units(item['amount']) * count
+                incoming[resource] += quantity
+                economy['produced'][pid][resource] += quantity
+        economy['stocks'][pid] = {rid: available[rid] + incoming[rid] for rid in available}
+
+
+def validate_production(state):
+    """Reconcile cumulative recipe batches, ledger and stocks, without replay."""
+    try:
+        initial = initialize_production(state['scenario'])
+    except ValueError as error:
+        return [str(error)]
+    actual = state['production']
+    errors = []
+    if type(actual['scale']) is not int or actual['scale'] != SCALE:
+        errors.append('production.scale: expected integer micro-unit scale')
+    recipes = {item['id']: item for item in state['scenario']['recipes']}
+    for key in ('stocks', 'consumed', 'produced', 'batches', 'last_day_batches'):
+        if set(actual[key]) != set(initial[key]):
+            errors.append(f'production.{key}: province IDs mismatch')
+            continue
+        for pid, expected_map in initial[key].items():
+            if set(actual[key][pid]) != set(expected_map):
+                errors.append(f'production.{key}.{pid}: resource/recipe IDs mismatch')
+            if any(type(n) is not int or n < 0 for n in actual[key][pid].values()):
+                errors.append(f'production.{key}.{pid}: expected nonnegative integers')
+    if errors:
+        return errors
+    days = state['clock']['days_elapsed']
+    for province in state['scenario']['provinces']:
+        pid = province['id']
+        consumed = {rid: 0 for rid in initial['stocks'][pid]}
+        produced = consumed.copy()
+        last_infra = {item['infrastructure_id']: 0 for item in province['infrastructure']}
+        total_infra = last_infra.copy()
+        for line in province['production']:
+            rid = line['recipe_id']
+            total, last = actual['batches'][pid][rid], actual['last_day_batches'][pid][rid]
+            limit = whole_capacity(line['batches_per_day_capacity'])
+            if total > days * limit or last > min(total, limit) or (days == 0 and last):
+                errors.append(f'production.batches.{pid}.{rid}: exceeds elapsed capacity')
+            for iid in recipes[rid]['required_infrastructure_ids']:
+                last_infra[iid] = last_infra.get(iid, 0) + last
+                total_infra[iid] = total_infra.get(iid, 0) + total
+            for direction, target in (('inputs', consumed), ('outputs', produced)):
+                for item in recipes[rid][direction]:
+                    target[item['resource_id']] += units(item['amount']) * total
+        for installation in province['infrastructure']:
+            iid, capacity = installation['infrastructure_id'], whole_capacity(installation['capacity'])
+            if last_infra[iid] > capacity or total_infra[iid] > capacity * days:
+                errors.append(f'production.{pid}.{iid}: shared infrastructure capacity exceeded')
+        for rid, opening in initial['stocks'][pid].items():
+            if (actual['consumed'][pid][rid] != consumed[rid]
+                    or actual['produced'][pid][rid] != produced[rid]
+                    or actual['stocks'][pid][rid] != opening - consumed[rid] + produced[rid]):
+                errors.append(f'production.{pid}.{rid}: stock/recipe ledger mismatch')
+    return errors
