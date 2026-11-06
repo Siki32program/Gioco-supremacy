@@ -1,0 +1,26 @@
+# Dati di gioco – Fase 2 (anno 2000)
+
+## File
+- `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
+- `countries_2000.json` – tutti i 217 territori della Banca Mondiale, normalizzati.
+- `game/paesi_2000.json` – **193 stati sovrani**, dati pronti per il motore di gioco.
+
+## Come rigenerare
+    python3 tools/build_data.py        # scarica i dati grezzi
+    python3 tools/build_game_data.py   # produce i dati di gioco
+
+## Struttura di un paese (game/paesi_2000.json)
+- `dati_grezzi_2000`: valori reali (o stimati, vedi `campi_stimati`).
+- `indicatori_gioco`: i 10 indicatori di gioco su scala 0–100.
+- `indice_stabilita`: media dei 10 indicatori.
+- `difficolta_proposta`: Facile / Medio / Difficile, per tercili dell'indice.
+- `giocabile_inizio`: true per i 20 paesi giocabili.
+- `forma_governo_reale_2000`: solo per i 20 giocabili (classificazione manuale).
+
+## Limiti noti
+1. **Valori mancanti**: stimati con la mediana regionale. I campi stimati sono elencati in `campi_stimati`.
+2. **Taiwan e Città del Vaticano** non sono nel dataset della Banca Mondiale: da aggiungere a mano.
+3. **Forma di governo reale** è classificata a mano solo per i 20 giocabili. Per gli altri 173 paesi resta `null` (da completare).
+4. **Indicatori non disponibili** nella Banca Mondiale: l'indicatore "sicurezza" usa gli omicidi per 100.000 abitanti, con copertura incompleta.
+5. **Partiti parlamentari** (5 per paese) non sono ancora definiti: saranno nella Fase 4.
+6. Le formule di normalizzazione sono **proposte di bilanciamento**, da tarare in fase di test.

@@ -1,0 +1,36 @@
+# Decisioni aperte dopo le risposte del committente
+
+Riferimento: GDD v0.3, 6 novembre 2026. Queste domande non rimettono in discussione single player, profondità globale, province, filiere, valute, autonomia dei ministri o velocità già scelte. Servono prima di implementare i sistemi interessati; non tutte bloccano le fondazioni tecniche.
+
+## Decisioni risolte
+
+1. **Prerogative:** guerra, trattati, nomine e riforme costituzionali decise dal sovrano senza voto parlamentare.
+2. **Primo ministro:** nominato liberamente dal sovrano; la fiducia preventiva non può bloccare le nomine.
+3. **Nuovo trono:** invito diplomatico; punteggio personale più alto aumenta l'interesse degli Stati.
+4. **AI:** approvate regole/contabilità comuni senza bonus nascosti e separazione fra difficoltà strutturale e competenza della leadership.
+
+Vedere [Specifiche di governo e campagna](specs/GOVERNO_E_CAMPAGNA.md) per i flussi proposti e i futuri casi di accettazione.
+
+## Dettagli istituzionali residui (non riaprono le decisioni sopra)
+
+- Procedura per tasse/bilancio/leggi ordinarie; potere di scioglimento e revoca del primo ministro.
+- Sfiducia successiva, partiti, durata legislatura, sistema elettorale e coalizioni.
+- Formula del punteggio personale, idoneità degli Stati ospitanti, condizioni degli inviti, esilio e termine della campagna senza trono.
+
+## Prima delle specifiche di scenario ed economia
+
+5. Geografia semplificata: elenco degli Stati coerente con il 2000 o convenzione alternativa esplicita? Granularità provinciale uniforme o adattata a dimensione/strategia? Quali paesi selezionabili?
+6. Prima lista di risorse/ricette e infrastrutture; attori privati/pubblici; modello di mercato e trasporto. Definire un catalogo iniziale gestibile senza eliminare la profondità globale.
+7. Euro e altre unioni monetarie, autonomia della banca centrale e poteri monetari del sovrano; tipologia di debito, creditori e ristrutturazione.
+8. Autonomia ministeriale: budget e materie delegabili, preavvisi, conflitti con il primo ministro e costi di revoca. Quanto sono visibili fedeltà e intrighi?
+
+## Prima della campagna completa
+
+9. Accettare/modificare la proposta di guerre a durata variabile, occupazioni separate e rinvio dell'impiego nucleare operativo; ruolo dell'aviazione.
+10. Definire soglie di crisi, risposta al golpe, condizioni finali di sconfitta e regole di trasferimento del controllo.
+11. Salvataggi: frequenza, slot, esportazione/importazione. Precisione temporale: valori fissi entro gli intervalli 1x e 2x già previsti.
+12. Fra bilancio, ministri, parlamento, diplomazia e guerra, quali attività devono dominare il tempo del giocatore? La centralità congiunta di governo e strategia globale è già confermata.
+
+## Ordine consigliato
+
+Le decisioni 1–4 sono recepite e le specifiche funzionali di governo/campagna sono state prodotte. Il prossimo passo è concordare 5–7 e preparare i contratti dati prima di costruire scenario ed economia. Le decisioni successive vanno chiuse prima dei rispettivi moduli, evitando default silenziosi.
