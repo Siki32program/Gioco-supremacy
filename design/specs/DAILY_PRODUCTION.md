@@ -78,3 +78,7 @@ Non implementati: raccolti/estrazione primaria, trasporti, commercio, domanda, p
 ## Prossimo incremento consigliato
 
 Un pannello diagnostico minimo per osservare tempo, scorte, capacità e consuntivi, con comandi di pausa/velocità e salvataggio: rendere visibile e verificabile il ciclo esistente prima di aggiungere prezzi o scambi. L'architettura browser e il collegamento a questo riferimento Python devono essere espliciti, senza URL localhost nel codice destinato al browser. Poi trasporto/trasferimenti con contabilità conservativa, secondo una specifica dedicata.
+
+### Aggiornamento successivo
+
+Il pannello diagnostico è ora implementato: vedere [DIAGNOSTIC_UI.md](DIAGNOSTIC_UI.md). Il motore produttivo e il formato stato v2 non vengono cambiati da questo adattatore.

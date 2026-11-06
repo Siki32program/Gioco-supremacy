@@ -46,3 +46,7 @@ Implementati stato versionato, calendario deterministico, pausa/velocità, RNG r
 ## Avanzamento tecnico: produzione giornaliera
 
 Implementati aggiornamento giornaliero, scorte provinciali, trasformazione input/output, limiti condivisi di capacità e contabilità cumulativa verificata. Vedere [DAILY_PRODUCTION.md](specs/DAILY_PRODUCTION.md). Il primo modello usa lotti interi e micro-unità, senza commercio, prezzi, estrazione primaria o bilancio. Queste sono convenzioni tecniche iniziali esplicite, non una scelta definitiva sul catalogo economico mondiale.
+
+## Avanzamento tecnico: osservatorio browser
+
+Disponibile il pannello diagnostico sullo scenario sintetico con controlli del tempo, scorte, consuntivi e salvataggio manuale locale/export/import. Vedere [DIAGNOSTIC_UI.md](specs/DIAGNOSTIC_UI.md). Non è una scelta definitiva dello stack browser per la campagna completa né del sistema di slot. Prossimo incremento proposto: trasporto provinciale conservativo.

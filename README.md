@@ -4,12 +4,13 @@ Progetto di gioco strategico geopolitico single player per browser, in italiano:
 
 ## Stato reale
 
-Il progetto contiene documentazione di design, contratti dati validati e un motore Python iniziale con tempo deterministico, produzione giornaliera e persistenza. **Non esiste ancora un'applicazione giocabile**, né un motore TypeScript o una procedura `npm` di avvio. Lo stack descritto nel GDD è una proposta.
+Il progetto contiene documentazione di design, contratti dati validati e un motore Python iniziale con tempo deterministico, produzione giornaliera e persistenza. **Non esiste ancora una campagna giocabile completa**. È disponibile un pannello diagnostico browser collegato al motore Python, senza build npm. Lo stack descritto nel GDD è una proposta.
 
 ## Da leggere
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
+- [Osservatorio browser](design/specs/DIAGNOSTIC_UI.md): pannello, API, sessioni, salvataggi e limiti.
 - [Produzione giornaliera e contabilità](design/specs/DAILY_PRODUCTION.md): input/output, capacità condivise, scorte e stato v2.
 - [Fondazioni motore e salvataggi](design/specs/ENGINE_FOUNDATION.md): calendario, pausa, velocità, RNG e persistenza deterministica.
 - [Contratti dati scenario v1](design/specs/SCENARIO_DATA.md): schema, validazione, fixture sintetica e audit del dataset precedente.
@@ -67,4 +68,14 @@ Dopo aver installato `requirements-dev.txt`:
 .venv/bin/python -m engine.demo --days 3650 --seed 42
 ```
 
-La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Non simula ancora mercati, prezzi, bilancio pubblico, politica o guerra.** Lo stato è ora v2: i checkpoint foundation-1 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza è locale su file; autosalvataggio browser e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Non simula ancora mercati, prezzi, bilancio pubblico, politica o guerra.** Lo stato è ora v2: i checkpoint foundation-1 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+
+## Osservatorio nel browser
+
+```sh
+.venv/bin/python -m web.server --port 8000
+```
+
+Aprire la porta 8000 o la live preview. Il pannello consente pausa/velocità, avanzamento manuale, osservazione di province/scorte/produzione, uno slot manuale nel browser ed export/import JSON. Nessuna dipendenza frontend o risorsa remota.
+
+**Sessioni temporanee in memoria:** il riavvio del server o un'ora di inattività perde lo stato non salvato. Esportare il file per un backup durabile. La fixture è sintetica, non è la campagna globale; il server diagnostico non è destinato a hosting pubblico di produzione. Consultare [limiti e funzionamento](design/specs/DIAGNOSTIC_UI.md).

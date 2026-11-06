@@ -21,13 +21,17 @@ def _require(state):
         raise ValueError('Invalid saved state:\n' + '\n'.join(errors))
 
 
-def save_game(state, path):
-    """Validate before writing; replace destination atomically in same directory."""
+def encode_save(state):
+    """Portable envelope bytes shared by file saves and browser export."""
     _require(state)
     payload = _canonical(state)
     envelope = {'save_version': 1, 'checksum_algorithm': 'sha256',
                 'checksum': hashlib.sha256(payload).hexdigest(), 'state': state}
-    encoded = _canonical(envelope) + b'\n'
+    return _canonical(envelope) + b'\n'
+
+def save_game(state, path):
+    """Validate before writing; replace destination atomically in same directory."""
+    encoded = encode_save(state)
     path = Path(path)
     temporary = None
     try:
@@ -45,7 +49,11 @@ def save_game(state, path):
 
 
 def load_game(path):
-    envelope = load_json(path)
+    return decode_save(load_json(path))
+
+
+def decode_save(envelope):
+    """Validate an already parsed envelope; caller owns the returned state."""
     expected = {'save_version', 'checksum_algorithm', 'checksum', 'state'}
     if not isinstance(envelope, dict) or set(envelope) != expected:
         raise ValueError('Invalid save envelope')

@@ -1,0 +1,182 @@
+import copy
+import http.cookiejar
+import json
+import threading
+import unittest
+from urllib.error import HTTPError
+from urllib.request import Request, build_opener, HTTPCookieProcessor
+from unittest.mock import patch
+
+from engine.core import create_state
+from engine.persistence import encode_save
+from tools.validate_scenario import parse_json
+from web.server import DiagnosticServer, Handler
+
+
+class BrowserAdapterTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.logging = patch.object(Handler, 'log_message')
+        cls.logging.start()
+        cls.server = DiagnosticServer(('127.0.0.1', 0))
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f'http://127.0.0.1:{cls.server.server_port}'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+        cls.logging.stop()
+
+    def setUp(self):
+        self.jar = http.cookiejar.CookieJar()
+        self.client = build_opener(HTTPCookieProcessor(self.jar))
+
+    def call(self, path='/api/state', body=None, headers=None, client=None):
+        h = {'Content-Type': 'application/json', 'X-Regno-Client': 'diagnostic-v1'}
+        h.update(headers or {})
+        data = body.encode() if isinstance(body, str) else json.dumps(body).encode() if body is not None else None
+        request = Request(self.base + path, data=data, headers=h)
+        try:
+            response = (client or self.client).open(request, timeout=5)
+        except HTTPError as error:
+            response = error
+        with response:
+            raw = response.read().decode()
+            return response.status, raw, response.headers
+
+    def state(self):
+        return json.loads(self.call()[1])
+
+    def command(self, **body):
+        status, raw, _ = self.call('/api/command', body)
+        self.assertEqual(status, 200, raw)
+        return json.loads(raw)
+
+    def test_assets_allowlist_and_security_headers(self):
+        for path in ('/', '/style.css', '/app.js'):
+            status, raw, headers = self.call(path)
+            self.assertEqual(status, 200)
+            self.assertIn('no-store', headers['Cache-Control'])
+            self.assertEqual(headers['X-Content-Type-Options'], 'nosniff')
+            self.assertNotIn('X-Frame-Options', headers)  # Preview iframe must work.
+            self.assertTrue(raw)
+        self.assertEqual(self.call('/../engine/core.py')[0], 404)
+        self.assertEqual(self.call('/data/scenarios/synthetic-v1.json')[0], 404)
+
+    def test_frontend_calls_same_origin_and_has_no_external_dependencies(self):
+        script = self.call('/app.js')[1]
+        self.assertNotIn('localhost', script)
+        self.assertNotIn('127.0.0.1', script)
+        self.assertNotIn('innerHTML', script)
+        html = self.call('/')[1]
+        self.assertIn('lang="it"', html)
+        self.assertIn('Scenario sintetico', html)
+        self.assertIn('aria-live="polite"', html)
+
+    def test_paused_initial_state_and_session_cookie(self):
+        status, raw, headers = self.call()
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(raw)['clock']['paused'])
+        self.assertIn('HttpOnly', headers['Set-Cookie'])
+        self.assertIn('SameSite=Strict', headers['Set-Cookie'])
+
+    def test_sessions_are_isolated(self):
+        self.command(action='step', days=1)
+        other = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.assertEqual(json.loads(self.call(client=other)[1])['clock']['days_elapsed'], 0)
+        self.assertEqual(self.state()['clock']['days_elapsed'], 1)
+
+    def test_session_header_works_without_cookies_in_embedded_preview(self):
+        cookie_free = build_opener()
+        status, _, headers = self.call(client=cookie_free)
+        token = headers['X-Regno-Session']
+        self.assertEqual(status, 200)
+        status, _, _ = self.call('/api/command', {'action':'step','days':1},
+                                  {'X-Regno-Session':token}, client=cookie_free)
+        self.assertEqual(status, 200)
+        state = json.loads(self.call(headers={'X-Regno-Session':token}, client=cookie_free)[1])
+        self.assertEqual(state['clock']['days_elapsed'], 1)
+
+    def test_step_updates_production_and_reset(self):
+        state = self.command(action='step', days=1)
+        self.assertEqual(state['production']['stocks']['ALBA_NORD']['FLOUR'], 4000000)
+        reset = self.command(action='reset')
+        self.assertEqual(reset['clock']['days_elapsed'], 0)
+        self.assertEqual(reset['production']['stocks']['ALBA_NORD']['FLOUR'], 0)
+
+    def test_speed_and_real_time_tick(self):
+        self.command(action='speed', speed=3)
+        self.command(action='pause', paused=False)
+        state = self.command(action='tick', elapsed_ms=1000)
+        self.assertEqual(state['clock']['days_elapsed'], 1)
+        status, _, _ = self.call('/api/command', {'action':'step','days':1})
+        self.assertEqual(status, 400)
+        self.command(action='pause', paused=True)
+        frozen = self.command(action='tick', elapsed_ms=1000)
+        self.assertEqual(frozen['clock']['days_elapsed'], 1)
+
+    def test_command_limits_preserve_state(self):
+        before = self.state()
+        for body in ({'action':'step','days':31}, {'action':'step','days':True},
+                     {'action':'tick','elapsed_ms':2001}, {'action':'speed','speed':0},
+                     {'action':'pause','paused':'yes'}, {'action':'reset','extra':1}):
+            self.assertEqual(self.call('/api/command', body)[0], 400)
+            self.assertEqual(self.state(), before)
+
+    def test_custom_header_required(self):
+        self.assertEqual(self.call('/api/command', {'action':'reset'}, {'X-Regno-Client':''})[0], 403)
+
+    def test_origin_checks(self):
+        self.assertEqual(self.call('/api/command', {'action':'reset'}, {'Origin':'https://untrusted.example'})[0], 403)
+        self.assertEqual(self.call('/api/command', {'action':'reset'}, {'Origin':self.base})[0], 200)
+        # Proxied preview hosts are accepted without a hardcoded development allowlist.
+        self.assertEqual(self.call('/api/command', {'action':'reset'},
+                                  {'Host':'8000-preview.e2b.app', 'Origin':'https://8000-preview.e2b.app'})[0], 200)
+
+    def test_wrong_content_type_and_oversize(self):
+        self.assertEqual(self.call('/api/command', '{}', {'Content-Type':'text/plain'})[0], 415)
+        self.assertEqual(self.call('/api/command', 'x' * 1000001)[0], 413)
+
+    def test_malformed_duplicate_nonfinite_json(self):
+        for text in ('{', '[]', '{"action":"reset","action":"pause"}', '{"x":NaN}'):
+            self.assertEqual(self.call('/api/command', text)[0], 400)
+
+    def test_export_and_import_roundtrip(self):
+        expected = self.command(action='step', days=7)
+        exported = self.call('/api/export')[1]
+        self.command(action='step', days=20)
+        status, raw, _ = self.call('/api/import', exported)
+        self.assertEqual(status, 200, raw)
+        self.assertEqual(json.loads(raw), expected)
+        self.assertEqual(json.loads(self.call('/api/export')[1]), parse_json(exported))
+
+    def test_bad_import_is_atomic(self):
+        before = self.state()
+        envelope = json.loads(self.call('/api/export')[1])
+        envelope['state']['clock']['days_elapsed'] = 4
+        self.assertEqual(self.call('/api/import', envelope)[0], 400)
+        self.assertEqual(self.state(), before)
+
+    def test_other_scenario_import_is_rejected(self):
+        scenario = copy.deepcopy(self.server.scenario)
+        scenario['name'] = 'Different scenario'
+        raw = encode_save(create_state(scenario, 'ALBA')).decode()
+        self.assertEqual(self.call('/api/import', raw)[0], 400)
+
+    def test_expired_session_restarts_paused(self):
+        self.command(action='step', days=1)
+        token = next(iter(self.jar)).value
+        with self.server.lock:
+            self.server.sessions[token]['seen'] -= 3601
+        self.assertEqual(self.state()['clock']['days_elapsed'], 0)
+        self.assertTrue(self.state()['clock']['paused'])
+
+    def test_unknown_endpoint(self):
+        self.assertEqual(self.call('/api/unknown', {})[0], 404)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,164 @@
+"""Same-origin diagnostic UI for the reference Python engine. No external assets."""
+import argparse
+import json
+import secrets
+import threading
+import time
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
+from engine.persistence import decode_save, encode_save
+from tools.validate_scenario import ROOT, load_json, parse_json
+
+ASSETS = Path(__file__).parent / 'static'
+MAX_BODY = 1_000_000
+CLIENT_HEADER = 'diagnostic-v1'
+
+
+class DiagnosticServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address):
+        self.sessions = {}
+        self.lock = threading.RLock()
+        self.scenario = load_json(ROOT / 'data/scenarios/synthetic-v1.json')
+        super().__init__(address, Handler)
+
+    def session(self, cookie, explicit_token=None):
+        now = time.monotonic()
+        try:
+            parsed = SimpleCookie(cookie or '')
+            token = parsed['regno_session'].value if 'regno_session' in parsed else None
+        except Exception:
+            token = None
+        token = explicit_token or token
+        for key in list(self.sessions):
+            if now - self.sessions[key]['seen'] > 3600:
+                del self.sessions[key]
+        if token not in self.sessions:
+            if len(self.sessions) >= 128:
+                oldest = min(self.sessions, key=lambda key: self.sessions[key]['seen'])
+                del self.sessions[oldest]
+            token = secrets.token_urlsafe(32)
+            self.sessions[token] = {'state': create_state(self.scenario, 'ALBA', 42), 'seen': now}
+        self.sessions[token]['seen'] = now
+        return token, self.sessions[token]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, code, body, content_type='application/json; charset=utf-8', token=None):
+        self.send_response(code)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'")
+        if token:
+            self.send_header('X-Regno-Session', token)
+            self.send_header('Set-Cookie', f'regno_session={token}; HttpOnly; SameSite=Strict; Path=/')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def json_reply(self, code, value, token=None):
+        self.reply(code, json.dumps(value, ensure_ascii=False, allow_nan=False).encode(), token=token)
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path in ('/api/state', '/api/export'):
+            with self.server.lock:
+                token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
+                if path == '/api/export':
+                    self.reply(200, encode_save(session['state']), token=token)
+                else:
+                    self.json_reply(200, session['state'], token)
+            return
+        assets = {'/': ('index.html', 'text/html; charset=utf-8'),
+                  '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
+                  '/style.css': ('style.css', 'text/css; charset=utf-8')}
+        if path not in assets:
+            self.json_reply(404, {'error': 'Risorsa non trovata.'})
+            return
+        filename, kind = assets[path]
+        self.reply(200, (ASSETS / filename).read_bytes(), kind)
+
+    def do_POST(self):
+        # Custom header + strict same-origin checks: no CORS permission/preflight.
+        origin = self.headers.get('Origin')
+        try:
+            parsed = urlsplit(origin) if origin else None
+        except ValueError:
+            self.json_reply(403, {'error': 'Origine non valida.'})
+            return
+        if (self.headers.get('X-Regno-Client') != CLIENT_HEADER
+                or (parsed and (parsed.scheme not in ('http', 'https')
+                                or parsed.netloc != self.headers.get('Host')))):
+            self.json_reply(403, {'error': 'Richiesta non autorizzata da questa pagina.'})
+            return
+        if self.headers.get('Content-Type', '').split(';')[0].strip() != 'application/json':
+            self.json_reply(415, {'error': 'È richiesto JSON.'})
+            return
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= MAX_BODY:
+                self.json_reply(413, {'error': 'File o richiesta troppo grande (massimo 1 MB).'})
+                return
+            command = parse_json(self.rfile.read(length).decode('utf-8'))
+            if not isinstance(command, dict):
+                raise ValueError('Il comando deve essere un oggetto JSON.')
+            path = urlsplit(self.path).path
+            with self.server.lock:
+                token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
+                state = session['state']
+                if path == '/api/command':
+                    action = command.get('action')
+                    if action == 'pause' and set(command) == {'action', 'paused'}:
+                        result = set_paused(state, command['paused'])
+                    elif action == 'speed' and set(command) == {'action', 'speed'}:
+                        result = set_speed(state, command['speed'])
+                    elif action == 'tick' and set(command) == {'action', 'elapsed_ms'}:
+                        value = command['elapsed_ms']
+                        if type(value) is not int or not 0 <= value <= 2000:
+                            raise ValueError('Intervallo non valido: 0–2000 ms.')
+                        result = advance_elapsed(state, value)
+                    elif action == 'step' and set(command) == {'action', 'days'}:
+                        value = command['days']
+                        if type(value) is not int or not 1 <= value <= 30 or not state['clock']['paused']:
+                            raise ValueError('Avanzamento manuale: 1–30 giorni, solo in pausa.')
+                        result = step_days(state, value)
+                    elif action == 'reset' and set(command) == {'action'}:
+                        result = create_state(self.server.scenario, 'ALBA', 42)
+                    else:
+                        raise ValueError('Comando non riconosciuto.')
+                elif path == '/api/import':
+                    result = decode_save(command)
+                    # Bounded daily diagnostics, not an arbitrary scenario-hosting service.
+                    if result['scenario'] != self.server.scenario:
+                        raise ValueError('Questo pannello accetta soltanto la fixture sintetica inclusa.')
+                else:
+                    self.json_reply(404, {'error': 'Endpoint non trovato.'})
+                    return
+                session['state'] = result  # Commit only after successful validation.
+                self.json_reply(200, result, token)
+        except (ValueError, UnicodeError, OverflowError) as error:
+            self.json_reply(400, {'error': str(error)[:1000]})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--port', type=int, default=8000)
+    args = parser.parse_args()
+    server = DiagnosticServer(('0.0.0.0', args.port))
+    print(f'Pannello diagnostico disponibile sulla porta {server.server_port}', flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == '__main__':
+    main()
