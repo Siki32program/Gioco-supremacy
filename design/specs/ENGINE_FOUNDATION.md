@@ -1,5 +1,7 @@
 # Fondazioni del motore e persistenza — v1
 
+> Documento dell’incremento precedente: il motore corrente usa stato v2 e produzione giornaliera. Vedere [DAILY_PRODUCTION.md](DAILY_PRODUCTION.md). I limiti sotto descrivono foundation-1; lo schema v1 è conservato come riferimento, non caricato dal motore corrente.
+
 6 novembre 2026. Incremento tecnico dopo i contratti di scenario. Codice Python eseguibile senza server, non applicazione browser né campagna completa. TypeScript/Vite restano proposte per il prodotto browser; questa implementazione fornisce un riferimento verificabile e contratti JSON portabili, non una decisione di usare Python nel browser.
 
 ## Cosa esiste

@@ -42,3 +42,7 @@ Sono disponibili schema, validatore, test, audit di sola lettura e una fixture s
 ## Avanzamento tecnico: fondazioni motore v1
 
 Implementati stato versionato, calendario deterministico, pausa/velocità, RNG riproducibile e salvataggio locale validato. Vedere [ENGINE_FOUNDATION.md](specs/ENGINE_FOUNDATION.md). Default temporali tecnici: 4500/2500/1000 ms per giorno. Non risolvono le altre decisioni politiche o di scenario. Prossimo incremento: dispatcher giornaliero e produzione con vincoli di risorse, ancora su fixture sintetica.
+
+## Avanzamento tecnico: produzione giornaliera
+
+Implementati aggiornamento giornaliero, scorte provinciali, trasformazione input/output, limiti condivisi di capacità e contabilità cumulativa verificata. Vedere [DAILY_PRODUCTION.md](specs/DAILY_PRODUCTION.md). Il primo modello usa lotti interi e micro-unità, senza commercio, prezzi, estrazione primaria o bilancio. Queste sono convenzioni tecniche iniziali esplicite, non una scelta definitiva sul catalogo economico mondiale.
