@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Validate scenario structure and references; no downloads or file mutation."""
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+from jsonschema import Draft202012Validator, FormatChecker
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_PATH = ROOT / 'data/schema/scenario-v1.schema.json'
+COLLECTIONS = (
+    'sources', 'countries', 'central_banks', 'currencies', 'resources',
+    'infrastructure_types', 'recipes', 'provinces',
+)
+
+
+def load_json(path):
+    """Reject duplicate object keys and non-standard NaN/Infinity literals."""
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError(f'Duplicate JSON key: {key}')
+            result[key] = value
+        return result
+
+    def constant(value):
+        raise ValueError(f'Non-finite JSON number: {value}')
+
+    return json.loads(Path(path).read_text(encoding='utf-8'),
+                      object_pairs_hook=pairs, parse_constant=constant)
+
+
+def validate_scenario(document):
+    """Return all actionable errors. Empty list means valid contract, not historic truth."""
+    schema = load_json(SCHEMA_PATH)
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    errors = []
+
+    def finite(value, path='$'):
+        if isinstance(value, float) and not math.isfinite(value):
+            errors.append(f'{path}: non-finite number')
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                finite(item, f'{path}.{key}')
+        elif isinstance(value, list):
+            for i, item in enumerate(value):
+                finite(item, f'{path}[{i}]')
+
+    finite(document)
+    for error in validator.iter_errors(document):
+        path = '$' + ''.join(f'[{part}]' if isinstance(part, int) else f'.{part}'
+                             for part in error.absolute_path)
+        errors.append(f'{path}: {error.message}')
+    if errors:
+        return sorted(errors)
+
+    indexes = {}
+    for collection in COLLECTIONS:
+        indexes[collection] = {}
+        for i, entity in enumerate(document[collection]):
+            if entity['id'] in indexes[collection]:
+                errors.append(f'{collection}[{i}].id: duplicate ID {entity["id"]}')
+            indexes[collection][entity['id']] = entity
+    if errors:
+        return sorted(errors)
+
+    def reference(collection, value, path):
+        if value not in indexes[collection]:
+            errors.append(f'{path}: unknown {collection} ID {value}')
+            return None
+        return indexes[collection][value]
+
+    def unique_values(items, field, path):
+        seen = set()
+        for i, item in enumerate(items):
+            value = item[field]
+            if value in seen:
+                errors.append(f'{path}[{i}].{field}: duplicate {value}')
+            seen.add(value)
+
+    for collection in COLLECTIONS[1:]:
+        for entity in document[collection]:
+            path = f'{collection}.{entity["id"]}.provenance'
+            for source in entity['provenance']['source_ids']:
+                reference('sources', source, path)
+            if (document['scenario_kind'] == 'historical'
+                    and entity['provenance']['quality'] == 'synthetic'):
+                errors.append(f'{path}: historical scenario contains synthetic data')
+
+    if not any(country['playable'] for country in document['countries']):
+        errors.append('countries: at least one playable country is required')
+
+    for country in document['countries']:
+        path = f'countries.{country["id"]}'
+        currency = reference('currencies', country['currency_id'], path + '.currency_id')
+        capital = reference('provinces', country['capital_province_id'], path + '.capital_province_id')
+        if capital and capital['sovereign_country_id'] != country['id']:
+            errors.append(f'{path}.capital_province_id: capital must belong to country')
+        if currency:
+            bank = indexes['central_banks'].get(currency['central_bank_id'])
+            if bank and country['id'] not in bank['member_country_ids']:
+                errors.append(f'{path}.currency_id: country not in issuing central bank members')
+
+    for currency in document['currencies']:
+        reference('central_banks', currency['central_bank_id'], f'currencies.{currency["id"]}.central_bank_id')
+    for bank in document['central_banks']:
+        for member in bank['member_country_ids']:
+            country = reference('countries', member, f'central_banks.{bank["id"]}.member_country_ids')
+            if country:
+                currency = indexes['currencies'].get(country['currency_id'])
+                if currency and currency['central_bank_id'] != bank['id']:
+                    errors.append(f'central_banks.{bank["id"]}: member {member} uses another issuing bank')
+
+    for recipe in document['recipes']:
+        path = f'recipes.{recipe["id"]}'
+        for direction in ('inputs', 'outputs'):
+            unique_values(recipe[direction], 'resource_id', path + '.' + direction)
+            for quantity in recipe[direction]:
+                reference('resources', quantity['resource_id'], path + '.' + direction)
+        for infrastructure in recipe['required_infrastructure_ids']:
+            reference('infrastructure_types', infrastructure, path + '.required_infrastructure_ids')
+
+    for province in document['provinces']:
+        path = f'provinces.{province["id"]}'
+        for field in ('sovereign_country_id', 'controller_country_id'):
+            reference('countries', province[field], path + '.' + field)
+        for neighbor_id in province['adjacent_province_ids']:
+            neighbor = reference('provinces', neighbor_id, path + '.adjacent_province_ids')
+            if neighbor_id == province['id']:
+                errors.append(f'{path}: self adjacency is not allowed')
+            elif neighbor and province['id'] not in neighbor['adjacent_province_ids']:
+                errors.append(f'{path}: adjacency to {neighbor_id} must be reciprocal')
+        for collection, field, target in (
+            ('stocks', 'resource_id', 'resources'),
+            ('infrastructure', 'infrastructure_id', 'infrastructure_types'),
+            ('production', 'recipe_id', 'recipes'),
+        ):
+            unique_values(province[collection], field, path + '.' + collection)
+            for item in province[collection]:
+                reference(target, item[field], path + '.' + collection)
+        available = {item['infrastructure_id'] for item in province['infrastructure']
+                     if item['capacity'] > 0}
+        for production in province['production']:
+            recipe = indexes['recipes'].get(production['recipe_id'])
+            if recipe and production['batches_per_day_capacity'] > 0:
+                missing = set(recipe['required_infrastructure_ids']) - available
+                if missing:
+                    errors.append(f'{path}.production: missing active infrastructure {sorted(missing)}')
+    return sorted(errors)
+
+
+def initialize_country_control(document, player_country_id):
+    """Minimal initialization contract, NOT a complete campaign/savegame.
+
+    Copies validated scenario institutions; only the selected player country is
+    converted. Reference government and the source document are never mutated.
+    """
+    from copy import deepcopy
+
+    errors = validate_scenario(document)
+    if errors:
+        raise ValueError('Invalid scenario:\n' + '\n'.join(errors))
+    countries = {country['id']: country for country in document['countries']}
+    if player_country_id not in countries or not countries[player_country_id]['playable']:
+        raise ValueError('Player country must exist and be playable')
+    state = {
+        'scenario_id': document['id'],
+        'player_country_id': player_country_id,
+        'countries': {
+            key: {'control': 'ai', 'government': deepcopy(country['reference_government'])}
+            for key, country in countries.items()
+        },
+    }
+    state['countries'][player_country_id] = {
+        'control': 'player',
+        'government': {'kind': 'parliamentary_monarchy', 'label': 'Monarchia parlamentare'},
+    }
+    return state
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('scenario', type=Path)
+    args = parser.parse_args(argv)
+    try:
+        document = load_json(args.scenario)
+        errors = validate_scenario(document)
+    except (OSError, ValueError) as error:
+        print(f'ERRORE: {error}', file=sys.stderr)
+        return 1
+    if errors:
+        for error in errors:
+            print(f'ERRORE: {error}', file=sys.stderr)
+        return 1
+    print(f'VALIDO: {document["id"]} ({len(document["countries"])} Stati, '
+          f'{len(document["provinces"])} province; {document["scenario_kind"]}).')
+    print('Validità strutturale e referenziale, non certificazione storica o bilanciamento.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

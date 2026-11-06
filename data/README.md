@@ -1,9 +1,11 @@
-# Dati di gioco – Fase 2 (anno 2000)
+# Dati preparatori – Fase 2 (anno 2000)
+
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto nuovo è in `schema/scenario-v1.schema.json`; `scenarios/synthetic-v1.json` è soltanto una fixture tecnica inventata. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
 - `countries_2000.json` – tutti i 217 territori della Banca Mondiale, normalizzati.
-- `game/paesi_2000.json` – **193 stati sovrani**, dati pronti per il motore di gioco.
+- `game/paesi_2000.json` – **193 stati sovrani**, dati preparatori, non ancora compatibili con il nuovo contratto scenario.
 
 ## Come rigenerare
     python3 tools/build_data.py        # scarica i dati grezzi
