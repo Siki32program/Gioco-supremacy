@@ -1,0 +1,142 @@
+"""Pure deterministic foundation. No economic/political simulation yet."""
+from copy import deepcopy
+from datetime import date, timedelta
+
+from jsonschema import Draft202012Validator, FormatChecker
+
+from tools.validate_scenario import (
+    ROOT, initialize_country_control, load_json, validate_scenario,
+)
+
+DAY_UNITS = 45000
+UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
+UINT32_MAX = 2**32 - 1
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v1.schema.json'
+
+
+def _integer(value, name, minimum=0, maximum=None):
+    # bool is an int in Python, but is never accepted as a clock/seed parameter.
+    if type(value) is not int or value < minimum or (maximum is not None and value > maximum):
+        raise ValueError(f'{name}: expected integer in [{minimum}, {maximum}]')
+
+
+def validate_state(state):
+    errors = [f'{list(error.absolute_path)}: {error.message}' for error in
+              Draft202012Validator(load_json(STATE_SCHEMA), format_checker=FormatChecker()).iter_errors(state)]
+    if errors:
+        return sorted(errors)
+    for path, value in (
+        ('schema_version', state['schema_version']),
+        *[(f'clock.{key}', state['clock'][key]) for key in ('days_elapsed', 'speed', 'progress_units')],
+        *[(f'rng.{key}', state['rng'][key]) for key in ('initial_seed', 'state', 'draws')],
+    ):
+        if type(value) is not int:
+            errors.append(f'{path}: expected JSON integer, not boolean or float')
+    errors.extend(validate_scenario(state['scenario']))
+    if errors:
+        return errors
+    try:
+        expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
+    except ValueError as error:
+        return [str(error)]
+    # Foundation v1 has no institutional mutations or throne transfer yet.
+    if state['control'] != expected_control:
+        errors.append('control: inconsistent with scenario initialization')
+    try:
+        expected_date = (date.fromisoformat(state['scenario']['reference_date'])
+                         + timedelta(days=state['clock']['days_elapsed'])).isoformat()
+        if state['clock']['date'] != expected_date:
+            errors.append('clock.date: inconsistent with elapsed days')
+    except (OverflowError, ValueError):
+        errors.append('clock.days_elapsed: date outside supported calendar')
+    if state['rng']['draws'] == 0 and state['rng']['state'] != state['rng']['initial_seed']:
+        errors.append('rng.state: must equal seed before first draw')
+    return errors
+
+
+def _require(state):
+    errors = validate_state(state)
+    if errors:
+        raise ValueError('Invalid engine state:\n' + '\n'.join(errors))
+
+
+def create_state(scenario, player_country_id, seed=1):
+    _integer(seed, 'seed', 1, UINT32_MAX)
+    control = initialize_country_control(scenario, player_country_id)
+    state = {
+        'schema_version': 1,
+        'engine_version': 'foundation-1',
+        'scenario': deepcopy(scenario),
+        'control': control,
+        'clock': {'date': scenario['reference_date'], 'days_elapsed': 0,
+                  'paused': True, 'speed': 1, 'progress_units': 0},
+        'rng': {'algorithm': 'xorshift32-v1', 'initial_seed': seed,
+                'state': seed, 'draws': 0},
+    }
+    _require(state)
+    return state
+
+
+def set_paused(state, paused):
+    _require(state)
+    if type(paused) is not bool:
+        raise ValueError('paused must be boolean')
+    result = deepcopy(state)
+    result['clock']['paused'] = paused
+    return result
+
+
+def set_speed(state, speed):
+    _require(state)
+    _integer(speed, 'speed', 1, 3)
+    result = deepcopy(state)
+    result['clock']['speed'] = speed
+    # Progress is in game-day units; changing speed preserves fractional progress.
+    return result
+
+
+def _advance_days_in_place(state, days):
+    try:
+        new_date = date.fromisoformat(state['clock']['date']) + timedelta(days=days)
+    except (OverflowError, ValueError) as error:
+        raise ValueError('Requested advance exceeds supported calendar') from error
+    state['clock']['date'] = new_date.isoformat()
+    state['clock']['days_elapsed'] += days
+    # No artificial events, resource updates or random draws just to fill a tick.
+    # Future daily systems must run here in an explicitly versioned order.
+
+
+def step_days(state, days=1):
+    """Explicit headless stepping, independent of pause. Not the UI real-time path."""
+    _require(state)
+    _integer(days, 'days')
+    result = deepcopy(state)
+    _advance_days_in_place(result, days)
+    return result
+
+
+def advance_elapsed(state, elapsed_ms):
+    """Caller supplies elapsed integer milliseconds; no wall clock or offline catchup."""
+    _require(state)
+    _integer(elapsed_ms, 'elapsed_ms')
+    result = deepcopy(state)
+    if result['clock']['paused']:
+        return result
+    total = result['clock']['progress_units'] + elapsed_ms * UNITS_PER_MS[result['clock']['speed']]
+    days, remainder = divmod(total, DAY_UNITS)
+    _advance_days_in_place(result, days)
+    result['clock']['progress_units'] = remainder
+    return result
+
+
+def draw_u32(state):
+    """Return (new state, deterministic integer). Not cryptographic randomness."""
+    _require(state)
+    result = deepcopy(state)
+    value = result['rng']['state']
+    value ^= (value << 13) & UINT32_MAX
+    value ^= value >> 17
+    value ^= (value << 5) & UINT32_MAX
+    result['rng']['state'] = value
+    result['rng']['draws'] += 1
+    return result, value

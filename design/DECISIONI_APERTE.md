@@ -38,3 +38,7 @@ Le decisioni 1–4 sono recepite e le specifiche funzionali di governo/campagna 
 ## Avanzamento tecnico: contratti dati v1
 
 Sono disponibili schema, validatore, test, audit di sola lettura e una fixture sintetica in [SCENARIO_DATA.md](specs/SCENARIO_DATA.md). Questo completa il primo contratto tecnico, non l'approvazione delle scelte 5–7 né il popolamento storico globale. Il prossimo incremento tecnico è il motore deterministico e la persistenza su fixture, mantenendo esplicite le scelte di scenario ancora aperte.
+
+## Avanzamento tecnico: fondazioni motore v1
+
+Implementati stato versionato, calendario deterministico, pausa/velocità, RNG riproducibile e salvataggio locale validato. Vedere [ENGINE_FOUNDATION.md](specs/ENGINE_FOUNDATION.md). Default temporali tecnici: 4500/2500/1000 ms per giorno. Non risolvono le altre decisioni politiche o di scenario. Prossimo incremento: dispatcher giornaliero e produzione con vincoli di risorse, ancora su fixture sintetica.
