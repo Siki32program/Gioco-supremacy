@@ -4,12 +4,13 @@ Progetto di gioco strategico geopolitico single player per browser, in italiano:
 
 ## Stato reale
 
-Il progetto contiene documentazione di design, dati preparatori e un primo contratto di scenario con validatore e test automatici. **Non esiste ancora un'applicazione giocabile**, né un motore TypeScript o una procedura `npm` di avvio. Lo stack descritto nel GDD è una proposta.
+Il progetto contiene documentazione di design, contratti dati validati e le prime fondazioni eseguibili del motore Python (tempo, casualità e persistenza). **Non esiste ancora un'applicazione giocabile**, né un motore TypeScript o una procedura `npm` di avvio. Lo stack descritto nel GDD è una proposta.
 
 ## Da leggere
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
+- [Fondazioni motore e salvataggi](design/specs/ENGINE_FOUNDATION.md): calendario, pausa, velocità, RNG e persistenza deterministica.
 - [Contratti dati scenario v1](design/specs/SCENARIO_DATA.md): schema, validazione, fixture sintetica e audit del dataset precedente.
 - [Decisioni da chiarire](design/DECISIONI_APERTE.md): domande bloccanti per le prossime specifiche.
 - [Design storico v0.1](design/archive/GDD-v0.1.md): conservato senza modifiche, non specifica corrente.
@@ -56,3 +57,13 @@ python3 tools/audit_legacy_data.py
 ```
 
 Lo scenario di prova contiene **due Stati inventati**, non il mondo storico: verifica i contratti senza inventare dati reali mancanti. I test coprono integrità dei riferimenti, quantità, governi, controllo territoriale, valute e conversione del solo paese giocatore. Non esiste ancora una simulazione economica o una campagna giocabile. Audit e validazione non modificano i dati.
+
+## Motore di base — diagnostica senza interfaccia
+
+Dopo aver installato `requirements-dev.txt`:
+
+```sh
+.venv/bin/python -m engine.demo --days 3650 --seed 42
+```
+
+La demo avanza il calendario e verifica che salvare/caricare conservi stato, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Non simula ancora produzione, economia, politica o guerra.** La persistenza è locale su file; autosalvataggio browser e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.

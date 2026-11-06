@@ -1,4 +1,4 @@
-name: Scenario contracts
+name: Engine and scenario contracts
 on: [push, pull_request]
 permissions:
   contents: read
@@ -15,3 +15,4 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python tools/validate_scenario.py data/scenarios/synthetic-v1.json
       - run: python tools/audit_legacy_data.py
+      - run: python -m engine.demo --days 3650 --seed 42

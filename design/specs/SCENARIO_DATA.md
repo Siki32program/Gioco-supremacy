@@ -72,3 +72,7 @@ Dipendenze del validatore installate da PyPI; nessuna richiesta di rete durante 
 ## Prossimo incremento
 
 Definire e implementare le fondazioni del motore: stato versionato, tempo deterministico, casualità riproducibile e salvataggio/ricaricamento, usando la fixture dichiaratamente sintetica. In parallelo preparare una proposta esplicita per convenzione geografica, catalogo economico e modello monetario prima di popolare lo scenario mondiale. Non dichiarare la fixture una prima campagna globale giocabile.
+
+### Aggiornamento successivo
+
+Le fondazioni deterministiche e la persistenza locale sono ora implementate; vedere [ENGINE_FOUNDATION.md](ENGINE_FOUNDATION.md). Lo scenario mondiale non è ancora popolato e le convenzioni economico-geografiche rimangono aperte.
