@@ -1,0 +1,96 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v2';
+let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
+let last = performance.now(), connected = false;
+let sessionToken;
+try { sessionToken = sessionStorage.getItem('regno.diagnostic.session'); } catch {}
+function message(text, error = false) { $('message').textContent = text; $('message').classList.toggle('error', error); }
+function enqueue(work) { const next = queue.then(work); queue = next.catch(error => message(error.message, true)); return next; }
+async function request(path, body, raw = false) {
+  const headers = sessionToken ? {'X-Regno-Session':sessionToken} : {};
+  const response = await fetch(path, body === undefined ? {cache: 'no-store', headers} : {
+    method: 'POST', headers: {...headers, 'Content-Type': 'application/json', 'X-Regno-Client': 'diagnostic-v1'},
+    body: typeof body === 'string' ? body : JSON.stringify(body)
+  });
+  const token = response.headers.get('X-Regno-Session');
+  if (token) { sessionToken = token; try { sessionStorage.setItem('regno.diagnostic.session',token); } catch {} }
+  const text = await response.text();
+  if (!response.ok) { let detail; try { detail = JSON.parse(text).error; } catch {} throw new Error(detail || 'Connessione interrotta. Ricarica la pagina per riprovare.'); }
+  return raw ? text : JSON.parse(text);
+}
+function cell(row, value) { const el = document.createElement('td'); el.textContent = value; row.append(el); }
+function line(label, value) { const el = document.createElement('div'); el.className = 'line-row'; const a = document.createElement('span'); a.textContent = label; const b = document.createElement('strong'); b.textContent = value; el.append(a,b); return el; }
+function total(key, rid) { return Object.values(state.production[key]).reduce((sum, p) => sum + (p[rid] || 0), 0) / state.production.scale; }
+function batchSum(key) { return Object.values(state.production[key]).reduce((sum,p) => sum + Object.values(p).reduce((a,b) => a+b,0),0); }
+function render() {
+  const {clock, scenario, production: p} = state;
+  const date = new Date(clock.date + 'T12:00:00Z');
+  $('date').textContent = new Intl.DateTimeFormat('it-IT', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}).format(date);
+  $('elapsed').textContent = `${fmt.format(clock.days_elapsed)} giorni completati`;
+  $('status').textContent = clock.paused ? 'In pausa' : 'In esecuzione';
+  $('status-dot').classList.toggle('running', !clock.paused);
+  $('pause').disabled = false; $('pause').textContent = clock.paused ? '▶ Avvia tempo' : 'Ⅱ Metti in pausa';
+  $('progress').value = clock.progress_units;
+  for (const b of document.querySelectorAll('[data-speed]')) b.setAttribute('aria-pressed', Number(b.dataset.speed) === clock.speed ? 'true' : 'false');
+  $('step').disabled = $('step30').disabled = !clock.paused;
+  $('province-count').textContent = scenario.provinces.length;
+  $('grain').textContent = fmt.format(total('stocks','GRAIN'));
+  $('flour').textContent = fmt.format(total('produced','FLOUR'));
+  $('batches').textContent = fmt.format(batchSum('batches'));
+  $('last-batches').textContent = `Ultima giornata: ${fmt.format(batchSum('last_day_batches'))} lotti`;
+  if (!$('province').options.length) {
+    for (const province of scenario.provinces) {
+      const option = document.createElement('option'); option.value = province.id; option.textContent = province.name; $('province').append(option);
+      const button = document.createElement('button'); button.type='button'; button.dataset.province = province.id;
+      button.append(document.createTextNode(province.name)); const small = document.createElement('small'); small.textContent = state.control.countries[province.sovereign_country_id].control === 'player' ? 'ALBA · GIOCATORE' : 'BRUMA · AI'; button.append(small);
+      button.addEventListener('click', () => { selected = province.id; render(); }); $('province-map').append(button);
+    }
+  }
+  $('province').value = selected;
+  for (const b of document.querySelectorAll('[data-province]')) { b.classList.toggle('selected', b.dataset.province === selected); b.setAttribute('aria-pressed', b.dataset.province === selected ? 'true' : 'false'); }
+  const province = scenario.provinces.find(item => item.id === selected);
+  const country = scenario.countries.find(item => item.id === province.sovereign_country_id);
+  $('province-detail').textContent = `${country.name} · ${fmt.format(province.population)} abitanti · ${province.adjacent_province_ids.length} collegamenti terrestri`;
+  $('stocks').replaceChildren();
+  for (const resource of scenario.resources) {
+    const row = document.createElement('tr'); cell(row, `${resource.name} (${resource.unit === 'tonnellate' ? 't' : resource.unit})`);
+    for (const key of ['stocks','consumed','produced']) cell(row, fmt.format(p[key][selected][resource.id] / p.scale));
+    $('stocks').append(row);
+  }
+  $('line-details').replaceChildren();
+  if (province.production.length) {
+    const item = province.production[0], recipe = scenario.recipes.find(r => r.id === item.recipe_id);
+    const lastCount = p.last_day_batches[selected][recipe.id];
+    $('recipe').textContent = `${recipe.name} · ${province.name}`;
+    $('production-badge').textContent = clock.days_elapsed === 0 ? 'IN ATTESA DEL PRIMO GIORNO' : lastCount ? 'PRODUZIONE REGISTRATA' : 'NESSUN LOTTO NELL’ULTIMO GIORNO';
+    $('line-details').append(line('Capacità della linea', `${fmt.format(item.batches_per_day_capacity)} lotti/giorno`), line('Ultima giornata completata', `${lastCount} lotti`), line('Totale dal giorno iniziale', `${p.batches[selected][recipe.id]} lotti`));
+    for (const installation of province.infrastructure) {
+      const infra = scenario.infrastructure_types.find(i => i.id === installation.infrastructure_id);
+      $('line-details').append(line(infra.name + ' · capacità condivisa', `${fmt.format(installation.capacity)} ${infra.capacity_unit}`));
+    }
+  } else {
+    $('recipe').textContent = 'Nessuna linea installata nella provincia selezionata.';
+    $('production-badge').textContent = 'SOLO MAGAZZINO';
+    $('line-details').append(line('Produzione locale', 'Non presente'));
+  }
+}
+async function command(data, feedback) { state = await request('/api/command', data); last = performance.now(); render(); if (feedback) message(feedback); }
+function action(id, work) { $(id).addEventListener('click', () => enqueue(work).catch(() => {})); }
+$('province').addEventListener('change', () => { selected = $('province').value; render(); });
+action('pause', () => command({action:'pause', paused:!state.clock.paused}, 'Stato del tempo aggiornato.'));
+for (const b of document.querySelectorAll('[data-speed]')) b.addEventListener('click', () => enqueue(() => command({action:'speed',speed:Number(b.dataset.speed)}, 'Velocità aggiornata, progresso conservato.')).catch(() => {}));
+action('step', () => command({action:'step',days:1}, 'Una giornata risolta: scorte e consuntivi aggiornati.'));
+action('step30', () => command({action:'step',days:30}, 'Trenta giornate risolte in sequenza.'));
+function slotInfo() { try { $('save-info').textContent = localStorage.getItem(SLOT) ? 'Checkpoint presente in questo browser. Ripristino manuale.' : 'Nessun salvataggio locale rilevato.'; } catch { $('save-info').textContent = 'Archiviazione locale non disponibile: usa Esporta JSON.'; } }
+action('save', async () => { const raw = await request('/api/export', undefined, true); localStorage.setItem(SLOT,raw); slotInfo(); message('Checkpoint salvato nel browser.'); });
+action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
+action('export', async () => { const raw = await request('/api/export', undefined, true); const url = URL.createObjectURL(new Blob([raw],{type:'application/json'})); const link = document.createElement('a'); link.href=url; link.download=`regno-mondiale-${state.clock.date}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); message('Esportazione completata. Conserva il file come backup.'); });
+$('import').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
+action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) await command({action:'reset'}, 'Scenario ricominciato in pausa.'); });
+document.addEventListener('visibilitychange', () => { last=performance.now(); if (document.hidden && connected) enqueue(() => command({action:'pause',paused:true}, 'Tempo messo in pausa perché la pagina non era visibile.')).catch(() => {}); });
+setInterval(() => { const now=performance.now(), elapsed=Math.min(2000,Math.floor(now-last)); if (!connected || document.hidden || tickBusy || state.clock.paused) { last=now; return; } last=now; tickBusy=true; enqueue(async () => { state=await request('/api/command',{action:'tick',elapsed_ms:elapsed}); render(); }).catch(() => {}).finally(() => {tickBusy=false;}); },250);
+slotInfo();
+enqueue(async () => { await request('/api/state'); state=await request('/api/command',{action:'pause',paused:true}); connected=true; last=performance.now(); render(); message('Motore collegato. Avanza di un giorno oppure avvia il tempo.'); }).catch(() => {});

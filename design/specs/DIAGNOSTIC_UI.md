@@ -1,0 +1,67 @@
+# Osservatorio — pannello diagnostico browser
+
+6 novembre 2026. Primo adattatore HTTP al motore di riferimento Python. Non è la campagna globale né un backend multiplayer pronto per produzione.
+
+## Avvio
+
+Dalla radice, con le dipendenze Python già installate:
+
+```sh
+.venv/bin/python -m web.server --port 8000
+```
+
+Il server ascolta su `0.0.0.0`, funziona tramite l'anteprima proxata di Arena e non richiede Node o dipendenze frontend. HTML, CSS e JavaScript sono locali, senza CDN, font remoti o richieste browser verso localhost. Il frontend usa URL `/api/...` relativi allo stesso host.
+
+## Funzioni disponibili
+
+- Data, giorni completati, pausa, velocità 1x/2x/3x e progresso frazionario.
+- Avanzamento manuale di uno o trenta giorni **solo in pausa**.
+- Tre province selezionabili in uno schema di adiacenza, non una mappa geografica.
+- Magazzino per risorsa: scorte, consumi e produzione cumulativa nella rispettiva unità fisica.
+- Capacità di linea/infrastruttura e lotti completati, totali e nell'ultima giornata.
+- Slot manuale nel `localStorage` del browser; ripristino esplicito, nessun autosalvataggio.
+- Export/download e import di un checkpoint JSON identico al formato su file del motore. Nessun passaggio attraverso calcoli JavaScript: si conserva il testo del checkpoint e si valida sul server.
+- Reset con conferma; non cancella lo slot locale.
+
+La UI e le sue schede riepilogative sono specifiche per la fixture Alba/Bruma. L'esempio di ricetta visibile descrive la macinazione della fixture anche quando si osserva una provincia senza linee: il pannello segnala separatamente l'assenza di produzione locale. Non è un generatore universale di UI per scenari arbitrari.
+
+## Responsabilità e tempo
+
+Python è l'unica autorità della simulazione. Il browser trasmette comandi, non calcola output produttivi. I tick provengono da intervalli di tempo interi misurati con `performance.now`, inviati circa ogni 250 ms, al massimo 2000 ms per richiesta. Le richieste sono serializzate per evitare che una risposta vecchia sovrascriva quella di un comando successivo. Un tick in volo non accumula una coda di altri tick.
+
+Il pannello mette in pausa all'apertura e quando la pagina diventa nascosta. Nessun recupero del tempo offline. Il server non avanza autonomamente quando non riceve tick. Rallentamenti o richieste fallite possono rallentare il tempo reale: il contratto diagnostico privilegia assenza di catch-up non controllato, non sincronizzazione wall-clock perfetta. Le funzioni headless restano disponibili per verificare la sequenza esatta.
+
+Più schede con lo stesso token possono inviare comandi alla stessa sessione: usare una sola scheda attiva per simulazione. Non esiste ancora elezione di un leader fra schede.
+
+## Sessione e persistenza
+
+Ogni sessione mantiene lo stato in memoria server. Cookie HttpOnly/SameSite=Strict come fallback; il frontend conserva inoltre un token casuale in `sessionStorage` e lo trasmette nell'header `X-Regno-Session`. Questo permette il funzionamento in anteprime incorporate in cui i cookie di terze parti sono bloccati. Il token resta nello stesso origin e non è inserito negli URL.
+
+Sessioni inattive oltre un'ora scadono; limite 128 sessioni, espulsione della meno recente se raggiunto. Un riavvio del server perde le sessioni: lo slot locale o il file esportato sono i soli backup persistenti. Anche cambio origin dell'anteprima o cancellazione dei dati browser può rendere indisponibile lo slot: esportare il file per conservarlo fuori dal browser. Se `localStorage` non è disponibile, viene mostrato l'errore e resta l'export su file.
+
+Non è stato scelto un sistema definitivo di slot/salvataggi della campagna: questo singolo slot manuale è una convenzione del laboratorio.
+
+## API e limiti
+
+- `GET /api/state`: snapshot stato v2.
+- `GET /api/export`: envelope checkpoint v1 con payload stato v2 e checksum.
+- `POST /api/command`: `pause`, `speed`, `tick`, `step`, `reset` con campi esatti.
+- `POST /api/import`: checkpoint; validazione condivisa con la persistenza su file, checksum e controllo di corrispondenza con la fixture inclusa.
+
+Import/command falliti non aggiornano lo stato. Richieste JSON limitate a 1 MB, tick a 2000 ms e step a 30 giorni. JSON duplicato, non finito e versioni non supportate vengono rifiutati. Importare uno scenario diverso, anche valido, è deliberatamente escluso da questo adattatore.
+
+Header personalizzato obbligatorio sui POST e controllo dell'Origin quando presente. Nessun CORS aperto. CSP per risorse locali, `nosniff`, risposte non memorizzate in cache. Nessun blocco iframe incompatibile con la preview. File statici serviti da una allowlist, non dalla radice della repository; dati visualizzati con `textContent`.
+
+Questi accorgimenti **non sostituiscono autenticazione, HTTPS e hardening di produzione**: il token è una capability di laboratorio, il server standard Python non va esposto pubblicamente come servizio di produzione. Non implementati rate limit, account, storage durabile server, quote aggregate, controllo di concorrenza fra schede o protezione da richieste lente. I messaggi di errore tecnici provenienti dal validatore possono includere termini inglesi.
+
+## Verifiche eseguite
+
+- Suite Python: 99 test, inclusi 17 di integrazione HTTP con server reale su porta temporanea.
+- `node --check web/static/app.js` (controllo sintattico in CI; Node non serve per avviare il pannello).
+- Verifica locale Chromium: connessione, giorno manuale, produzione, slot, download/export, file import, velocità 3x, pausa e ripristino. Viewport desktop 1440 e mobile 390 px senza overflow orizzontale e senza errori JavaScript.
+
+La verifica Chromium locale non è ancora una suite browser installata in CI. I test automatici HTTP verificano isolamento sessioni, funzionamento senza cookie, protezioni Origin/header, limiti, comandi errati, corruzione dei checkpoint, import atomico e scadenza della sessione. La suite precedente su determinismo e produzione resta invariata e passa.
+
+## Prossimo incremento
+
+Trasferimenti provinciali conservativi con capacità e tempi di trasporto, iniziando da un contratto esplicito e testando nessuna duplicazione di risorse in viaggio o alla consegna. Non confondere trasporto con compravendita: prezzi, proprietà e pagamenti richiedono un modello successivo. Lo scenario globale e i dettagli istituzionali restano incompleti e non vengono sostituiti dalla fixture.

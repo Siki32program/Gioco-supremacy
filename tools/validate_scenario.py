@@ -16,7 +16,7 @@ COLLECTIONS = (
 )
 
 
-def load_json(path):
+def parse_json(text):
     """Reject duplicate object keys and non-standard NaN/Infinity literals."""
     def pairs(items):
         result = {}
@@ -29,8 +29,11 @@ def load_json(path):
     def constant(value):
         raise ValueError(f'Non-finite JSON number: {value}')
 
-    return json.loads(Path(path).read_text(encoding='utf-8'),
-                      object_pairs_hook=pairs, parse_constant=constant)
+    return json.loads(text, object_pairs_hook=pairs, parse_constant=constant)
+
+
+def load_json(path):
+    return parse_json(Path(path).read_text(encoding='utf-8'))
 
 
 def validate_scenario(document):
