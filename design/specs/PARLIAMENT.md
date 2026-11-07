@@ -85,3 +85,7 @@ Checkpoint/export/ripristino preservano seggi e ciclo del governo; reset ricrea 
 Browser Chromium a 390/1440: seggi45/35/20, conteggio51 e mancanti, aggiornamento puro e bozza di nomina preservata, ciclo gratuito del premier senza maggioranza, seggi/conti invariati, slot24/ripristino, giorno aggiornato e nessun errore JS/overflow. Fixture in CI con validazione e demo3650.
 
 Passo consigliato successivo: **definire e implementare sostegno politico e accordi di coalizione espliciti**, distinguendo chi li propone e quali partiti aderiscono dalla facoltà sovrana di nomina. Procedure e conseguenze della sfiducia e durata restano da concordare: nessun voto automatico deriva da questo incremento.
+
+## Aggiornamento: primi accordi espliciti
+
+Il [contratto degli accordi](COALITIONS.md) introduce scenario20/stato e slot25: il sovrano propone, i partiti rispondono secondo condizioni esplicite concordate dall’utente. Il sostegno non è dedotto dai seggi e non applica politiche o vincoli alle nomine/revoca gratuite. Le precedenti versioni indicate descrivono il relativo incremento. La sfiducia e l’attuazione delle promesse restano fuori dal perimetro.

@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v24';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v25';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -10,6 +10,7 @@ const publicDrafts=new Map();
 let publicControlProjection=null;
 let ministerProjection=null;
 let premierDraft='',premierProjection=null;
+let coalitionDraft={parties:[],terms:{}},coalitionProjection=null;
 let appointmentProjection=null;
 const appointmentDrafts=new Map();
 let marketQuoteRecord=null, marketQuoteBasis='', marketQuoteBusy=false;
@@ -74,6 +75,7 @@ function render() {
   }
   renderPremier();
   renderParliament();
+  renderCoalition();
   renderAppointments();
   renderMinisters();
   renderPublicControls();
@@ -108,11 +110,11 @@ action('step', () => command({action:'step',days:1}, 'Una giornata risolta: scor
 action('step30', () => command({action:'step',days:30}, 'Trenta giornate risolte in sequenza.'));
 function slotInfo() { try { $('save-info').textContent = localStorage.getItem(SLOT) ? 'Checkpoint presente in questo browser. Ripristino manuale.' : 'Nessun salvataggio locale rilevato.'; } catch { $('save-info').textContent = 'Archiviazione locale non disponibile: usa Esporta JSON.'; } }
 action('save', async () => { const raw = await request('/api/export', undefined, true); localStorage.setItem(SLOT,raw); slotInfo(); message('Checkpoint salvato nel browser.'); });
-action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear();premierDraft='';premierProjection=null; directiveBasis=''; clearMarketQuote(); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
+action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear();premierDraft='';premierProjection=null;coalitionDraft={parties:[],terms:{}};coalitionProjection=null; directiveBasis=''; clearMarketQuote(); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
 action('export', async () => { const raw = await request('/api/export', undefined, true); const url = URL.createObjectURL(new Blob([raw],{type:'application/json'})); const link = document.createElement('a'); link.href=url; link.download=`regno-mondiale-${state.clock.date}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); message('Esportazione completata. Conserva il file come backup.'); });
 $('import').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear();premierDraft='';premierProjection=null; directiveBasis=''; clearMarketQuote(); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
-action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear();premierDraft='';premierProjection=null;directiveBasis='';clearMarketQuote();await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
+$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear();premierDraft='';premierProjection=null;coalitionDraft={parties:[],terms:{}};coalitionProjection=null; directiveBasis=''; clearMarketQuote(); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
+action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear();premierDraft='';premierProjection=null;coalitionDraft={parties:[],terms:{}};coalitionProjection=null;directiveBasis='';clearMarketQuote();await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
 document.addEventListener('visibilitychange', () => { last=performance.now(); if (document.hidden && connected) enqueue(() => command({action:'pause',paused:true}, 'Tempo messo in pausa perché la pagina non era visibile.')).catch(() => {}); });
 setInterval(() => { const now=performance.now(), elapsed=Math.min(2000,Math.floor(now-last)); if (!connected || document.hidden || tickBusy || state.clock.paused) { last=now; return; } last=now; tickBusy=true; enqueue(async () => { state=await request('/api/command',{action:'tick',elapsed_ms:elapsed}); render(); }).catch(() => {}).finally(() => {tickBusy=false;}); },250);
 slotInfo();
@@ -751,3 +753,65 @@ function renderParliament(){
   $('parliament-status').textContent=`Giorno ${state.clock.days_elapsed} · lettura effettiva, nessun voto, sostegno al governo o coalizione dedotto dai seggi.`;
 }
 action('parliament-refresh',async()=>{const result=await request('/api/parliament');state=result.state;render();message('Rappresentanza aggiornata senza avanzare il tempo, spendere risorse o cambiare incarichi.');});
+
+
+function coalitionFresh(){return !!coalitionProjection&&coalitionProjection.stateBasis===JSON.stringify(state)&&coalitionProjection.draftBasis===JSON.stringify(coalitionDraft);}
+function renderCoalition(){
+  if(!coalitionFresh())coalitionProjection=null;
+  const box=$('coalition-cards');box.replaceChildren();const cid=state.control.player_country_id,rules=state.scenario.coalition_rules?.[cid];
+  if(!rules){box.textContent='Condizioni di adesione non configurate per il tuo paese. Nessun sostegno dedotto dai seggi.';return;}
+  const parties=state.scenario.parliaments[cid].parties,roster=state.scenario.cabinet.candidates;
+  const holder=state.prime_minister.holders[cid];box.append(line('Premier attuale',holder?roster[holder].name:'Incarico vacante: nomina prima un premier'));
+  for(const [pid,party] of Object.entries(rules.parties)){
+    const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.coalitionParty=pid;input.checked=coalitionDraft.parties.includes(pid);
+    input.addEventListener('change',()=>{coalitionDraft.parties=input.checked?[...coalitionDraft.parties,pid].sort():coalitionDraft.parties.filter(p=>p!==pid);coalitionProjection=null;renderCoalition();});
+    label.append(input,document.createTextNode(`Invita ${parties[pid].name} · ${state.parliament.seats[cid][pid]} seggi`));box.append(label);
+    const requirements=Object.entries(party.requirements).map(([topic,options])=>`${rules.topics[topic].label}: ${options.map(o=>rules.topics[topic].options[o]).join(' oppure ')}`).join('; ');
+    box.append(line('Condizioni dichiarate',requirements||'Nessuna condizione aggiuntiva dichiarata'));
+  }
+  for(const [tid,topic] of Object.entries(rules.topics)){
+    const label=document.createElement('label');label.textContent=topic.label;const select=document.createElement('select');select.dataset.coalitionTopic=tid;
+    const blank=document.createElement('option');blank.value='';blank.textContent='Scegli un impegno dichiarato';select.append(blank);
+    for(const [oid,name] of Object.entries(topic.options)){const o=document.createElement('option');o.value=oid;o.textContent=name;select.append(o);}select.value=coalitionDraft.terms[tid]||'';
+    select.addEventListener('change',()=>{if(select.value)coalitionDraft.terms[tid]=select.value;else delete coalitionDraft.terms[tid];coalitionProjection=null;renderCoalition();});label.append(select);box.append(label);
+  }
+  const preview=document.createElement('button');preview.id='coalition-preview';preview.textContent='Verifica proposta · costo 0';preview.disabled=!holder||!coalitionDraft.parties.length||Object.keys(coalitionDraft.terms).length!==Object.keys(rules.topics).length;
+  preview.addEventListener('click',()=>{const draft=JSON.parse(JSON.stringify(coalitionDraft));enqueue(async()=>{
+    const result=await request('/api/coalition-preview',draft).catch(refreshAppointmentError);state=result.state;
+    coalitionProjection={result,stateBasis:JSON.stringify(state),draftBasis:JSON.stringify(draft)};render();
+  }).catch(()=>{});});box.append(preview);
+  function show(result,title){
+    const section=document.createElement('article');section.className='deposit-card';const h=document.createElement('h3');h.textContent=title;section.append(h);
+    if(!result){section.append(document.createTextNode('Nessun accordo. Questo non impedisce al premier di restare in carica.'));box.append(section);return;}
+    section.append(line('Proposta',`#${result.record.id} · giorno ${result.record.day} · ${roster[result.record.premier_id].name}`));
+    for(const [tid,oid] of Object.entries(result.record.terms))section.append(line(rules.topics[tid].label,rules.topics[tid].options[oid]));
+    for(const [pid,d] of Object.entries(result.decisions)){
+      const reasons=d.unmet.map(r=>`${rules.topics[r.topic].label}: richiede ${r.allowed.map(o=>rules.topics[r.topic].options[o]).join(' oppure ')}`).join('; ');
+      section.append(line(parties[pid].name,d.accepted?'Accetta: condizioni soddisfatte':`Rifiuta: ${reasons}`));
+    }
+    section.append(line('Seggi aderenti',`${result.accepted_seats} · ${result.over_half?'oltre metà':'non oltre metà'} (solo conteggio)`),line('Incarico di riferimento',result.current_premier?'Premier ancora in questo incarico':'Incarico terminato: nessun sostegno trasferito al successore'));box.append(section);
+  }
+  const actual=coalitionClientReport(cid);show(actual.proposal,'Ultima proposta confermata');show(actual.agreement,'Ultimo accordo accettato');box.append(line('Sostegno corrente',`${actual.current_support_seats} seggi · nessuna fiducia o sfiducia automatica`));
+  if(coalitionFresh()){
+    const proposed=coalitionProjection.result.coalition.countries[cid];show(proposed.proposal,'Anteprima non applicata');
+    box.append(line('Sostegno dopo conferma',`${proposed.current_support_seats} seggi. Una proposta accettata sostituisce il precedente accordo; se tutti rifiutano, quello precedente resta.`));
+    const confirm=document.createElement('button');confirm.id='coalition-confirm';confirm.className='primary';confirm.textContent='Conferma invio della proposta · costo 0';
+    confirm.addEventListener('click',()=>enqueue(async()=>{
+      if(!coalitionFresh())throw Error('Ricalcola l’anteprima della coalizione.');
+      const draft=JSON.parse(JSON.stringify(coalitionDraft)),preview_basis=coalitionProjection.result.basis;coalitionProjection=null;renderCoalition();
+      await command({action:'propose_coalition',...draft,preview_basis},'Proposta registrata: adesioni volontarie, nessuna politica economica applicata.',()=>{}).catch(refreshAppointmentError);
+    }).catch(()=>{}));box.append(confirm);
+  }
+}
+function coalitionClientReport(cid){
+  const describe=record=>{
+    if(!record)return null;
+    const rules=state.scenario.coalition_rules[cid],decisions={};let accepted_seats=0;
+    for(const pid of record.parties){const unmet=[];for(const [topic,allowed] of Object.entries(rules.parties[pid].requirements))if(!allowed.includes(record.terms[topic]))unmet.push({topic,allowed});
+      decisions[pid]={accepted:!unmet.length,unmet};if(!unmet.length)accepted_seats+=state.parliament.seats[cid][pid];}
+    const event=state.prime_minister.history.filter(e=>e.country_id===cid).at(-1);
+    return {record,decisions,accepted_seats,over_half:accepted_seats>state.scenario.parliaments[cid].total_seats/2,current_premier:state.prime_minister.holders[cid]===record.premier_id&&(event?.id||0)===record.premier_event_id};
+  };
+  const agreement=describe(state.coalition.agreements[cid]);return {proposal:describe(state.coalition.proposals[cid]),agreement,current_support_seats:agreement?.current_premier?agreement.accepted_seats:0};
+}
+action('coalition-discard',async()=>{coalitionDraft={parties:[],terms:{}};coalitionProjection=null;renderCoalition();});

@@ -1,0 +1,1501 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:regno-mondiale:engine-state:25",
+  "title": "State v25 explicit coalition proposals and agreements",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 25
+    },
+    "engine_version": {
+      "const": "coalition-1"
+    },
+    "scenario": {
+      "type": "object"
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scenario_id": {
+          "type": "string"
+        },
+        "player_country_id": {
+          "type": "string"
+        },
+        "countries": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "scenario_id",
+        "player_country_id",
+        "countries"
+      ]
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "days_elapsed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "speed": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "progress_units": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 44999
+        }
+      },
+      "required": [
+        "date",
+        "days_elapsed",
+        "paused",
+        "speed",
+        "progress_units"
+      ]
+    },
+    "rng": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "xorshift32-v1"
+        },
+        "initial_seed": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "state": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "draws": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "algorithm",
+        "initial_seed",
+        "state",
+        "draws"
+      ]
+    },
+    "production": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "const": 1000000,
+          "type": "integer"
+        },
+        "stocks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "consumed": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "produced": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "batches": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "last_day_batches": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "required": [
+        "scale",
+        "stocks",
+        "consumed",
+        "produced",
+        "batches",
+        "last_day_batches"
+      ]
+    },
+    "transport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "next_id",
+        "orders"
+      ],
+      "properties": {
+        "next_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "orders": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "origin",
+              "destination",
+              "resource_id",
+              "quantity",
+              "departure_day",
+              "arrival_day",
+              "status",
+              "route_id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "origin": {
+                "type": "string"
+              },
+              "destination": {
+                "type": "string"
+              },
+              "resource_id": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "departure_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "arrival_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "enum": [
+                  "in_transit",
+                  "delivered"
+                ]
+              },
+              "route_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "supply": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "remaining",
+          "extracted",
+          "batches",
+          "last_day_batches"
+        ],
+        "properties": {
+          "remaining": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "extracted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "batches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_day_batches": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "directives": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "primary",
+          "manufacturing"
+        ],
+        "properties": {
+          "primary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "enabled",
+                "priority"
+              ],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              }
+            }
+          },
+          "manufacturing": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "enabled",
+                "priority"
+              ],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "market": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cash": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "venues": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "cash": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "stock": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "bought": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "sold": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "cash",
+              "stock",
+              "bought",
+              "sold"
+            ]
+          }
+        }
+      },
+      "required": [
+        "cash",
+        "venues"
+      ]
+    },
+    "actors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cash": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stocks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "sold": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "received": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "consumed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "unmet": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_consumed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "production_consumed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "production_produced": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "operating_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "operating_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wages_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wages_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "labor_supplied": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "labor_used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_labor_supplied": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_labor_used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "auto_bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "auto_paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_auto_bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_auto_paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_auto_shortfall": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_auto_status": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "inactive",
+                "stock_sufficient",
+                "unavailable",
+                "limited",
+                "filled"
+              ]
+            }
+          },
+          "firm_bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "firm_paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "firm_sold": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "firm_received": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_firm_bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_firm_paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_firm_sold": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_firm_received": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "wage_tax_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "receipts_tax_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "public_sold": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "public_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "public_aid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "distribution_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "freight_received": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "cash",
+          "stocks",
+          "bought",
+          "sold",
+          "paid",
+          "received",
+          "consumed",
+          "unmet",
+          "last_consumed",
+          "production_consumed",
+          "production_produced",
+          "operating_paid",
+          "operating_received",
+          "wages_paid",
+          "wages_received",
+          "labor_supplied",
+          "labor_used",
+          "last_labor_supplied",
+          "last_labor_used",
+          "auto_bought",
+          "auto_paid",
+          "last_auto_bought",
+          "last_auto_paid",
+          "last_auto_shortfall",
+          "last_auto_status",
+          "firm_bought",
+          "firm_paid",
+          "firm_sold",
+          "firm_received",
+          "last_firm_bought",
+          "last_firm_paid",
+          "last_firm_sold",
+          "last_firm_received",
+          "wage_tax_paid",
+          "receipts_tax_paid",
+          "public_sold",
+          "public_received",
+          "public_aid",
+          "distribution_received",
+          "freight_received"
+        ]
+      }
+    },
+    "treasury": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cash": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wage_tax_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "receipts_tax_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "procurement_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "distribution_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "freight_paid": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "cash",
+          "wage_tax_received",
+          "receipts_tax_received",
+          "procurement_paid",
+          "distribution_paid",
+          "freight_paid"
+        ]
+      }
+    },
+    "ministries": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stocks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "spent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_spent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "orders": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bought": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "paid": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last_bought": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last_paid": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "bought",
+                "paid",
+                "last_bought",
+                "last_paid"
+              ]
+            }
+          }
+        },
+        "required": [
+          "stocks",
+          "spent",
+          "last_spent",
+          "orders"
+        ]
+      }
+    },
+    "distributions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "distributed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "spent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_spent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deliveries": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "paid": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last_quantity": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last_paid": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last_shortfall": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "quantity",
+                "paid",
+                "last_quantity",
+                "last_paid",
+                "last_shortfall"
+              ]
+            }
+          }
+        },
+        "required": [
+          "distributed",
+          "spent",
+          "last_spent",
+          "deliveries"
+        ]
+      }
+    },
+    "public_freight": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "next_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "orders": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "plan_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "origin_ministry_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "destination_ministry_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "resource_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "route_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "fee": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "departure_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "arrival_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "enum": [
+                  "in_transit",
+                  "delivered"
+                ]
+              }
+            },
+            "required": [
+              "plan_id",
+              "origin_ministry_id",
+              "destination_ministry_id",
+              "resource_id",
+              "route_id",
+              "id",
+              "quantity",
+              "fee",
+              "departure_day",
+              "arrival_day",
+              "status"
+            ]
+          }
+        }
+      },
+      "required": [
+        "next_id",
+        "orders"
+      ]
+    },
+    "public_controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "procurement": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "daily_budget": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "enabled",
+              "priority",
+              "daily_budget"
+            ]
+          }
+        },
+        "distribution": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "daily_budget": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "enabled",
+              "priority",
+              "daily_budget"
+            ]
+          }
+        },
+        "freight": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "daily_budget": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "enabled",
+              "priority",
+              "daily_budget"
+            ]
+          }
+        }
+      },
+      "required": [
+        "procurement",
+        "distribution",
+        "freight"
+      ]
+    },
+    "politics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "countries": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "capital": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "spent": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cancelled_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "capital",
+              "spent",
+              "cancelled_count"
+            ]
+          }
+        },
+        "reviews": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "next_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "history": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minister_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "observed_stock": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "profile": {
+                "enum": [
+                  "normal",
+                  "urgent"
+                ]
+              },
+              "before": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "priority": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "daily_budget": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "priority",
+                  "daily_budget"
+                ]
+              },
+              "after": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "priority": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "daily_budget": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "priority",
+                  "daily_budget"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "applied",
+                  "cancelled",
+                  "superseded"
+                ]
+              },
+              "cancel_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "officeholder_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "minister_id",
+              "day",
+              "observed_stock",
+              "profile",
+              "before",
+              "after",
+              "status",
+              "cancel_day",
+              "officeholder_id"
+            ]
+          }
+        }
+      },
+      "required": [
+        "countries",
+        "reviews",
+        "next_id",
+        "history"
+      ]
+    },
+    "cabinet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "holders": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "next_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "history": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "portfolio_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "after": {
+                "type": "string",
+                "minLength": 1
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "portfolio_id",
+              "before",
+              "after",
+              "day"
+            ]
+          }
+        }
+      },
+      "required": [
+        "holders",
+        "next_id",
+        "history"
+      ]
+    },
+    "prime_minister": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "holders": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        },
+        "appointments": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "candidate_id",
+              "day"
+            ]
+          }
+        },
+        "next_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "history": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "country_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action": {
+                "enum": [
+                  "appoint",
+                  "dismiss",
+                  "replace"
+                ]
+              },
+              "before": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "after": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "country_id",
+              "action",
+              "before",
+              "after",
+              "day"
+            ]
+          }
+        }
+      },
+      "required": [
+        "holders",
+        "appointments",
+        "next_id",
+        "history"
+      ]
+    },
+    "parliament": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seats"
+      ],
+      "properties": {
+        "seats": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        }
+      }
+    },
+    "coalition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "next_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "proposals": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "premier_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "premier_event_id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "parties": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "terms": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": [
+              "id",
+              "day",
+              "premier_id",
+              "premier_event_id",
+              "parties",
+              "terms"
+            ]
+          }
+        },
+        "agreements": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "premier_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "premier_event_id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "parties": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "terms": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": [
+              "id",
+              "day",
+              "premier_id",
+              "premier_event_id",
+              "parties",
+              "terms"
+            ]
+          }
+        }
+      },
+      "required": [
+        "next_id",
+        "proposals",
+        "agreements"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "engine_version",
+    "scenario",
+    "control",
+    "clock",
+    "rng",
+    "production",
+    "transport",
+    "supply",
+    "directives",
+    "market",
+    "actors",
+    "treasury",
+    "ministries",
+    "distributions",
+    "public_freight",
+    "public_controls",
+    "politics",
+    "cabinet",
+    "prime_minister",
+    "parliament",
+    "coalition"
+  ]
+}
