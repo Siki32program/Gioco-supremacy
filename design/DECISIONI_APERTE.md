@@ -130,3 +130,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Primo incarico del Presidente del Consiglio implementato
 
 [Nomina iniziale e quadro del governo](specs/PRIME_MINISTER.md): scelta sovrana senza fiducia preventiva, maggioranza o costo politico, cumulo con portafogli ammesso. Incarico distinto dai ministri, nessun programma o bonus automaticamente trasferito, nessun reset di decisioni o conti. Il quadro è lettura del governo effettivo, non attribuzione di nuovi poteri al premier. Revoca/sostituzione, sfiducia, coalizioni e durata restano da definire prima del relativo ciclo successivo; l’assenza dei comandi non è una regola di irrevocabilità. Restano intatte le competenze sovrane già confermate.
+
+### Revoca del premier confermata e implementata
+
+Decisione esplicita dell’utente: **revoca libera e gratuita del sovrano**, con **sfiducia rimandata al sistema parlamentare**. [Ciclo sovrano](specs/PREMIER_CYCLE.md) con revoca/vacanza, nuova nomina e sostituzione contestuale, nessun costo o voto. Registro degli atti e previsioni pure; niente rollback dei ministeri o delle loro decisioni e nessun bypass del costo di annullamento economico. Il precedente limite funzionale al primo incarico è superato. Restano aperte coalizioni, durata e procedura/soglie di sfiducia: nessuna è dedotta dalla libertà di revoca. Prossimo passo: primo Parlamento sintetico con partiti e seggi espliciti, senza fiducia preventiva sulla nomina del premier.

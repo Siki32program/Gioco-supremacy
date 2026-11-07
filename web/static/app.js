@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v22';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v23';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -671,30 +671,42 @@ function renderPremier(){
   for(const [cid,seat] of Object.entries(config)){
     const holder=state.prime_minister.holders[cid],country=state.scenario.countries.find(c=>c.id===cid),own=cid===state.control.player_country_id;
     const card=document.createElement('article');card.className='deposit-card';card.dataset.premierCountry=cid;
-    const title=document.createElement('h3');title.textContent=`${country.name} · ${seat.title}`;card.append(title,line('Incarico',holder?roster[holder].name:'Primo incarico da assegnare'));
+    const title=document.createElement('h3');title.textContent=`${country.name} · ${seat.title}`;card.append(title,line('Incarico',holder?roster[holder].name:'Incarico vacante'));
     const record=state.prime_minister.appointments[cid];card.append(line('Origine incarico',record?`Nomina sovrana · giorno ${record.day}`:holder?'Titolare iniziale di scenario':'Nessuna nomina emessa'));
-    if(own&&!holder){
-      const label=document.createElement('label');label.textContent='Candidato al primo incarico';const select=document.createElement('select');select.id='premier-candidate';select.setAttribute('aria-label','Candidato Presidente del Consiglio');
+    if(own){
+      const label=document.createElement('label');label.textContent=holder?'Nuovo titolare proposto':'Candidato alla nomina';const select=document.createElement('select');select.id='premier-candidate';select.setAttribute('aria-label','Candidato Presidente del Consiglio');
       const blank=document.createElement('option');blank.value='';blank.textContent='Scegli una persona';select.append(blank);
       for(const [id,c] of Object.entries(roster).filter(([id,c])=>c.country_id===cid).sort()){
         const option=document.createElement('option');option.value=id;option.textContent=c.name;select.append(option);
       }select.value=premierDraft;label.append(select);card.append(label);
       select.addEventListener('change',()=>{premierDraft=select.value;premierProjection=null;renderPremier();});
-      const preview=document.createElement('button');preview.id='premier-preview';preview.textContent='Verifica nomina · costo 0';preview.disabled=!premierDraft;
-      preview.addEventListener('click',()=>{const candidate_id=premierDraft;enqueue(async()=>{
-        const result=await request('/api/prime-minister-preview',{candidate_id}).catch(refreshAppointmentError);state=result.state;
-        premierProjection={cid:candidate_id,result,stateBasis:JSON.stringify(state)};render();
+      const preview=document.createElement('button');preview.id='premier-preview';preview.textContent=holder?'Verifica sostituzione · costo 0':'Verifica nomina · costo 0';preview.disabled=!premierDraft||premierDraft===holder;
+      preview.addEventListener('click',()=>{const candidate_id=premierDraft,change=holder?'replace':'appoint';enqueue(async()=>{
+        const result=await request(change==='appoint'?'/api/prime-minister-preview':'/api/premier-change-preview',change==='appoint'?{candidate_id}:{action:change,candidate_id}).catch(refreshAppointmentError);state=result.state;
+        premierProjection={cid:candidate_id,change,result,stateBasis:JSON.stringify(state)};render();
       }).catch(()=>{});});card.append(preview);
+      if(holder){
+        const revoke=document.createElement('button');revoke.id='premier-dismiss-preview';revoke.textContent='Verifica revoca · costo 0';
+        revoke.addEventListener('click',()=>{premierDraft='';premierProjection=null;enqueue(async()=>{
+          const result=await request('/api/premier-change-preview',{action:'dismiss',candidate_id:null}).catch(refreshAppointmentError);state=result.state;
+          premierProjection={cid:'',change:'dismiss',result,stateBasis:JSON.stringify(state)};render();
+        }).catch(()=>{});});card.append(revoke);
+      }
       if(premierFresh()){
-        const confirm=document.createElement('button');confirm.id='premier-confirm';confirm.className='primary';confirm.textContent=`Nomina ${roster[premierDraft].name} · senza fiducia preventiva`;
+        const change=premierProjection.change;
+        const confirm=document.createElement('button');confirm.id='premier-confirm';confirm.className='primary';confirm.textContent=change==='dismiss'?`Revoca ${roster[holder].name} · costo 0`:`${change==='replace'?'Sostituisci con':'Nomina'} ${roster[premierDraft].name} · costo 0`;
         confirm.addEventListener('click',()=>enqueue(async()=>{
-          if(!premierFresh())throw Error('Ricalcola l’anteprima della nomina del premier.');
-          const candidate_id=premierDraft,preview_basis=premierProjection.result.basis;premierProjection=null;renderPremier();
-          await command({action:'appoint_prime_minister',candidate_id,preview_basis},'Primo incarico del premier assegnato dal sovrano: nessun costo o voto preventivo.',()=>{premierDraft='';}).catch(refreshAppointmentError);
+          if(!premierFresh()||premierProjection.change!==change)throw Error('Ricalcola l’anteprima del cambio premier.');
+          const draft=premierDraft,candidate_id=change==='dismiss'?null:premierDraft,preview_basis=premierProjection.result.basis;premierProjection=null;renderPremier();
+          const data=change==='appoint'?{action:'appoint_prime_minister',candidate_id,preview_basis}:{action:'change_prime_minister',change,candidate_id,preview_basis};
+          await command(data,'Cambio del premier registrato dal sovrano: nessun costo, voto o rollback delle politiche.',()=>{if(premierDraft===draft)premierDraft='';}).catch(refreshAppointmentError);
         }).catch(()=>{}));card.append(confirm);
       }
-    }else if(own){premierDraft='';const note=document.createElement('p');note.textContent='Primo incarico assegnato. Revoca, sostituzione e sfiducia non sono ancora implementate: non viene introdotta una regola di irrevocabilità.';card.append(note);}
-    else{const note=document.createElement('p');note.textContent='Paese estero: incarico iniziale conservato, sola lettura.';card.append(note);}
+    }else{const note=document.createElement('p');note.textContent='Paese estero: incarico iniziale conservato, sola lettura.';card.append(note);}
+    const labels={appoint:'nomina',dismiss:'revoca',replace:'sostituzione'};
+    for(const e of state.prime_minister.history.filter(e=>e.country_id===cid).slice(-5).reverse()){
+      const text=document.createElement('p');text.textContent=`#${e.id} · giorno ${e.day} · ${labels[e.action]}: ${e.before?roster[e.before].name:'vacante'} → ${e.after?roster[e.after].name:'vacante'}`;card.append(text);
+    }
     const account=state.politics.countries[cid],cash=state.treasury[cid];
     if(account)card.append(line('Capitale politico effettivo',String(account.capital)));
     if(cash)card.append(line('Tesoreria effettiva',money(cash.cash,country.currency_id)));
@@ -706,8 +718,8 @@ function renderPremier(){
     box.append(card);
   }
   if(!Object.keys(config).length)box.textContent='Primo incarico del premier non configurato in questo scenario. Usa diagnostic-prime-minister.json.';
-  $('premier-status').textContent=premierFresh()?`Bozza non applicata: ${state.scenario.cabinet.candidates[premierDraft].name}, costo politico 0. Portafogli, programmi, decisioni, conti e calendario restano invariati.`:'Il quadro mostra il governo effettivo. Le bozze non sono salvate; ogni cambio di candidato o stato invalida la conferma.';
-  $('premier-discard').disabled=!premierDraft;
+  $('premier-status').textContent=premierFresh()?`Bozza non applicata: ${premierProjection.change==='dismiss'?'revoca e incarico vacante':state.scenario.cabinet.candidates[premierDraft].name}, costo politico 0. Portafogli, programmi, decisioni, conti e calendario restano invariati.`:'Il quadro mostra il governo effettivo. Le bozze non sono salvate; ogni cambio di candidato o stato invalida la conferma.';
+  $('premier-discard').disabled=!premierDraft&&!premierProjection;
 }
 action('premier-discard',async()=>{premierDraft='';premierProjection=null;renderPremier();});
 action('government-refresh',async()=>{const result=await request('/api/government');state=result.state;render();message('Quadro del governo aggiornato senza avanzare il tempo o applicare decisioni.');});

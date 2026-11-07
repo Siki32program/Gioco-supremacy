@@ -34,7 +34,7 @@ class PrimeMinisterTests(unittest.TestCase):
         self.assertEqual(state['prime_minister']['holders']['ALBA'],state['cabinet']['holders']['ALBA_SUPPLY'])
         self.assertEqual(state['politics']['countries']['ALBA']['capital'],0)
 
-    def test_duplicate_replacement_and_invalid_or_foreign_identity_atomic(self):
+    def test_duplicate_direct_appointment_and_invalid_or_foreign_identity_atomic(self):
         state=self.create();before=copy.deepcopy(state)
         for candidate in (None,True,1,1.0,[],'UNKNOWN','IRIS_NEVE'):
             with self.assertRaises(ValueError):appoint_prime_minister(state,candidate)
@@ -94,7 +94,7 @@ class PrimeMinisterTests(unittest.TestCase):
 
     def test_legacy_scenarios_have_no_invented_office_and_report_is_empty(self):
         state=create_state(load_json(ROOT/'data/scenarios/diagnostic-candidate-programs.json'),'ALBA')
-        self.assertEqual(state['prime_minister'],{'holders':{},'appointments':{}})
+        self.assertEqual(state['prime_minister'],{'holders':{},'appointments':{},'next_id':1,'history':[]})
         self.assertEqual(government_report(state)['countries'],{})
         with self.assertRaises(ValueError):appoint_prime_minister(state,'LUCIA_FERRI')
 

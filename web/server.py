@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
 from engine.market import trade, quote_trade
-from engine.premier import appoint_prime_minister, preview_prime_minister, government_report
+from engine.premier import appoint_prime_minister, preview_prime_minister, government_report, change_prime_minister, preview_premier_change
 from engine.cabinet import appoint_minister, preview_appointment
 from engine.politics import cancel_minister_decision, preview_minister_cancellation
 from engine.public_controls import set_public_controls, preview_public_controls, public_control_basis
@@ -126,6 +126,12 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 state = session['state']
+                if path == '/api/premier-change-preview':
+                    if set(command) != {'action', 'candidate_id'} or command['action'] not in ('dismiss', 'replace'):
+                        raise ValueError('Campi o azione del cambio premier non validi.')
+                    projected = preview_premier_change(state, command['action'], command['candidate_id'])
+                    self.json_reply(200, {'state': state, **projected}, token)
+                    return
                 if path == '/api/prime-minister-preview':
                     if set(command) != {'candidate_id'}:
                         raise ValueError('Campi dell’anteprima di nomina del premier non validi.')
@@ -198,6 +204,13 @@ class Handler(BaseHTTPRequestHandler):
                         result = appoint_prime_minister(state, command['candidate_id'])
                         if (type(command['preview_basis']) is not str or command['preview_basis'] != public_control_basis(state, [{'prime_minister': command['candidate_id']}])):
                             raise ValueError('Anteprima del premier superata: ricalcola prima di confermare.')
+                    elif action == 'change_prime_minister' and set(command) == {'action', 'change', 'candidate_id', 'preview_basis'}:
+                        if command['change'] not in ('dismiss', 'replace'):
+                            raise ValueError('Revoca o sostituzione richiesta.')
+                        result = change_prime_minister(state, command['change'], command['candidate_id'])
+                        expected = public_control_basis(state, [{'premier_action': command['change'], 'candidate_id': command['candidate_id']}])
+                        if type(command['preview_basis']) is not str or command['preview_basis'] != expected:
+                            raise ValueError('Anteprima del cambio premier superata: ricalcola prima di confermare.')
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:

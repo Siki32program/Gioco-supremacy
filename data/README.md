@@ -102,3 +102,7 @@ Scenario v17 e stato v21: catalogo di programmi completi per ogni candidato/port
 ## Primo incarico del premier (corrente)
 
 Scenario v18 e stato v22: nuova fixture derivata dalla v17 aggiungendo soltanto identità del laboratorio e incarichi iniziali espliciti (`premiership`), con Alba da assegnare e Bruma titolare di riferimento. Nessun cambiamento di programmi, portafogli, dotazioni, contratti, imposte, massimali, calendario o risorse politiche. Vecchi JSON intatti; gli scenari precedenti inizializzano il nuovo stato vuoto, senza inventare incarichi. [Contratto](../design/specs/PRIME_MINISTER.md).
+
+## Revoca e sostituzione del premier (corrente)
+
+Scenario v18 e fixture `diagnostic-prime-minister.json` invariati. Stato v23 aggiunge registro e contatore del ciclo sovrano: revoca gratuita e nuova nomina/sostituzione come confermato dall’utente, sfiducia rinviata al Parlamento. Non cambia alcun dato o parametro politico/economico di scenario. Tutti i JSON precedenti sono intatti. [Contratto](../design/specs/PREMIER_CYCLE.md).

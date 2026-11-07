@@ -29,7 +29,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v22.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v23.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -110,8 +110,8 @@ def create_state(scenario, player_country_id, seed=1):
     if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
         raise ValueError('Engine requires scenario v2 through v18 with explicit domains')
     state = {
-        'schema_version': 22,
-        'engine_version': 'prime-minister-1',
+        'schema_version': 23,
+        'engine_version': 'premier-cycle-1',
         'actors': initialize_actors(scenario),
         'market': initialize_market(scenario),
         'treasury': initialize_treasury(scenario),
