@@ -43,6 +43,10 @@
 
 `scenarios/diagnostic-market.json` usa il nuovo `schema/scenario-v4.schema.json`: fondi paese e controparti provinciali espliciti, inventari in micro-unità e prezzi nella minima unità monetaria. Il checkpoint di questo incremento è `schema/engine-state-v7.schema.json`. Fixture e schemi precedenti restano invariati. [Specifiche](../design/specs/LOCAL_MARKET.md).
 
-## Curve locali di prezzo (incremento corrente)
+## Curve locali di prezzo (contratto precedente)
 
-`scenarios/diagnostic-market-curves.json` usa `schema/scenario-v5.schema.json`: prezzi marginali a tre fasce dipendenti dall’inventario, soglie di scarsità/eccedenza esplicite. Lo stato corrente è `schema/engine-state-v8.schema.json`; payload e slot precedenti non migrati automaticamente. Tutti gli schemi e le fixture precedenti restano invariati. Il motore accetta scenari v2–v5. [Specifiche, contabilità integrata ed esempi](../design/specs/LOCAL_PRICE_CURVES.md).
+`scenarios/diagnostic-market-curves.json` usa `schema/scenario-v5.schema.json`: prezzi marginali a tre fasce dipendenti dall’inventario, soglie di scarsità/eccedenza esplicite. Lo stato di questo incremento è `schema/engine-state-v8.schema.json`; payload e slot precedenti non migrati automaticamente. Tutti gli schemi e le fixture precedenti restano invariati. Il motore accetta scenari v2–v5. [Specifiche, contabilità integrata ed esempi](../design/specs/LOCAL_PRICE_CURVES.md).
+
+## Soggetti economici (incremento corrente)
+
+`scenarios/diagnostic-actors.json` e `schema/scenario-v6.schema.json` aggiungono famiglie e imprese aggregate con conti, inventari e fabbisogni espliciti. Stato corrente `schema/engine-state-v9.schema.json`, senza migrazione automatica dei payload precedenti. Gli scenari v2–v5 restano utilizzabili, senza soggetti impliciti. [Contratto dei soggetti](../design/specs/ECONOMIC_ACTORS.md).

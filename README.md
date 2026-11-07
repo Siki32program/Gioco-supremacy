@@ -10,7 +10,8 @@ Il progetto contiene documentazione di design, contratti dati validati e un moto
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
-- [Domanda, offerta e prezzi locali](design/specs/LOCAL_PRICE_CURVES.md): curve di prezzo sulle scorte, preventivi integrati e stato corrente v8.
+- [Famiglie e imprese aggregate](design/specs/ECONOMIC_ACTORS.md): conti/magazzini separati, consumi e carenze, stato corrente v9.
+- [Domanda, offerta e prezzi locali](design/specs/LOCAL_PRICE_CURVES.md): curve di prezzo sulle scorte, preventivi integrati e stato v8.
 - [Direttive produttive e anteprima](design/specs/PRODUCTION_DIRECTIVES.md): attività, priorità, pianificatore condiviso e stato v6.
 - [Approvvigionamento primario](design/specs/PRIMARY_SUPPLY.md): giacimenti finiti, input, capacità condivisa e contabilità stato v5.
 - [Rete logistica configurabile](design/specs/CONFIGURABLE_LOGISTICS.md): scenario v2, tratte/modalità, capacità e durate dai dati, stato v4.
@@ -58,7 +59,7 @@ Il dataset precedente `data/game/paesi_2000.json` non è ancora compatibile con 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python tools/validate_scenario.py data/scenarios/diagnostic-market-curves.json
+.venv/bin/python tools/validate_scenario.py data/scenarios/diagnostic-actors.json
 .venv/bin/python -m unittest discover -s tests -v
 python3 tools/audit_legacy_data.py
 ```
@@ -73,7 +74,7 @@ Dopo aver installato `requirements-dev.txt`:
 .venv/bin/python -m engine.demo --days 3650 --seed 42
 ```
 
-La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; non simula ancora bilancio pubblico, politica o guerra.** Lo stato è ora v8: i checkpoint v1–v7 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; non simula ancora bilancio pubblico, politica o guerra.** Lo stato è ora v9: i checkpoint v1–v8 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
 
 ## Osservatorio nel browser
 
@@ -87,11 +88,11 @@ Aprire la porta 8000 o la live preview. Il pannello consente pausa/velocità, av
 
 ## Rete logistica della fixture
 
-La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-market-curves.json`: strada per cereali (10 t/giorno) e farina (4 t/giorno), viaggio di due giorni; rete elettrica per energia (8 MWh/giorno), viaggio di un giorno. Ogni limite è condiviso nei due sensi per la singola risorsa. Il pannello mostra capacità residua, scorte e modalità disponibili.
+La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-actors.json`: strada per cereali (10 t/giorno) e farina (4 t/giorno), viaggio di due giorni; rete elettrica per energia (8 MWh/giorno), viaggio di un giorno. Ogni limite è condiviso nei due sensi per la singola risorsa. Il pannello mostra capacità residua, scorte e modalità disponibili.
 
 Il motore non assegna più automaticamente una capacità o una durata alle adiacenze: una tratta deve essere configurata e ammettere la risorsa. Non è ancora commercio internazionale e non comporta prezzi o pagamenti. Le merci vengono addebitate subito e accreditate una sola volta, prima della produzione nel giorno di arrivo.
 
-Lo slot browser usa la versione v8; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti v4 con mercati locali a prezzi fissi e v5 con curve di prezzo sulle scorte. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
+Lo slot browser usa la versione v9; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti v4 con mercati locali a prezzi fissi v5 con curve di prezzo sulle scorte e v6 con soggetti economici espliciti. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
 
 ## Approvvigionamento primario
 
@@ -103,14 +104,18 @@ La sezione **Giacimenti** mostra riserva, estratto, input e consuntivi. Il miner
 
 Il pannello **Direttive** consente di sospendere/riprendere le linee e impostare priorità da 1 (alta) a 5 (bassa). Le impostazioni si applicano dal prossimo giorno e sono salvate nel checkpoint. Sono controlli diagnostici, non un sistema ministeriale o un costo politico già implementato.
 
-La nuova fixture `diagnostic-market-curves.json` aggiunge una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
+La nuova fixture `diagnostic-actors.json` aggiunge una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
 
-**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v8, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
+**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v9, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
 
 ## Primo mercato locale
 
-La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento automatico o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente scenario v5 e stato v8; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
+La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento automatico o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente scenario v6 e stato v9; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
 
 ### Come provare scarsità ed eccedenza
 
 In Alba Nord, scegli **Cereali**, quantità **15**, **Acquista dal mercato** e premi **Calcola preventivo**: il costo è **40,00 SOL**, non 30,00, perché parte dell’ordine attraversa la soglia di scarsità. Confermando restano 5 t nel mercato e il prezzo marginale sale. Rivendere le stesse 15 t riporta esattamente ai saldi iniziali. Il preventivo è puro e non riserva merci; la conferma ricalcola il prezzo e rifiuta un totale diventato obsoleto. La domanda è per ora un segnale di ricostituzione dell’inventario, non consumo autonomo di famiglie o imprese.
+
+## Famiglie e imprese aggregate
+
+Nella sezione **Mercato**, scegli il soggetto che paga e riceve. Famiglie e impresa commerciale hanno conti e magazzini propri, senza accesso implicito al conto del paese. Le famiglie consumano dal proprio magazzino a fine giornata; il fabbisogno non soddisfatto resta registrato. L’anteprima include i consumi previsti. Non sono ancora implementati salari, tasse, acquisti autonomi o proprietà privata degli impianti provinciali. [Contratto e esempio riproducibile](design/specs/ECONOMIC_ACTORS.md).

@@ -55,6 +55,31 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(status, 200, raw)
         return json.loads(raw)
 
+    def test_actor_quote_trade_and_checkpoint(self):
+        before = self.state()
+        body = {'province_id':'ALBA_NORD','resource_id':'FLOUR','side':'buy','quantity':1000000,'actor_id':'ALBA_HOUSEHOLDS'}
+        status, raw, _ = self.call('/api/quote', body)
+        self.assertEqual(status, 200, raw)
+        quote = json.loads(raw)['quote']
+        self.assertEqual(self.state(), before)
+        state = self.command(action='trade', **body, expected_cost=quote['cost'])
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['cash'], 9650)
+        self.assertEqual(state['market']['cash'], before['market']['cash'])
+        exported = json.loads(self.call('/api/export')[1])
+        self.command(action='step', days=4)
+        status, raw, _ = self.call('/api/import', exported)
+        self.assertEqual(status, 200, raw)
+        self.assertEqual(json.loads(raw), state)
+
+    def test_actor_wrong_province_rejected_and_consumption_visible(self):
+        before = self.state()
+        body = {'province_id':'ALBA_NORD','resource_id':'FLOUR','side':'buy','quantity':1000000,'actor_id':'BRUMA_HOUSEHOLDS'}
+        status, _, _ = self.call('/api/command', {'action':'trade', **body})
+        self.assertEqual(status, 400)
+        self.assertEqual(self.state(), before)
+        state = self.command(action='step', days=4)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['unmet']['FLOUR'], 2000000)
+
     def test_market_quote_is_pure_and_matches_settlement(self):
         self.state()
         before = self.call('/api/export')[1]
