@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v15.schema.json`; `scenarios/diagnostic-ministerial-decisions.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v16.schema.json`; `scenarios/diagnostic-cabinet-appointments.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -90,3 +90,7 @@ Lo scenario resta v14 e la fixture `diagnostic-public-freight.json` resta invari
 ## Decisioni autonome dei ministri (corrente)
 
 Scenario v15 e stato v19: nuova fixture derivata dalla v14 senza alterare dotazioni, contratti, aliquote, massimali o infrastrutture. Aggiunge soltanto identità del laboratorio e configurazione esplicita dei portafogli/profili, calendario, capitale iniziale e costo di annullamento. Scenario v2–v14 ancora supportato con politica vuota. I JSON precedenti restano intatti. I valori politici sono sintetici e non dati storici o una formula di punteggio personale. [Contratto](../design/specs/MINISTERIAL_DECISIONS.md).
+
+## Nomine sovrane e composizione (corrente)
+
+Scenario v16 e stato v20: la nuova fixture aggiunge persone e titolari iniziali dei portafogli alla v15. Cambiano solo identità/etichette del laboratorio e catalogo degli incarichi: nessuna dotazione, bonus personale, aliquota, contratto, soglia, profilo, cadenza o massimale economico nuovo. Vecchi JSON intatti; scenari v2–v15 inizializzano un cabinet vuoto senza inventare roster. [Contratto](../design/specs/CABINET_APPOINTMENTS.md).

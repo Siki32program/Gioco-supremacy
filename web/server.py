@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
 from engine.market import trade, quote_trade
+from engine.cabinet import appoint_minister, preview_appointment
 from engine.politics import cancel_minister_decision, preview_minister_cancellation
 from engine.public_controls import set_public_controls, preview_public_controls, public_control_basis
 from engine.directives import set_directive, preview_day
@@ -122,6 +123,12 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 state = session['state']
+                if path == '/api/appointment-preview':
+                    if set(command) != {'portfolio_id', 'candidate_id'}:
+                        raise ValueError('Campi dell’anteprima di nomina non validi.')
+                    projected = preview_appointment(state, command['portfolio_id'], command['candidate_id'])
+                    self.json_reply(200, {'state': state, **projected}, token)
+                    return
                 if path == '/api/minister-preview':
                     if set(command) != {'decision_id'}:
                         raise ValueError('Campi dell’anteprima politica non validi.')
@@ -173,6 +180,11 @@ class Handler(BaseHTTPRequestHandler):
                         result = cancel_minister_decision(state, command['decision_id'])
                         if (type(command['preview_basis']) is not str or command['preview_basis'] != public_control_basis(state, [{'cancel_decision': command['decision_id']}])):
                             raise ValueError('Anteprima politica superata: ricalcola prima di annullare.')
+                    elif action == 'appoint_minister' and set(command) == {'action', 'portfolio_id', 'candidate_id', 'preview_basis'}:
+                        result = appoint_minister(state, command['portfolio_id'], command['candidate_id'])
+                        change = [{'portfolio_id': command['portfolio_id'], 'candidate_id': command['candidate_id']}]
+                        if (type(command['preview_basis']) is not str or command['preview_basis'] != public_control_basis(state, change)):
+                            raise ValueError('Anteprima di nomina superata: ricalcola prima di confermare.')
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:
@@ -194,7 +206,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8000)
-    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json', 'diagnostic-fiscal-treasury.json', 'diagnostic-ministerial-procurement.json', 'diagnostic-public-distribution.json', 'diagnostic-public-freight.json', 'diagnostic-ministerial-decisions.json'), default='diagnostic-ministerial-decisions.json')
+    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json', 'diagnostic-fiscal-treasury.json', 'diagnostic-ministerial-procurement.json', 'diagnostic-public-distribution.json', 'diagnostic-public-freight.json', 'diagnostic-ministerial-decisions.json', 'diagnostic-cabinet-appointments.json'), default='diagnostic-cabinet-appointments.json')
     args = parser.parse_args()
     server = DiagnosticServer(('0.0.0.0', args.port), args.scenario)
     print(f'Pannello diagnostico disponibile sulla porta {server.server_port}', flush=True)

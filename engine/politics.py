@@ -79,7 +79,8 @@ def review_ministers_day(state):
         for event in politics['history']:
             if event['minister_id'] == mid and event['status'] == 'applied':
                 event['status'] = 'superseded'
-        politics['history'].append({'id': politics['next_id'], 'minister_id': mid, 'day': day,
+        from engine.cabinet import current_holder
+        politics['history'].append({'officeholder_id': current_holder(state, mid), 'id': politics['next_id'], 'minister_id': mid, 'day': day,
                                    'observed_stock': observed, 'profile': profile,
                                    'before': deepcopy(control), 'after': deepcopy(after),
                                    'status': 'applied', 'cancel_day': 0})
@@ -119,6 +120,8 @@ def validate_politics(state):
         if m is None:
             errors.append('politics: unknown decision minister')
             continue
+        from engine.cabinet import validate_decision_author
+        errors.extend(validate_decision_author(state, e))
         allowed = [defaults[m['kind']][m['plan_id']], m['normal'], m['urgent']]
         expected_profile = 'urgent' if e['observed_stock'] < m['low_stock'] else 'normal'
         if (any(type(e[k]) is not int for k in ('id', 'day', 'observed_stock', 'cancel_day'))

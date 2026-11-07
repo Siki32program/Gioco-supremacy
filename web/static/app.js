@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v19';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v20';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -9,6 +9,8 @@ const directiveDrafts=new Map();
 const publicDrafts=new Map();
 let publicControlProjection=null;
 let ministerProjection=null;
+let appointmentProjection=null;
+const appointmentDrafts=new Map();
 let marketQuoteRecord=null, marketQuoteBasis='', marketQuoteBusy=false;
 let sessionToken;
 try { sessionToken = sessionStorage.getItem('regno.diagnostic.session'); } catch {}
@@ -69,6 +71,7 @@ function render() {
     for (const key of ['stocks','consumed','produced']) cell(row, fmt.format(p[key][selected][resource.id] / p.scale));
     $('stocks').append(row);
   }
+  renderAppointments();
   renderMinisters();
   renderPublicControls();
   renderDirectives();
@@ -102,11 +105,11 @@ action('step', () => command({action:'step',days:1}, 'Una giornata risolta: scor
 action('step30', () => command({action:'step',days:30}, 'Trenta giornate risolte in sequenza.'));
 function slotInfo() { try { $('save-info').textContent = localStorage.getItem(SLOT) ? 'Checkpoint presente in questo browser. Ripristino manuale.' : 'Nessun salvataggio locale rilevato.'; } catch { $('save-info').textContent = 'Archiviazione locale non disponibile: usa Esporta JSON.'; } }
 action('save', async () => { const raw = await request('/api/export', undefined, true); localStorage.setItem(SLOT,raw); slotInfo(); message('Checkpoint salvato nel browser.'); });
-action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null; directiveBasis=''; clearMarketQuote(); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
+action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear(); directiveBasis=''; clearMarketQuote(); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
 action('export', async () => { const raw = await request('/api/export', undefined, true); const url = URL.createObjectURL(new Blob([raw],{type:'application/json'})); const link = document.createElement('a'); link.href=url; link.download=`regno-mondiale-${state.clock.date}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); message('Esportazione completata. Conserva il file come backup.'); });
 $('import').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null; directiveBasis=''; clearMarketQuote(); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
-action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;directiveBasis='';clearMarketQuote();await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
+$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear(); directiveBasis=''; clearMarketQuote(); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
+action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;ministerProjection=null;appointmentProjection=null;appointmentDrafts.clear();directiveBasis='';clearMarketQuote();await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
 document.addEventListener('visibilitychange', () => { last=performance.now(); if (document.hidden && connected) enqueue(() => command({action:'pause',paused:true}, 'Tempo messo in pausa perché la pagina non era visibile.')).catch(() => {}); });
 setInterval(() => { const now=performance.now(), elapsed=Math.min(2000,Math.floor(now-last)); if (!connected || document.hidden || tickBusy || state.clock.paused) { last=now; return; } last=now; tickBusy=true; enqueue(async () => { state=await request('/api/command',{action:'tick',elapsed_ms:elapsed}); render(); }).catch(() => {}).finally(() => {tickBusy=false;}); },250);
 slotInfo();
@@ -413,7 +416,7 @@ $('market-form').addEventListener('submit',event=>{event.preventDefault();try{
 
 function renderActorForecast(){
   if(!projection)return;
-  for(const e of projection.ministerial_decisions||[]){const card=document.createElement('p');card.textContent=`Riesame ministeriale previsto · giorno ${e.day} · ${state.scenario.ministerial_governance.ministers[e.minister_id].name} · scorte rilevate ${fmt.format(e.observed_stock/1000000)} ${e.resource_id||state.scenario.ministerial_governance.ministers[e.minister_id].resource_id} · profilo ${e.profile==='urgent'?'urgenza':'ordinario'} · priorità ${e.after.priority} · tetto ${e.after.daily_budget} centesimi`; $('preview-deltas').append(card);}
+  for(const e of projection.ministerial_decisions||[]){const card=document.createElement('p');card.textContent=`Riesame ministeriale previsto · giorno ${e.day} · ${decisionAuthor(e)} · scorte rilevate ${fmt.format(e.observed_stock/1000000)} ${e.resource_id||state.scenario.ministerial_governance.ministers[e.minister_id].resource_id} · profilo ${e.profile==='urgent'?'urgenza':'ordinario'} · priorità ${e.after.priority} · tetto ${e.after.daily_budget} centesimi`; $('preview-deltas').append(card);}
   for(const country of state.scenario.countries){
     const t=projection.treasury_delta[country.id],card=document.createElement('p');
     card.textContent=`${country.name} · variazione tesoreria prevista ${money(t.cash,country.currency_id)} · acquisti pubblici ${money(t.procurement_paid,country.currency_id)} · distribuzione ${money(t.distribution_paid,country.currency_id)} · trasporti ${money(t.freight_paid,country.currency_id)} · da salari ${money(t.wage_tax_received,country.currency_id)} · da incassi lordi ${money(t.receipts_tax_received,country.currency_id)}`;
@@ -503,7 +506,7 @@ function showPublicControlEffects(){
 function renderOperationalForecast(box,p){
   box.replaceChildren();
   const add=text=>{const el=document.createElement('p');el.textContent=text;box.append(el);};
-  for(const e of p.ministerial_decisions||[])add(`Riesame previsto giorno ${e.day}: ${state.scenario.ministerial_governance.ministers[e.minister_id].name} · profilo ${e.profile==='urgent'?'urgenza':'ordinario'}.`);
+  for(const e of p.ministerial_decisions||[])add(`Riesame previsto giorno ${e.day}: ${decisionAuthor(e)} · profilo ${e.profile==='urgent'?'urgenza':'ordinario'}.`);
   for(const c of state.scenario.countries){const t=p.treasury_delta[c.id];add(`${c.name} · variazione tesoreria ${money(t.cash,c.currency_id)} · acquisti ${money(t.procurement_paid,c.currency_id)} · distribuzione ${money(t.distribution_paid,c.currency_id)} · trasporti ${money(t.freight_paid,c.currency_id)}`);}
   for(const [mid,m] of Object.entries(p.ministries)){const d=state.scenario.ministries[mid],c=state.scenario.countries.find(c=>c.id===d.country_id);add(`${d.name} · spesa procurement prevista ${money(m.spent,c.currency_id)}`);}
   for(const [mid,d] of Object.entries(p.distributions))add(`${state.scenario.ministries[mid].name} · aiuti previsti: ${Object.entries(d.distributed).filter(([r,q])=>q).map(([r,q])=>`${fmt.format(q/1000000)} ${r}`).join(', ')||'nessuno'}`);
@@ -536,14 +539,15 @@ function renderMinisters(){
   const statuses={applied:'in vigore',cancelled:'annullata',superseded:'superata'};
   for(const [mid,m] of Object.entries(config.ministers).sort()){
     const card=document.createElement('article');card.className='deposit-card';card.dataset.minister=mid;
-    const title=document.createElement('h3');title.textContent=m.name;card.append(title);
+    const title=document.createElement('h3');title.textContent=ministerName(mid);card.append(title);
+    if(state.cabinet.holders[mid])card.append(line('Portafoglio',m.name));
     const review=state.politics.reviews[mid],next=review?review+m.review_interval_days:1;
     card.append(line('Piano',`${m.kind} · ${m.plan_id}`),line('Riesame',`ultimo ${review||'nessuno'} · prossimo giorno ${next}`),line('Regola',`${m.monitor_ministry_id} · ${m.resource_id} < ${fmt.format(m.low_stock/1000000)} → urgenza; altrimenti ordinario`),line('Profilo urgenza',setting(m.urgent)),line('Profilo ordinario',setting(m.normal)),line('Applicato',setting(state.public_controls[m.kind][m.plan_id])));
     const events=state.politics.history.filter(e=>e.minister_id===mid);
     const latest=events.at(-1);
     if(!latest){const p=document.createElement('p');p.textContent='Nessuna decisione emessa: prima revisione al giorno 1.';card.append(p);}
     for(const e of events.slice(-5).reverse()){
-      const p=document.createElement('p');p.className='minister-event';p.textContent=`#${e.id} · giorno ${e.day} · ${statuses[e.status]}${e.status==='cancelled'?` al giorno ${e.cancel_day}`:''}: scorte rilevate ${fmt.format(e.observed_stock/1000000)} ${m.resource_id}, soglia ${fmt.format(m.low_stock/1000000)}; profilo ${e.profile==='urgent'?'urgenza':'ordinario'}. Prima: ${setting(e.before)}. Dopo: ${setting(e.after)}.`;card.append(p);
+      const p=document.createElement('p');p.className='minister-event';p.textContent=`#${e.id} · ${decisionAuthor(e)} · giorno ${e.day} · ${statuses[e.status]}${e.status==='cancelled'?` al giorno ${e.cancel_day}`:''}: scorte rilevate ${fmt.format(e.observed_stock/1000000)} ${m.resource_id}, soglia ${fmt.format(m.low_stock/1000000)}; profilo ${e.profile==='urgent'?'urgenza':'ordinario'}. Prima: ${setting(e.before)}. Dopo: ${setting(e.after)}.`;card.append(p);
     }
     if(latest?.status==='applied'&&m.country_id===state.control.player_country_id){
       const cost=config.countries[m.country_id].cancellation_cost;
@@ -568,3 +572,49 @@ function renderMinisters(){
   $('minister-preview-status').textContent=ministerFresh()?`Bozza non applicata: costo ${ministerProjection.result.cost}; capitale dopo annullamento ${ministerProjection.result.capital_after}. Prossimo giorno condizionato all’annullamento: previsione sotto.`:'Prevedi una decisione corrente prima di confermarne l’annullamento. Ogni cambiamento di stato invalida l’anteprima.';
   if(ministerFresh())renderOperationalForecast($('minister-preview-effects'),ministerProjection.result.preview);else $('minister-preview-effects').replaceChildren();
 }
+
+
+function ministerName(mid){const id=state.cabinet.holders[mid];return state.scenario.cabinet?.candidates[id]?.name||state.scenario.ministerial_governance.ministers[mid].name;}
+function decisionAuthor(e){return state.scenario.cabinet?.candidates[e.officeholder_id]?.name||state.scenario.ministerial_governance.ministers[e.minister_id].name;}
+function appointmentFresh(){return !!appointmentProjection&&appointmentProjection.stateBasis===JSON.stringify(state)&&(appointmentDrafts.get(appointmentProjection.mid)||state.cabinet.holders[appointmentProjection.mid])===appointmentProjection.cid;}
+async function refreshAppointmentError(error){state=await request('/api/state');render();throw error;}
+function renderAppointments(){
+  if(!appointmentFresh())appointmentProjection=null;
+  const config=state.scenario.cabinet,box=$('appointment-cards');box.replaceChildren();
+  const portfolios=state.scenario.ministerial_governance?.ministers||{};
+  if(!config)box.textContent='Questo scenario conserva ministri fissi: le nomine interattive richiedono diagnostic-cabinet-appointments.json.';
+  for(const [mid,holder] of Object.entries(state.cabinet.holders).sort()){
+    if(appointmentDrafts.get(mid)===holder)appointmentDrafts.delete(mid);
+    const m=portfolios[mid],own=m.country_id===state.control.player_country_id;
+    const card=document.createElement('article');card.className='deposit-card';card.dataset.portfolio=mid;
+    const heading=document.createElement('h3');heading.textContent=m.name;card.append(heading,line('Titolare',config.candidates[holder].name),line('Piano affidato',`${m.kind} · ${m.plan_id}`));
+    const select=document.createElement('select');select.dataset.appointment=mid;select.disabled=!own;select.setAttribute('aria-label',`Candidato per ${m.name}`);
+    for(const [cid,c] of Object.entries(config.candidates).filter(([id,c])=>c.country_id===m.country_id).sort()){
+      const option=document.createElement('option');option.value=cid;option.textContent=c.name;select.append(option);
+    }
+    select.value=appointmentDrafts.get(mid)||holder;
+    select.addEventListener('change',()=>{if(select.value===holder)appointmentDrafts.delete(mid);else appointmentDrafts.set(mid,select.value);appointmentProjection=null;renderAppointments();});
+    const label=document.createElement('label');label.textContent='Titolare proposto';label.append(select);card.append(label);
+    const preview=document.createElement('button');preview.textContent='Prevedi nomina · costo politico 0';preview.dataset.previewAppointment=mid;preview.disabled=!own||select.value===holder;
+    preview.addEventListener('click',()=>{const cid=select.value;enqueue(async()=>{
+      const result=await request('/api/appointment-preview',{portfolio_id:mid,candidate_id:cid}).catch(refreshAppointmentError);state=result.state;
+      appointmentProjection={mid,cid,result,stateBasis:JSON.stringify(state)};render();
+    }).catch(()=>{});});card.append(preview);
+    if(appointmentFresh()&&appointmentProjection.mid===mid){
+      const apply=document.createElement('button');apply.className='primary';apply.dataset.confirmAppointment=mid;apply.textContent=`Nomina ${config.candidates[appointmentProjection.cid].name}`;
+      apply.addEventListener('click',()=>enqueue(async()=>{
+        if(!appointmentFresh()||appointmentProjection.mid!==mid)throw Error('Ricalcola l’anteprima di nomina.');
+        const cid=appointmentProjection.cid,preview_basis=appointmentProjection.result.basis;appointmentProjection=null;renderAppointments();
+        await command({action:'appoint_minister',portfolio_id:mid,candidate_id:cid,preview_basis},'Nomina sovrana registrata: nessun costo o voto preventivo; decisioni in vigore conservate.',()=>{if(appointmentDrafts.get(mid)===cid)appointmentDrafts.delete(mid);}).catch(refreshAppointmentError);
+      }).catch(()=>{}));card.append(apply);
+    }
+    const status=document.createElement('p');status.className='muted';status.textContent=!own?'Portafoglio estero: sola lettura.':select.value!==holder?'Bozza di nomina non applicata.':'Titolare attualmente in carica.';card.append(status);
+    const recent=state.cabinet.history.filter(e=>e.portfolio_id===mid).slice(-5).reverse();
+    for(const e of recent){const p=document.createElement('p');p.textContent=`Nomina #${e.id} · giorno ${e.day}: ${config.candidates[e.before].name} → ${config.candidates[e.after].name}`;card.append(p);}
+    box.append(card);
+  }
+  $('appointment-status').textContent=appointmentFresh()?'Anteprima di nomina valida: costo 0, nessun cambiamento immediato dei piani, nessun riavvio dei riesami.':'Le bozze non vengono salvate. Un cambiamento di stato o candidato invalida l’anteprima.';
+  if(appointmentFresh())renderOperationalForecast($('appointment-effects'),appointmentProjection.result.preview);else $('appointment-effects').replaceChildren();
+  $('appointment-discard').disabled=appointmentDrafts.size===0;
+}
+action('appointment-discard',async()=>{appointmentDrafts.clear();appointmentProjection=null;renderAppointments();});

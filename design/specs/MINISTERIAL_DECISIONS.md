@@ -96,3 +96,7 @@ Giorno 8: con le scorte del percorso standard il profilo approvvigionamenti dive
 Test engine/HTTP su parametri, soglie, calendario, registri, profili, autorizzazioni, capitale insufficiente, doppi annullamenti, dati salvati incoerenti, assenza di bypass diagnostico, anteprime pure, concorrenza, compattazione e riesami successivi. Simmetria economica dei ministri passando il controllo al paese estero. Checkpoint/realtime e simulazione 3650 giorni con ripresa intermedia e annullamento già effettuato. Browser mobile/desktop: rendiconto, anteprima, conferma, costo 100→90→80, nessun rimborso, invalidazione/conflitto, arrivi, slot v19 e successivi profili ordinari.
 
 Prossimo incremento proposto: composizione del governo e nomine ministeriali con portafogli espliciti, mantenendo le competenze sovrane confermate e senza inventare requisiti di fiducia preventiva o regole di sfiducia non ancora concordate.
+
+## Aggiornamento: composizione del governo e nomine
+
+Il [contratto corrente](CABINET_APPOINTMENTS.md) introduce scenario v16 e stato/slot v20. Il default CLI è `diagnostic-cabinet-appointments.json`: persone separate dai portafogli, nomine senza costo o fiducia preventiva, titolari e autori storici persistenti. I vecchi scenari mantengono ministri fissi senza roster. Nessuna politica è annullata dalla sostituzione e nessun riesame viene riavviato. Le precedenti affermazioni di assenza di nomine interattive descrivono l’incremento v19. Premier, coalizioni e sfiducia restano fuori dal perimetro.
