@@ -1,4 +1,4 @@
-"""Deterministic daily production and transport; no markets or political simulation."""
+"""Deterministic daily production and transport; local markets; no political simulation."""
 from copy import deepcopy
 from datetime import date, timedelta
 
@@ -10,6 +10,7 @@ from tools.validate_scenario import (
 
 from engine.production import initialize_production, run_production_day, validate_production
 
+from engine.market import initialize_market, validate_market
 from engine.directives import initialize_directives, validate_directives
 from engine.supply import initialize_supply, validate_supply
 from engine.transport import initialize_transport, deliver_day, validate_transport
@@ -17,7 +18,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v6.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v7.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -41,8 +42,8 @@ def validate_state(state):
     errors.extend(validate_scenario(state['scenario']))
     if errors:
         return errors
-    if state['scenario']['schema_version'] not in (2, 3):
-        return ['Engine requires scenario v2 or v3 with explicit domains']
+    if state['scenario']['schema_version'] not in (2, 3, 4):
+        return ['Engine requires scenario v2, v3 or v4 with explicit domains']
     try:
         expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
     except ValueError as error:
@@ -62,6 +63,7 @@ def validate_state(state):
     errors.extend(validate_transport(state))
     errors.extend(validate_supply(state))
     errors.extend(validate_directives(state))
+    errors.extend(validate_market(state))
     if not errors:
         errors.extend(validate_production(state))
     return errors
@@ -76,11 +78,12 @@ def _require(state):
 def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
-    if scenario['schema_version'] not in (2, 3):
-        raise ValueError('Engine requires scenario v2 or v3 with explicit domains')
+    if scenario['schema_version'] not in (2, 3, 4):
+        raise ValueError('Engine requires scenario v2, v3 or v4 with explicit domains')
     state = {
-        'schema_version': 6,
-        'engine_version': 'directives-1',
+        'schema_version': 7,
+        'engine_version': 'market-1',
+        'market': initialize_market(scenario),
         'directives': initialize_directives(scenario),
         'supply': initialize_supply(scenario),
         'transport': initialize_transport(),

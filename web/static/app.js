@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v6';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v7';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -66,6 +66,7 @@ function render() {
     $('stocks').append(row);
   }
   renderDirectives();
+  renderMarket();
   renderSupply();
   renderFreight();
   $('line-details').replaceChildren();
@@ -231,3 +232,37 @@ function renderDirectives(){
   if(projection){for(const province of state.scenario.provinces){const card=document.createElement('div');card.className='preview-province';const title=document.createElement('h3');title.textContent=province.name;const text=document.createElement('p');text.textContent=state.scenario.resources.map(resource=>{const delta=projection.stocks_delta[province.id][resource.id]/projection.scale;return `${resource.name}: ${delta>0?'+':''}${fmt.format(delta)} ${resource.unit}`;}).join(' · ');card.append(title,text);$('preview-deltas').append(card);}}
 }
 action('preview',async()=>{const result=await request('/api/preview');state=result.state;projection=result.preview;projectionBasis=JSON.stringify(state);render();message('Anteprima calcolata senza modificare la simulazione.');});
+
+function marketQuantity(){
+  const text=$('market-amount').value;
+  if(!/^\d+(?:\.\d{1,6})?$/.test(text))throw Error('Usa una quantità positiva con al massimo sei decimali.');
+  const [whole,frac='']=text.split('.');const q=BigInt(whole)*1000000n+BigInt(frac.padEnd(6,'0'));
+  if(q<=0n||q>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Quantità fuori intervallo.');
+  return Number(q);
+}
+function marketQuote(){
+  try{
+    const venue=state.scenario.local_market?.venues[selected];if(!venue)return;
+    const good=venue.goods[$('market-resource').value];const value=BigInt(marketQuantity())*BigInt(good.price);
+    if(value%1000000n)throw Error('Importo non rappresentabile al centesimo: modifica la quantità.');
+    const cost=value/1000000n;
+    $('market-quote').textContent=`Totale: ${cost/100n},${String(cost%100n).padStart(2,'0')} ${marketCurrency()} · prezzo fisso, nessuna commissione`;
+  }catch(e){$('market-quote').textContent=e.message;}
+}
+function marketCurrency(){const p=state.scenario.provinces.find(p=>p.id===selected);return state.scenario.countries.find(c=>c.id===p.sovereign_country_id).currency_id;}
+function renderMarket(){
+  const venue=state.market.venues[selected];const province=state.scenario.provinces.find(p=>p.id===selected);
+  const allowed=venue&&province.sovereign_country_id===state.control.player_country_id&&province.controller_country_id===state.control.player_country_id;
+  $('market-form').style.display=allowed?'':'none';$('market-goods').replaceChildren();
+  if(!venue){$('market-cash').textContent='Nessun mercato configurato in questa provincia.';$('market-quote').textContent='';return;}
+  const currency=marketCurrency();
+  $('market-cash').textContent=`Conto paese: ${fmt.format(state.market.cash[province.sovereign_country_id]/100)} ${currency} · Liquidità controparte: ${fmt.format(venue.cash/100)} ${currency}`;
+  const goods=state.scenario.local_market.venues[selected].goods;
+  const previous=$('market-resource').value;
+  if($('market-resource').dataset.province!==selected){$('market-resource').replaceChildren();for(const rid of Object.keys(goods)){const o=document.createElement('option');o.value=rid;o.textContent=state.scenario.resources.find(r=>r.id===rid).name;$('market-resource').append(o);}$('market-resource').dataset.province=selected;if(goods[previous])$('market-resource').value=previous;}
+  for(const [rid,good] of Object.entries(goods)){const r=state.scenario.resources.find(r=>r.id===rid);$('market-goods').append(line(`${r.name} · ${fmt.format(good.price/100)} ${currency}/${r.unit}`,`Mercato: ${fmt.format(venue.stock[rid]/1000000)} · Magazzino: ${fmt.format(state.production.stocks[selected][rid]/1000000)}`));}
+  marketQuote();
+}
+$('market-amount').addEventListener('input',marketQuote);
+$('market-resource').addEventListener('change',marketQuote);
+$('market-form').addEventListener('submit',event=>{event.preventDefault();try{const data={action:'trade',province_id:selected,resource_id:$('market-resource').value,side:$('market-side').value,quantity:marketQuantity()};enqueue(()=>command(data,'Scambio completato.'));}catch(e){message(e.message,true);}});

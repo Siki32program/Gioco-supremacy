@@ -37,14 +37,39 @@ def load_json(path):
     return parse_json(Path(path).read_text(encoding='utf-8'))
 
 
+def validate_market_definition(scenario):
+    definition = scenario['local_market']
+    countries = {c['id'] for c in scenario['countries']}
+    provinces = {p['id'] for p in scenario['provinces']}
+    resources = {r['id'] for r in scenario['resources']}
+    errors = []
+    if set(definition['country_cash']) != countries:
+        errors.append('local_market.country_cash: exact country IDs required')
+    for value in definition['country_cash'].values():
+        if type(value) is not int or value < 0:
+            errors.append('local_market.country_cash: nonnegative integers required')
+    for pid, venue in definition['venues'].items():
+        if pid not in provinces:
+            errors.append('local_market.venues: unknown province')
+        if type(venue['cash']) is not int or venue['cash'] < 0:
+            errors.append('local_market.venues.cash: nonnegative integer required')
+        for rid, good in venue['goods'].items():
+            if rid not in resources:
+                errors.append('local_market.goods: unknown resource')
+            if (type(good['stock']) is not int or good['stock'] < 0
+                    or type(good['price']) is not int or good['price'] <= 0):
+                errors.append('local_market.goods: integer stock and positive integer price required')
+    return errors
+
+
 def validate_scenario(document):
     """Return all actionable errors. Empty list means valid contract, not historic truth."""
     version = document.get("schema_version") if isinstance(document, dict) else None
     schema_path = (ROOT / f"data/schema/scenario-v{version}.schema.json"
-                   if type(version) is int and version in (2, 3) else SCHEMA_PATH)
+                   if type(version) is int and version in (2, 3, 4) else SCHEMA_PATH)
     schema = load_json(schema_path)
-    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3) else ())
-                   + (("primary_sources",) if version == 3 else ()))
+    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4) else ())
+                   + (("primary_sources",) if version in (3, 4) else ()))
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = []
 
@@ -197,6 +222,8 @@ def validate_scenario(document):
                 errors.append(f'{path}: primary extraction requires infrastructure unit lotti/giorno')
             if source['batches_per_day_capacity'] > 0 and installed.get(iid, 0) <= 0:
                 errors.append(f'{path}: missing active infrastructure {iid}')
+    if version == 4:
+        errors.extend(validate_market_definition(document))
     return sorted(errors)
 
 

@@ -108,3 +108,7 @@ Gli scenari v2/v3 rimangono avviabili, con controlli inizializzati esplicitament
 ## Prossimo incremento consigliato
 
 Primo mercato locale con contabilità monetaria conservativa: disponibilità di cassa esplicita, prezzi dello scenario, scambi senza duplicare denaro o merci. Separare questa base da bilancio pubblico, tassazione, banche centrali ed economia globale, che richiedono modelli ulteriori. Non dichiarare la fixture una campagna completa o introdurre regole istituzionali non ancora concordate.
+
+## Aggiornamento: mercato locale
+
+L’incremento successivo introduce il [mercato locale](LOCAL_MARKET.md), con fixture scenario v4 e checkpoint/slot v7. Le indicazioni v6 sopra descrivono il contratto precedente; non è prevista migrazione automatica. Direttive e anteprima mantengono la propria semantica.

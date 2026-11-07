@@ -55,6 +55,19 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(status, 200, raw)
         return json.loads(raw)
 
+    def test_market_trade_atomic_and_persistent(self):
+        before = self.state()
+        status, _, _ = self.call('/api/command', {'action':'trade', 'province_id':'ALBA_NORD', 'resource_id':'GRAIN', 'side':'buy', 'quantity':1})
+        self.assertEqual(status, 400)
+        self.assertEqual(self.state(), before)
+        state = self.command(action='trade', province_id='ALBA_NORD', resource_id='GRAIN', side='buy', quantity=1000000)
+        self.assertEqual(state['market']['cash']['ALBA'], 99800)
+        exported = json.loads(self.call('/api/export')[1])
+        self.command(action='reset')
+        status, raw, _ = self.call('/api/import', exported)
+        self.assertEqual(status, 200, raw)
+        self.assertEqual(json.loads(raw), state)
+
     def test_assets_allowlist_and_security_headers(self):
         for path in ('/', '/style.css', '/app.js'):
             status, raw, headers = self.call(path)

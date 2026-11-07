@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
+from engine.market import trade
 from engine.directives import set_directive, preview_day
 from engine.transport import dispatch
 from engine.persistence import decode_save, encode_save
@@ -26,7 +27,7 @@ class DiagnosticServer(ThreadingHTTPServer):
     def __init__(self, address):
         self.sessions = {}
         self.lock = threading.RLock()
-        self.scenario = load_json(ROOT / 'data/scenarios/diagnostic-directives.json')
+        self.scenario = load_json(ROOT / 'data/scenarios/diagnostic-market.json')
         super().__init__(address, Handler)
 
     def session(self, cookie, explicit_token=None):
@@ -139,6 +140,8 @@ class Handler(BaseHTTPRequestHandler):
                         result = dispatch(state, command['origin'], command['destination'], command['resource'], command['amount'], command.get('route_id'))
                     elif action == 'directive' and set(command) == {'action', 'province_id', 'kind', 'line_id', 'enabled', 'priority'}:
                         result = set_directive(state, command['province_id'], command['kind'], command['line_id'], command['enabled'], command['priority'])
+                    elif action == 'trade' and set(command) == {'action', 'province_id', 'resource_id', 'side', 'quantity'}:
+                        result = trade(state, command['province_id'], command['resource_id'], command['side'], command['quantity'])
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:
