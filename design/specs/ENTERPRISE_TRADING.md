@@ -66,3 +66,7 @@ Impresa Alba: budget input 12 SOL/giorno, riserva cassa 20 SOL; obiettivi 10 t g
 Test del solver contro 600 oracoli esaustivi, soglie esatte, quantità enormi, budget condiviso, prezzi massimi/minimi, riserve, lotti, target non cumulativi, controparti prive di fondi/merci, mercati assenti, imprese concorrenti e ordine stabile, simmetria giocatore/IA, conservazione, checkpoint, realtime, anteprima e ledger/configurazioni alterati. Test HTTP sul nuovo default; la suite HTTP precedente continua sulla sua fixture v9 esplicita.
 
 Prossimo incremento proposto: primi conti fiscali conservativi, separando imposte esplicite e tesoreria pubblica dai conti privati, prima di budget ministeriali e decisioni politiche. Aliquote e competenze devono essere dichiarate, non dedotte da questi controlli diagnostici.
+
+## Aggiornamento: fiscalità alla fonte
+
+Il [contratto corrente](FISCAL_TREASURY.md) introduce scenario v11, stato/slot v14 e la nuova fixture di default: trattenute sui salari e sugli incassi lordi delle imprese, tesorerie separate e previsioni lordo-imposte-netto. Le vecchie fixture restano senza imposte; nessuna migrazione dei checkpoint. Le dichiarazioni di assenza di fiscalità nelle sezioni precedenti descrivono quegli incrementi storici.

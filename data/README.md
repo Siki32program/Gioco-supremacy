@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v10.schema.json`; `scenarios/diagnostic-enterprise-trading.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v11.schema.json`; `scenarios/diagnostic-fiscal-treasury.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -63,6 +63,10 @@
 
 `scenarios/diagnostic-household-purchases.json` usa `schema/scenario-v9.schema.json`: budget giornalieri e panieri ordinati di famiglie, lotti e prezzi marginali massimi espliciti. Stato di questo incremento `schema/engine-state-v12.schema.json`; payload precedenti non migrati automaticamente. Scenari v2–v8 supportati senza piani impliciti; dotazioni iniziali e contratti precedenti preservati. [Specifiche degli acquisti essenziali](../design/specs/HOUSEHOLD_PURCHASES.md).
 
-## Scambi autonomi delle imprese (incremento corrente)
+## Scambi autonomi delle imprese (contratto precedente)
 
-`scenarios/diagnostic-enterprise-trading.json`, `schema/scenario-v10.schema.json` e `schema/engine-state-v13.schema.json`: piani immutabili di approvvigionamento/vendita con budget, riserve, obiettivi, lotti e prezzi. Default demo/pannello; scenari v2–v9 supportati senza piani impliciti, nessuna migrazione dei vecchi checkpoint. Le dotazioni e i contratti della fixture precedente sono preservati. [Contratto](../design/specs/ENTERPRISE_TRADING.md).
+`scenarios/diagnostic-enterprise-trading.json`, `schema/scenario-v10.schema.json` e `schema/engine-state-v13.schema.json`: piani immutabili di approvvigionamento/vendita con budget, riserve, obiettivi, lotti e prezzi. Default del precedente incremento; scenari v2–v9 supportati senza piani impliciti, nessuna migrazione dei vecchi checkpoint. Le dotazioni e i contratti della fixture precedente sono preservati. [Contratto](../design/specs/ENTERPRISE_TRADING.md).
+
+## Fiscalità e tesoreria (incremento corrente)
+
+`scenarios/diagnostic-fiscal-treasury.json`, `schema/scenario-v11.schema.json` e `schema/engine-state-v14.schema.json`: aliquote per paese sui salari e sugli incassi lordi, trattenute conservative e tesorerie separate inizialmente vuote. Default demo/pannello; scenari v2–v10 senza imposte implicite. Stesse dotazioni/contratti/piani della fixture v10, nessuna migrazione automatica dei checkpoint. [Contratto](../design/specs/FISCAL_TREASURY.md).
