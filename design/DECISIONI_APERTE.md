@@ -118,3 +118,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Primo ciclo autonomo dei ministri implementato
 
 [Riesami e decisioni ministeriali](specs/MINISTERIAL_DECISIONS.md): regole/profili/soglie di scenario, rendiconto prima/dopo, capitale politico finito distinto dalla moneta, annullamento prospettico con costo esplicito e anteprima pura. Nessun bypass diagnostico dei piani affidati, nessun rimborso delle spese o cancellazione di carichi. I ministri possono decidere di nuovo al riesame successivo. Non ancora nomine, premier, coalizioni o fiducia; nessun nuovo vincolo alle competenze sovrane. Proposta successiva: composizione del governo e nomine ministeriali con portafogli, senza introdurre fiducia preventiva o risolvere implicitamente la sfiducia ancora aperta.
+
+### Composizione del governo e nomine ministeriali implementate
+
+[Nomine sovrane e titolari dei portafogli](specs/CABINET_APPOINTMENTS.md): roster di scenario, nessun costo o fiducia preventiva, cumulo ammesso, registro e autore storico delle decisioni. La sostituzione non cancella le politiche in vigore né il costo del loro annullamento. I programmi operativi sono ancora del portafoglio: nessun bonus o tratto personale inventato. Premier, coalizioni, revoca del premier e sfiducia restano fuori dal perimetro; nessun nuovo vincolo alle competenze sovrane. Proposta successiva: profili programmatici espliciti e distinti dei candidati, con effetti economici prevedibili delle nomine senza bonus nascosti.

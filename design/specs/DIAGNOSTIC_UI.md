@@ -133,3 +133,7 @@ Il [contratto corrente](PUBLIC_CONTROLS.md) introduce stato/slot v18 sullo stess
 ## Aggiornamento: primo ciclo politico ministeriale
 
 Il [contratto corrente](MINISTERIAL_DECISIONS.md) introduce scenario v15 e stato/slot v19. Il pannello CLI usa la nuova fixture `diagnostic-ministerial-decisions.json`. I piani affidati ai ministri non sono più editabili dai controlli diagnostici: si annullano decisioni correnti con costo esplicito di capitale politico, anteprima e conferma. I vecchi scenari mantengono la configurazione diagnostica; la vecchia descrizione di assenza di politica si riferisce al precedente incremento. Nessun cambiamento ai poteri sovrani, ai contratti o ai massimali originali.
+
+## Aggiornamento: composizione del governo e nomine
+
+Il [contratto corrente](CABINET_APPOINTMENTS.md) introduce scenario v16 e stato/slot v20. Il default CLI è `diagnostic-cabinet-appointments.json`: persone separate dai portafogli, nomine senza costo o fiducia preventiva, titolari e autori storici persistenti. I vecchi scenari mantengono ministri fissi senza roster. Nessuna politica è annullata dalla sostituzione e nessun riesame viene riavviato. Le precedenti affermazioni di assenza di nomine interattive descrivono l’incremento v19. Premier, coalizioni e sfiducia restano fuori dal perimetro.
