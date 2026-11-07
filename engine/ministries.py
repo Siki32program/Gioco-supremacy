@@ -38,6 +38,8 @@ def procure_day(state):
             rid = order['resource_id']
             available = min(order['daily_limit'], max(0, order['target_stock'] - record['stocks'][rid]),
                             max(0, supplier['stocks'][rid] - order['supplier_reserve']))
+            from engine.public_freight import inbound_quantity
+            available = min(available, max(0, order['target_stock'] - record['stocks'][rid] - inbound_quantity(state, mid, rid)))
             quantity, cost = choose_delivery(available, order['lot_size'], order['unit_price'], remaining)
             if not quantity:
                 continue
@@ -82,6 +84,8 @@ def validate_ministries(state):
         stocks = {rid: 0 for rid in resources}
         total = last_total = 0
         distributed = state['distributions'].get(mid, {}).get('distributed', {})
+        sent = {rid: sum(o['quantity'] for o in state['public_freight']['orders'] if o['origin_ministry_id'] == mid and o['resource_id'] == rid) for rid in resources}
+        arrived = {rid: sum(o['quantity'] for o in state['public_freight']['orders'] if o['destination_ministry_id'] == mid and o['resource_id'] == rid and o['status'] == 'delivered') for rid in resources}
         for oid, ledger in record['orders'].items():
             order = definition['orders'][oid]
             rid, aid = order['resource_id'], order['supplier_id']
@@ -89,7 +93,7 @@ def validate_ministries(state):
             last_q, last_paid = ledger['last_bought'], ledger['last_paid']
             per_day = order['daily_limit'] // order['lot_size'] * order['lot_size']
             if (q % order['lot_size'] or last_q % order['lot_size']
-                    or q > min(order['target_stock'] + distributed.get(rid, 0), days * per_day)
+                    or q > min(order['target_stock'] + distributed.get(rid, 0) + sent[rid], days * per_day)
                     or last_q > min(q, min(1, days) * per_day)
                     or q * order['unit_price'] != paid * SCALE
                     or last_q * order['unit_price'] != last_paid * SCALE
@@ -100,7 +104,7 @@ def validate_ministries(state):
             last_total += last_paid
             supplied[aid][rid] += q
             received[aid] += paid
-        stocks = {rid: q - distributed.get(rid, 0) for rid, q in stocks.items()}
+        stocks = {rid: q - distributed.get(rid, 0) - sent[rid] + arrived[rid] for rid, q in stocks.items()}
         if (record['stocks'] != stocks or record['spent'] != total or record['last_spent'] != last_total
                 or total > days * definition['daily_budget']
                 or last_total > min(1, days) * definition['daily_budget']):

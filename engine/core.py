@@ -10,6 +10,7 @@ from tools.validate_scenario import (
 
 from engine.production import initialize_production, run_production_day, validate_production
 
+from engine.public_freight import initialize_public_freight, dispatch_public_day, deliver_public_day, validate_public_freight
 from engine.distribution import initialize_distributions, distribute_day, validate_distributions
 from engine.ministries import initialize_ministries, procure_day, validate_ministries
 from engine.fiscal import initialize_treasury, collect_production_taxes, validate_fiscal
@@ -24,7 +25,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v16.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v17.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -48,8 +49,8 @@ def validate_state(state):
     errors.extend(validate_scenario(state['scenario']))
     if errors:
         return errors
-    if state['scenario']['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13):
-        return ['Engine requires scenario v2 through v13 with explicit domains']
+    if state['scenario']['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14):
+        return ['Engine requires scenario v2 through v14 with explicit domains']
     try:
         expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
     except ValueError as error:
@@ -70,6 +71,8 @@ def validate_state(state):
     errors.extend(validate_supply(state))
     errors.extend(validate_directives(state))
     errors.extend(validate_actors(state))
+    if not errors:
+        errors.extend(validate_public_freight(state))
     if not errors:
         errors.extend(validate_household_purchases(state))
         errors.extend(validate_enterprise_trading(state))
@@ -94,16 +97,17 @@ def _require(state):
 def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
-    if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13):
-        raise ValueError('Engine requires scenario v2 through v13 with explicit domains')
+    if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14):
+        raise ValueError('Engine requires scenario v2 through v14 with explicit domains')
     state = {
-        'schema_version': 16,
-        'engine_version': 'public-distribution-1',
+        'schema_version': 17,
+        'engine_version': 'public-freight-1',
         'actors': initialize_actors(scenario),
         'market': initialize_market(scenario),
         'treasury': initialize_treasury(scenario),
         'ministries': initialize_ministries(scenario),
         'distributions': initialize_distributions(scenario),
+        'public_freight': initialize_public_freight(),
         'directives': initialize_directives(scenario),
         'supply': initialize_supply(scenario),
         'transport': initialize_transport(),
@@ -147,10 +151,12 @@ def _advance_days_in_place(state, days):
         state['clock']['date'] = (date.fromisoformat(state['clock']['date'])
                                   + timedelta(days=1)).isoformat()
         deliver_day(state)
+        deliver_public_day(state)
         trade_enterprises_day(state, 'purchases')
         run_production_day(state)
         collect_production_taxes(state)
         procure_day(state)
+        dispatch_public_day(state)
         trade_enterprises_day(state, 'sales')
         purchase_essentials_day(state)
         distribute_day(state)

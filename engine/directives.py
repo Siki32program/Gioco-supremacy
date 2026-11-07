@@ -68,6 +68,10 @@ def preview_day(state):
         for pid, stocks in state['production']['stocks'].items()
     }
     return {
+        'public_freight': {
+            'departures': projected['public_freight']['orders'][len(state['public_freight']['orders']):],
+            'arrivals': [o for o in projected['public_freight']['orders'][:len(state['public_freight']['orders'])]
+                         if o['status'] == 'delivered' and state['public_freight']['orders'][o['id']-1]['status'] == 'in_transit']},
         'distributions': {mid: {'distributed': {rid: q - state['distributions'][mid]['distributed'][rid]
                                                for rid, q in record['distributed'].items()},
                                 'spent': record['last_spent'], 'deliveries': record['deliveries']}
@@ -98,6 +102,7 @@ def preview_day(state):
                                          for rid, amount in record['unmet'].items()},
                          **{key: record[key] - state['actors'][aid][key] for key in ('wage_tax_paid', 'receipts_tax_paid')},
                          'public_aid': {rid: q - state['actors'][aid]['public_aid'][rid] for rid, q in record['public_aid'].items()},
+                         'freight_received': record['freight_received'] - state['actors'][aid]['freight_received'],
                          'distribution_received': record['distribution_received'] - state['actors'][aid]['distribution_received'],
                          'public_received': record['public_received'] - state['actors'][aid]['public_received'],
                          'cash_delta': record['cash'] - state['actors'][aid]['cash'],

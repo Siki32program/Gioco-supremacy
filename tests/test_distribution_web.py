@@ -15,7 +15,7 @@ class DistributionWebTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.logging=patch.object(Handler,'log_message');cls.logging.start()
-        cls.server=DiagnosticServer(('127.0.0.1',0));cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
+        cls.server=DiagnosticServer(('127.0.0.1',0), 'diagnostic-public-distribution.json');cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
         cls.base=f'http://127.0.0.1:{cls.server.server_port}'
 
     @classmethod

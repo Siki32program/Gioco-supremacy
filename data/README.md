@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v13.schema.json`; `scenarios/diagnostic-public-distribution.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v14.schema.json`; `scenarios/diagnostic-public-freight.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -75,6 +75,10 @@
 
 `scenarios/diagnostic-ministerial-procurement.json`, `schema/scenario-v12.schema.json` e `schema/engine-state-v15.schema.json`: tetti ministeriali, contratti locali e riserve pubbliche, finanziati dalla tesoreria e riconciliati con le consegne private. Default del precedente incremento; vecchi scenari v2–v11 senza ministeri impliciti, JSON precedenti intatti. Stesse dotazioni/aliquote/contratti/piani privati della fixture v11. Nessuna migrazione automatica. [Contratto](../design/specs/MINISTERIAL_PROCUREMENT.md).
 
-## Distribuzione delle riserve (incremento corrente)
+## Distribuzione delle riserve (contratto precedente)
 
-`scenarios/diagnostic-public-distribution.json`, `schema/scenario-v13.schema.json` e `schema/engine-state-v16.schema.json`: aiuti locali in natura, riserve minime e costi espliciti, con prestatori tassati e ledger riconciliati. Nuovo default demo/pannello, scenari v2–v12 senza piani impliciti; nessuna migrazione dei checkpoint. Dotazioni/aliquote/contratti precedenti intatti: la fixture aggiunge solo la politica di distribuzione. [Contratto](../design/specs/PUBLIC_DISTRIBUTION.md).
+`scenarios/diagnostic-public-distribution.json`, `schema/scenario-v13.schema.json` e `schema/engine-state-v16.schema.json`: aiuti locali in natura, riserve minime e costi espliciti, con prestatori tassati e ledger riconciliati. Default del precedente incremento, scenari v2–v12 senza piani impliciti; nessuna migrazione dei checkpoint. Dotazioni/aliquote/contratti precedenti intatti: la fixture aggiunge solo la politica di distribuzione. [Contratto](../design/specs/PUBLIC_DISTRIBUTION.md).
+
+## Trasporto delle riserve (incremento corrente)
+
+`scenarios/diagnostic-public-freight.json`, `schema/scenario-v14.schema.json` e `schema/engine-state-v17.schema.json`: viaggi fra depositi domestici con tempi, capacità condivise e prestatori finanziati. Nuovo default demo/pannello, scenari v2–v13 senza spedizioni implicite. Si aggiungono solo un deposito vuoto e un piano: dotazioni, tratte, capacità e contratti precedenti intatti. Nessuna migrazione dei checkpoint. [Contratto](../design/specs/PUBLIC_FREIGHT.md).

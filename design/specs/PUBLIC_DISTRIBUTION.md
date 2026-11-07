@@ -88,3 +88,7 @@ Alba Food conserva almeno **0,1 t** di farina. Può distribuire alle famiglie lo
 Suite precedente conservata su fixture esplicite. Test su scorte proprie/acquisti precedenti, carenze e lotti, fondi/merci insufficienti, riserva protetta, tariffe zero esplicite, ritenute dei prestatori e assenza di riciclo per aggirare il tetto, destinatari e dicasteri concorrenti, rifornimenti dopo distribuzione, ordine JSON, fisica/moneta, AI, anteprima, realtime, save e replay deterministico 3650 giorni. Solver confrontato con 600 oracoli esaustivi e grandi quantità. HTTP sul nuovo default e rifiuto di politiche/aiuti arbitrari.
 
 Prossimo incremento proposto: **trasporto delle riserve pubbliche fra province**, usando tratte, capacità e tempi espliciti già presenti nel motore, senza teletrasporto o nuove competenze politiche implicite.
+
+## Aggiornamento: trasporto pubblico interprovinciale
+
+Il [contratto corrente](PUBLIC_FREIGHT.md) introduce scenario v14, stato/slot v17, viaggi domestici finanziati e capacità condivise. I depositi destinatari possono distribuire risorse previste da piani inbound senza contratti di procurement fittizi, ma solo dopo l’arrivo. I limiti alle sole risorse di acquisto nelle sezioni precedenti descrivono l’incremento v13. Nessuna migrazione dei checkpoint.
