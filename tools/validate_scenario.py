@@ -59,7 +59,7 @@ def validate_market_definition(scenario):
             if (type(good['stock']) is not int or good['stock'] < 0
                     or type(good['price']) is not int or good['price'] <= 0):
                 errors.append('local_market.goods: integer stock and positive integer price required')
-            if scenario['schema_version'] == 5:
+            if scenario['schema_version'] in (5, 6):
                 pricing = good['pricing']
                 if (any(type(value) is not int or value <= 0 for value in pricing.values())
                         or pricing['scarcity_below'] >= pricing['surplus_above']
@@ -73,10 +73,10 @@ def validate_scenario(document):
     """Return all actionable errors. Empty list means valid contract, not historic truth."""
     version = document.get("schema_version") if isinstance(document, dict) else None
     schema_path = (ROOT / f"data/schema/scenario-v{version}.schema.json"
-                   if type(version) is int and version in (2, 3, 4, 5) else SCHEMA_PATH)
+                   if type(version) is int and version in (2, 3, 4, 5, 6) else SCHEMA_PATH)
     schema = load_json(schema_path)
-    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4, 5) else ())
-                   + (("primary_sources",) if version in (3, 4, 5) else ()))
+    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4, 5, 6) else ())
+                   + (("primary_sources",) if version in (3, 4, 5, 6) else ()))
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = []
 
@@ -229,8 +229,21 @@ def validate_scenario(document):
                 errors.append(f'{path}: primary extraction requires infrastructure unit lotti/giorno')
             if source['batches_per_day_capacity'] > 0 and installed.get(iid, 0) <= 0:
                 errors.append(f'{path}: missing active infrastructure {iid}')
-    if version in (4, 5):
+    if version in (4, 5, 6):
         errors.extend(validate_market_definition(document))
+    if version == 6:
+        provinces = {p['id'] for p in document['provinces']}
+        resources = {r['id'] for r in document['resources']}
+        for aid, actor in document['economic_actors'].items():
+            if not aid or actor['province_id'] not in provinces:
+                errors.append('economic_actors: invalid ID or province')
+            if type(actor['cash']) is not int:
+                errors.append('economic_actors.cash: integer required')
+            for field in ('stocks', 'daily_consumption'):
+                if not set(actor[field]) <= resources or any(type(v) is not int for v in actor[field].values()):
+                    errors.append('economic_actors: unknown resource or noninteger quantity')
+            if actor['kind'] == 'enterprise' and actor['daily_consumption']:
+                errors.append('economic_actors: enterprises cannot have household consumption')
     return sorted(errors)
 
 

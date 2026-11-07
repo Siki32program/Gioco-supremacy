@@ -73,6 +73,10 @@ def validate_market(state):
     provinces = {p['id']: p for p in state['scenario']['provinces']}
     for pid, venue in actual['venues'].items():
         cash_delta = 0
+        actor_flow = 0
+        participants = [state['actors'][aid]
+                        for aid, definition in state['scenario'].get('economic_actors', {}).items()
+                        if definition['province_id'] == pid]
         for rid, opening in initial['venues'][pid]['stock'].items():
             bought, sold = venue['bought'][rid], venue['sold'][rid]
             good = state['scenario']['local_market']['venues'][pid]['goods'][rid]
@@ -80,9 +84,12 @@ def validate_market(state):
             if value % SCALE:
                 errors.append('market: cumulative amounts must settle exactly')
             cash_delta += value // SCALE
-            if venue['stock'][rid] != opening - bought + sold:
+            actor_bought = sum(a['bought'][rid] for a in participants)
+            actor_sold = sum(a['sold'][rid] for a in participants)
+            actor_flow += sum(a['paid'][rid] - a['received'][rid] for a in participants)
+            if venue['stock'][rid] != opening - bought + sold - actor_bought + actor_sold:
                 errors.append(f'market.{pid}.{rid}: inventory ledger mismatch')
-        expected_cash[provinces[pid]['sovereign_country_id']] -= cash_delta
+        expected_cash[provinces[pid]['sovereign_country_id']] -= cash_delta - actor_flow
         if venue['cash'] != initial['venues'][pid]['cash'] + cash_delta:
             errors.append(f'market.{pid}: cash ledger mismatch')
     if actual['cash'] != expected_cash:
@@ -90,7 +97,7 @@ def validate_market(state):
     return errors
 
 
-def quote_trade(state, province_id, resource_id, side, quantity):
+def quote_trade(state, province_id, resource_id, side, quantity, actor_id=None):
     """Pure conditional quote, including inventory impact across all price bands."""
     from engine.core import _require
     _require(state)
@@ -105,6 +112,12 @@ def quote_trade(state, province_id, resource_id, side, quantity):
     player = state['control']['player_country_id']
     if province['sovereign_country_id'] != player or province['controller_country_id'] != player:
         raise ValueError('Puoi scambiare solo nelle province interne controllate.')
+    participant = None
+    if actor_id is not None:
+        if (not isinstance(actor_id, str) or actor_id not in state['actors']
+                or state['scenario']['economic_actors'][actor_id]['province_id'] != province_id):
+            raise ValueError('Soggetto economico non valido per questa provincia.')
+        participant = state['actors'][actor_id]
     good = state['scenario']['local_market']['venues'][province_id]['goods'][resource_id]
     venue = state['market']['venues'][province_id]
     stock_before = venue['stock'][resource_id]
@@ -116,24 +129,24 @@ def quote_trade(state, province_id, resource_id, side, quantity):
     if remainder:
         raise ValueError('Importo non rappresentabile nella minima unità monetaria: modifica la quantità.')
     reasons = []
-    if side == 'buy' and state['market']['cash'][player] < cost:
-        reasons.append('Liquidità del paese insufficiente.')
+    if side == 'buy' and (participant['cash'] if participant is not None else state['market']['cash'][player]) < cost:
+        reasons.append('Liquidità del soggetto insufficiente.' if participant is not None else 'Liquidità del paese insufficiente.')
     if side == 'sell':
-        if state['production']['stocks'][province_id][resource_id] < quantity:
+        if (participant['stocks'][resource_id] if participant is not None else state['production']['stocks'][province_id][resource_id]) < quantity:
             reasons.append('Scorte locali insufficienti.')
         if venue['cash'] < cost:
             reasons.append('Liquidità del mercato insufficiente.')
-    return {'province_id': province_id, 'resource_id': resource_id, 'side': side,
+    return {'actor_id': actor_id, 'province_id': province_id, 'resource_id': resource_id, 'side': side,
             'quantity': quantity, 'cost': cost, 'stock_before': stock_before,
             'stock_after': stock_after, 'prices_before': marginal_prices(good, stock_before),
             'prices_after': marginal_prices(good, stock_after),
             'executable': not reasons, 'reasons': reasons}
 
 
-def trade(state, province_id, resource_id, side, quantity, expected_cost=None):
+def trade(state, province_id, resource_id, side, quantity, expected_cost=None, actor_id=None):
     """Atomic all-or-nothing settlement. Optional quote guard prevents repricing."""
     from engine.core import _require
-    quote = quote_trade(state, province_id, resource_id, side, quantity)
+    quote = quote_trade(state, province_id, resource_id, side, quantity, actor_id)
     if expected_cost is not None:
         if type(expected_cost) is not int or expected_cost < 0 or expected_cost != quote['cost']:
             raise ValueError('Preventivo cambiato o non valido: ricalcolalo prima di confermare.')
@@ -144,10 +157,17 @@ def trade(state, province_id, resource_id, side, quantity, expected_cost=None):
     result = deepcopy(state)
     venue = result['market']['venues'][province_id]
     sign = 1 if side == 'buy' else -1
-    result['production']['stocks'][province_id][resource_id] += sign * quantity
+    if actor_id is None:
+        result['production']['stocks'][province_id][resource_id] += sign * quantity
+        result['market']['cash'][player] -= sign * cost
+        venue['bought' if side == 'buy' else 'sold'][resource_id] += quantity
+    else:
+        participant = result['actors'][actor_id]
+        participant['stocks'][resource_id] += sign * quantity
+        participant['cash'] -= sign * cost
+        participant['bought' if side == 'buy' else 'sold'][resource_id] += quantity
+        participant['paid' if side == 'buy' else 'received'][resource_id] += cost
     venue['stock'][resource_id] -= sign * quantity
-    result['market']['cash'][player] -= sign * cost
     venue['cash'] += sign * cost
-    venue['bought' if side == 'buy' else 'sold'][resource_id] += quantity
     _require(result)
     return result

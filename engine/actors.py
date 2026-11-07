@@ -1,0 +1,71 @@
+"""Separate diagnostic agents; no implied state authority over private firms."""
+
+MAPS = ('stocks', 'bought', 'sold', 'paid', 'received', 'consumed', 'unmet', 'last_consumed')
+
+
+def initialize_actors(scenario):
+    resources = {r['id']: 0 for r in scenario['resources']}
+    result = {}
+    for aid, definition in scenario.get('economic_actors', {}).items():
+        record = {key: resources.copy() for key in MAPS}
+        record['stocks'].update(definition['stocks'])
+        record['cash'] = definition['cash']
+        result[aid] = record
+    return result
+
+
+def consume_day(state):
+    """After production: consume own inventory only, never buy or borrow implicitly."""
+    for aid, definition in state['scenario'].get('economic_actors', {}).items():
+        record = state['actors'][aid]
+        for rid in record['stocks']:
+            need = definition['daily_consumption'].get(rid, 0)
+            actual = min(need, record['stocks'][rid])
+            record['stocks'][rid] -= actual
+            record['consumed'][rid] += actual
+            record['unmet'][rid] += need - actual
+            record['last_consumed'][rid] = actual
+
+
+def validate_actors(state):
+    initial = initialize_actors(state['scenario'])
+    actual = state['actors']
+    if set(actual) != set(initial):
+        return ['actors: actor IDs mismatch']
+    errors = []
+    for aid, record in actual.items():
+        for key in MAPS:
+            if set(record[key]) != set(initial[aid][key]):
+                errors.append(f'actors.{aid}.{key}: resource IDs mismatch')
+        values = [record['cash']] + [v for key in MAPS for v in record[key].values()]
+        if any(type(v) is not int or v < 0 for v in values):
+            errors.append(f'actors.{aid}: nonnegative integer balances required')
+    if errors:
+        return errors
+    days = state['clock']['days_elapsed']
+    for aid, record in actual.items():
+        definition = state['scenario']['economic_actors'][aid]
+        goods = state['scenario'].get('local_market', {}).get('venues', {}).get(definition['province_id'], {}).get('goods', {})
+        if record['cash'] != initial[aid]['cash'] - sum(record['paid'].values()) + sum(record['received'].values()):
+            errors.append(f'actors.{aid}: cash ledger mismatch')
+        for rid, opening in initial[aid]['stocks'].items():
+            bought, sold = record['bought'][rid], record['sold'][rid]
+            paid, received = record['paid'][rid], record['received'][rid]
+            consumed, unmet, last = record['consumed'][rid], record['unmet'][rid], record['last_consumed'][rid]
+            need = definition['daily_consumption'].get(rid, 0)
+            if (record['stocks'][rid] != opening + bought - sold - consumed
+                    or consumed + unmet != days * need or last > min(need, consumed)
+                    or (days == 0 and last)):
+                errors.append(f'actors.{aid}.{rid}: stock/consumption ledger mismatch')
+            if rid in goods:
+                good = goods[rid]
+                pricing = good.get('pricing', {})
+                lower = pricing.get('surplus_price', good['price'])
+                upper = pricing.get('scarcity_price', good['price'])
+                if not (bought * lower <= paid * 1000000 <= bought * upper
+                        and sold * lower <= received * 1000000 <= sold * upper):
+                    errors.append(f'actors.{aid}.{rid}: payment outside price bounds')
+            if (rid not in goods and (bought or sold or paid or received)
+                    or bool(bought) != bool(paid) or bool(sold) != bool(received)):
+                errors.append(f'actors.{aid}.{rid}: invalid trade ledger')
+    return errors

@@ -74,3 +74,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Curve di domanda/offerta locali implementate
 
 [Prezzi locali dipendenti dalle scorte](specs/LOCAL_PRICE_CURVES.md): soglie di scarsità/eccedenza esplicite, totale integrato sulle fasce, preventivo puro e guardia contro il cambio del totale. La domanda rappresenta il rientro verso una fascia di inventario, non ancora bisogni della popolazione o ordini autonomi. Il prossimo incremento proposto separa conti e magazzini di soggetti economici aggregati prima di consumi/salari/tasse; non definisce implicitamente competenze ministeriali o proprietà privata.
+
+### Soggetti economici aggregati implementati
+
+[Conti e magazzini di famiglie/imprese](specs/ECONOMIC_ACTORS.md), scambi finanziati dal partecipante e consumi/carenze delle famiglie sono disponibili nel laboratorio. Nessuna attribuzione implicita degli impianti alle imprese, né salario, sussidio, tassa o potere politico sui privati. Proposta successiva: produzione d’impresa esplicitamente configurata con propri input/output e conti, prima dei flussi salariali e dei bilanci pubblici.

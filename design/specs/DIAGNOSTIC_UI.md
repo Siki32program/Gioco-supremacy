@@ -89,3 +89,7 @@ L’incremento successivo introduce il [mercato locale](LOCAL_MARKET.md), con fi
 ## Aggiornamento: prezzi dipendenti dalle scorte
 
 Il contratto corrente è descritto in [Domanda, offerta e prezzi locali](LOCAL_PRICE_CURVES.md): fixture scenario v5, stato/slot v8, preventivo puro del motore e prezzi marginali a tre fasce. Le versioni precedenti sopra documentate restano disponibili come contratti storici, senza migrazione automatica. Nessun consumo autonomo o nuovo soggetto economico introdotto.
+
+## Aggiornamento: soggetti economici
+
+Il nuovo [contratto dei soggetti economici](ECONOMIC_ACTORS.md) introduce scenario v6, stato/slot v9, conti e magazzini separati di famiglie/imprese, consumi effettivi e carenze. `actor_id` opzionale in quote/trade seleziona il partecipante senza cambiare la curva integrata; il conto del paese non copre spese private. I contratti precedenti rimangono disponibili, senza migrazione dei vecchi checkpoint.

@@ -75,5 +75,9 @@ def preview_day(state):
         'manufacturing': projected['production']['last_day_batches'],
         'primary': {sid: record['last_day_batches'] for sid, record in projected['supply'].items()},
         'stocks_delta': stocks_delta,
+        'actors': {aid: {'consumed': record['last_consumed'],
+                         'stocks_delta': {rid: amount - state['actors'][aid]['stocks'][rid]
+                                          for rid, amount in record['stocks'].items()}}
+                   for aid, record in projected['actors'].items()},
         'note': 'Proiezione condizionata a stato e direttive attuali, incluse consegne previste; non è una garanzia dopo ulteriori comandi.',
     }

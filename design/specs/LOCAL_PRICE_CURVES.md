@@ -101,3 +101,7 @@ Farina: scorta iniziale 10 t, soglie 5/15 t, prezzi 7,00 / 3,50 / 1,75 SOL/t. En
 Chromium reale a 390px e 1440px: preventivo e conferma, scarsità/eccedenza numeriche, ritorno ai saldi iniziali, invalidazione su modifiche al form e alle scorte, slot/ripristino, anteprima produttiva, assenza di overflow/errori JavaScript. Demo di 3650 giorni con ripresa deterministica. Browser smoke eseguito localmente, non incluso nella CI.
 
 **Prossimo incremento proposto:** introdurre soggetti economici espliciti (almeno famiglie e imprese aggregate), con conti separati e flussi fisici/monetari tracciati, prima di consumi autonomi, salari, tasse e budget ministeriali. La domanda effettivamente eseguita dovrà essere finanziata da fondi esistenti e i consumi registrati in un ledger, non sostituiti da sparizioni di merce o redditi inventati.
+
+## Aggiornamento: soggetti economici
+
+Il nuovo [contratto dei soggetti economici](ECONOMIC_ACTORS.md) introduce scenario v6, stato/slot v9, conti e magazzini separati di famiglie/imprese, consumi effettivi e carenze. `actor_id` opzionale in quote/trade seleziona il partecipante senza cambiare la curva integrata; il conto del paese non copre spese private. I contratti precedenti rimangono disponibili, senza migrazione dei vecchi checkpoint.

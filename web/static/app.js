@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v8';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v9';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -67,6 +67,7 @@ function render() {
     $('stocks').append(row);
   }
   renderDirectives();
+  renderActorForecast();
   renderMarket();
   renderSupply();
   renderFreight();
@@ -241,8 +242,8 @@ function marketQuantity(){
   if(q<=0n||q>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Quantità fuori intervallo.');
   return Number(q);
 }
-function marketRequest(){return {province_id:selected,resource_id:$('market-resource').value,side:$('market-side').value,quantity:marketQuantity()};}
-function marketBasis(){return JSON.stringify({selected,market:state.market,stocks:state.production.stocks,control:state.control,resource:$('market-resource').value,side:$('market-side').value,amount:$('market-amount').value});}
+function marketRequest(){return {province_id:selected,resource_id:$('market-resource').value,side:$('market-side').value,quantity:marketQuantity(),actor_id:$('market-actor').value||null};}
+function marketBasis(){return JSON.stringify({selected,actors:state.actors,actor:$('market-actor').value,market:state.market,stocks:state.production.stocks,control:state.control,resource:$('market-resource').value,side:$('market-side').value,amount:$('market-amount').value});}
 function money(value){if(!Number.isSafeInteger(value))return 'Importo fuori intervallo interfaccia';const n=BigInt(value);return `${n/100n},${String(n%100n).padStart(2,'0')} ${marketCurrency()}`;}
 function clearMarketQuote(){marketQuoteRecord=null;marketQuoteBasis='';$('market-submit').disabled=true;$('market-quote').textContent='Calcola un preventivo prima di confermare. Il totale include tutte le fasce attraversate.';}
 function marketCurrency(){const p=state.scenario.provinces.find(p=>p.id===selected);return state.scenario.countries.find(c=>c.id===p.sovereign_country_id).currency_id;}
@@ -252,20 +253,37 @@ function currentPrices(good,stock){
     sell:stock<c.scarcity_below?c.scarcity_price:stock<c.surplus_above?good.price:c.surplus_price,
     label:stock<c.scarcity_below?'Scarsità':stock>c.surplus_above?'Eccedenza':'Fascia di equilibrio'};
 }
+function renderActors(){
+  const definitions=state.scenario.economic_actors||{};
+  if($('market-actor').dataset.province!==selected){
+    $('market-actor').replaceChildren();const country=document.createElement('option');country.value='';country.textContent='Paese · magazzino provinciale';$('market-actor').append(country);
+    for(const [aid,d] of Object.entries(definitions)){if(d.province_id!==selected)continue;const o=document.createElement('option');o.value=aid;o.textContent=d.name;$('market-actor').append(o);}
+    $('market-actor').dataset.province=selected;
+  }
+  $('actor-cards').replaceChildren();
+  for(const [aid,d] of Object.entries(definitions)){
+    if(d.province_id!==selected)continue;const record=state.actors[aid],card=document.createElement('article');card.className='market-good';
+    const title=document.createElement('h3');title.textContent=d.name;card.append(title,line(d.kind==='households'?'Famiglie aggregate':'Impresa commerciale',`Conto separato: ${money(record.cash)}`));
+    for(const r of state.scenario.resources){const rid=r.id;if(!record.stocks[rid]&&!d.daily_consumption[rid]&&!record.bought[rid]&&!record.sold[rid])continue;card.append(line(r.name,`Scorte ${fmt.format(record.stocks[rid]/1000000)} ${r.unit} · Consumo cumulato ${fmt.format(record.consumed[rid]/1000000)} · Carenza cumulata ${fmt.format(record.unmet[rid]/1000000)}`));if(d.daily_consumption[rid])card.append(line('Fabbisogno / giorno',`${fmt.format(d.daily_consumption[rid]/1000000)} ${r.unit} · Ultimo consumo ${fmt.format(record.last_consumed[rid]/1000000)}`));}
+    $('actor-cards').append(card);
+  }
+}
 function renderMarket(){
+  renderActors();
   if(marketQuoteRecord&&marketQuoteBasis!==marketBasis())clearMarketQuote();
   const venue=state.market.venues[selected];const province=state.scenario.provinces.find(p=>p.id===selected);
   const allowed=venue&&province.sovereign_country_id===state.control.player_country_id&&province.controller_country_id===state.control.player_country_id;
   $('market-form').style.display=allowed?'':'none';$('market-goods').replaceChildren();
   if(!venue){$('market-cash').textContent='Nessun mercato configurato in questa provincia.';$('market-quote').textContent='';return;}
-  $('market-cash').textContent=`Conto paese: ${money(state.market.cash[province.sovereign_country_id])} · Liquidità controparte: ${money(venue.cash)}`;
+  const actor=state.actors[$('market-actor').value];
+  $('market-cash').textContent=`Conto paese: ${money(state.market.cash[province.sovereign_country_id])} · Liquidità controparte: ${money(venue.cash)}${actor?' · Soggetto selezionato: '+money(actor.cash):''}`;
   const goods=state.scenario.local_market.venues[selected].goods;
   const previous=$('market-resource').value;
   if($('market-resource').dataset.province!==selected){$('market-resource').replaceChildren();for(const rid of Object.keys(goods)){const o=document.createElement('option');o.value=rid;o.textContent=state.scenario.resources.find(r=>r.id===rid).name;$('market-resource').append(o);}$('market-resource').dataset.province=selected;if(goods[previous])$('market-resource').value=previous;}
   for(const [rid,good] of Object.entries(goods)){
     const r=state.scenario.resources.find(r=>r.id===rid),prices=currentPrices(good,venue.stock[rid]);
     const card=document.createElement('div');card.className='market-good';
-    card.append(line(`${r.name} · ${prices.label}`,`Mercato: ${fmt.format(venue.stock[rid]/1000000)} ${r.unit} · Magazzino: ${fmt.format(state.production.stocks[selected][rid]/1000000)} ${r.unit}`));
+    card.append(line(`${r.name} · ${prices.label}`,`Mercato: ${fmt.format(venue.stock[rid]/1000000)} ${r.unit} · Magazzino: ${fmt.format((actor?actor.stocks[rid]:state.production.stocks[selected][rid])/1000000)} ${r.unit}`));
     const detail=document.createElement('p');detail.className='muted';detail.textContent=`Marginali: acquisti a ${money(prices.buy)}/${r.unit}, vendi a ${money(prices.sell)}/${r.unit}.`;
     if(good.pricing){const c=good.pricing;detail.textContent+=` Scarsità sotto ${fmt.format(c.scarcity_below/1000000)}, eccedenza sopra ${fmt.format(c.surplus_above/1000000)} ${r.unit}. Il prezzo cambia lungo lo scambio. Mancano ${fmt.format(Math.max(0,c.scarcity_below-venue.stock[rid])/1000000)} ${r.unit} per uscire dalla scarsità; eccedenza ${fmt.format(Math.max(0,venue.stock[rid]-c.surplus_above)/1000000)} ${r.unit}.`;}
     card.append(detail);$('market-goods').append(card);
@@ -274,7 +292,7 @@ function renderMarket(){
   $('market-submit').disabled=!allowed||!marketQuoteRecord?.executable;
   if(!marketQuoteRecord&&!$('market-quote').textContent)clearMarketQuote();
 }
-for(const id of ['market-amount','market-resource','market-side'])$(id).addEventListener(id==='market-amount'?'input':'change',clearMarketQuote);
+for(const id of ['market-amount','market-resource','market-side','market-actor'])$(id).addEventListener(id==='market-amount'?'input':'change',()=>{clearMarketQuote();if(state)renderMarket();});
 $('market-calculate').addEventListener('click',()=>{
   let data;try{data=marketRequest();}catch(e){clearMarketQuote();message(e.message,true);return;}
   clearMarketQuote();marketQuoteBusy=true;renderMarket();
@@ -292,3 +310,5 @@ $('market-form').addEventListener('submit',event=>{event.preventDefault();try{
   const data={action:'trade',...marketRequest(),expected_cost:marketQuoteRecord.cost};
   clearMarketQuote();enqueue(()=>command(data,'Scambio completato.'));
 }catch(e){clearMarketQuote();message(e.message,true);}});
+
+function renderActorForecast(){if(!projection)return;for(const [aid,p] of Object.entries(projection.actors||{})){const card=document.createElement('p');card.textContent=state.scenario.economic_actors[aid].name+' · consumo previsto: '+state.scenario.resources.filter(r=>p.consumed[r.id]).map(r=>`${fmt.format(p.consumed[r.id]/1000000)} ${r.unit} ${r.name}`).join(', ');$('preview-deltas').append(card);}}
