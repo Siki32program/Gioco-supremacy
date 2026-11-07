@@ -55,6 +55,10 @@
 
 `scenarios/diagnostic-enterprise-production.json` usa `schema/scenario-v7.schema.json`: assegnazioni esplicite delle linee manifatturiere a imprese locali e destinatari dei costi operativi. Stato di questo incremento `schema/engine-state-v10.schema.json`, senza migrazione automatica dei payload precedenti; scenari v2–v7 supportati. Fixture precedenti intatte. [Contratto e conservazione](../design/specs/ENTERPRISE_PRODUCTION.md).
 
-## Lavoro e salari (incremento corrente)
+## Lavoro e salari (contratto precedente)
 
-`scenarios/diagnostic-employment.json` usa `schema/scenario-v8.schema.json`: contratti salariali per linee manifatturiere già assegnate e capacità giornaliera delle famiglie. Stato corrente `schema/engine-state-v11.schema.json`; payload precedenti non migrati automaticamente. Gli scenari v2–v7 non ricevono contratti impliciti e restano utilizzabili. Fixture e schemi precedenti intatti. [Contratto del lavoro finanziato](../design/specs/FUNDED_EMPLOYMENT.md).
+`scenarios/diagnostic-employment.json` usa `schema/scenario-v8.schema.json`: contratti salariali per linee manifatturiere già assegnate e capacità giornaliera delle famiglie. Stato di questo incremento `schema/engine-state-v11.schema.json`; payload precedenti non migrati automaticamente. Gli scenari v2–v7 non ricevono contratti impliciti e restano utilizzabili. Fixture e schemi precedenti intatti. [Contratto del lavoro finanziato](../design/specs/FUNDED_EMPLOYMENT.md).
+
+## Acquisti essenziali (incremento corrente)
+
+`scenarios/diagnostic-household-purchases.json` usa `schema/scenario-v9.schema.json`: budget giornalieri e panieri ordinati di famiglie, lotti e prezzi marginali massimi espliciti. Stato corrente `schema/engine-state-v12.schema.json`; payload precedenti non migrati automaticamente. Scenari v2–v8 supportati senza piani impliciti; dotazioni iniziali e contratti precedenti preservati. [Specifiche degli acquisti essenziali](../design/specs/HOUSEHOLD_PURCHASES.md).

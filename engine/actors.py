@@ -4,7 +4,8 @@ EMPLOYMENT_FIELDS = ('wages_paid', 'wages_received', 'labor_supplied', 'labor_us
                      'last_labor_supplied', 'last_labor_used')
 
 MAPS = ('stocks', 'bought', 'sold', 'paid', 'received', 'consumed', 'unmet', 'last_consumed',
-        'production_consumed', 'production_produced')
+        'production_consumed', 'production_produced', 'auto_bought', 'auto_paid',
+        'last_auto_bought', 'last_auto_paid', 'last_auto_shortfall')
 
 
 def initialize_actors(scenario):
@@ -13,6 +14,7 @@ def initialize_actors(scenario):
     for aid, definition in scenario.get('economic_actors', {}).items():
         record = {key: resources.copy() for key in MAPS}
         record['stocks'].update(definition['stocks'])
+        record['last_auto_status'] = {rid: 'inactive' for rid in resources}
         record['cash'] = definition['cash']
         record['operating_paid'] = record['operating_received'] = 0
         record.update({key: 0 for key in EMPLOYMENT_FIELDS})

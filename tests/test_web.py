@@ -55,6 +55,36 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(status, 200, raw)
         return json.loads(raw)
 
+    def test_essential_purchases_preview_step_and_checkpoint(self):
+        self.command(action='step',days=2)
+        before = self.call('/api/export')[1]
+        status, raw, _ = self.call('/api/preview')
+        self.assertEqual(status,200,raw)
+        household = json.loads(raw)['preview']['actors']['ALBA_HOUSEHOLDS']
+        self.assertEqual(household['auto_bought']['FLOUR'],1000000)
+        self.assertEqual(household['auto_paid']['FLOUR'],350)
+        self.assertEqual(household['consumed']['FLOUR'],1000000)
+        self.assertEqual(household['unmet_delta']['FLOUR'],0)
+        self.assertEqual(self.call('/api/export')[1],before)
+        state = self.command(action='step',days=1)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['auto_paid']['FLOUR'],350)
+        saved = json.loads(self.call('/api/export')[1])
+        self.command(action='step',days=5)
+        status, raw, _ = self.call('/api/import',saved)
+        self.assertEqual(status,200,raw)
+        self.assertEqual(json.loads(raw),state)
+
+    def test_essential_purchase_exhaustion_and_no_policy_mutation_command(self):
+        before = self.state()
+        status, _, _ = self.call('/api/command',{'action':'household_budget','actor_id':'ALBA_HOUSEHOLDS','daily_budget':99999})
+        self.assertEqual(status,400)
+        self.assertEqual(self.state(),before)
+        state = self.command(action='step',days=13)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['auto_bought']['FLOUR'],10000000)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['last_auto_status']['FLOUR'],'limited')
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['unmet']['FLOUR'],1000000)
+        self.assertEqual(state['market']['cash'],before['market']['cash'])
+
     def test_wages_labor_and_household_purchase_survive_checkpoint(self):
         before = self.state()
         exported = self.call('/api/export')[1]
@@ -125,7 +155,8 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(self.state(), before)
         state = self.command(action='step', days=4)
-        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['unmet']['FLOUR'], 2000000)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['unmet']['FLOUR'], 0)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['auto_bought']['FLOUR'], 2000000)
 
     def test_market_quote_is_pure_and_matches_settlement(self):
         self.state()
