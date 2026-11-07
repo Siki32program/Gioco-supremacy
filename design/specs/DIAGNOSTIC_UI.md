@@ -43,8 +43,8 @@ Non è stato scelto un sistema definitivo di slot/salvataggi della campagna: que
 
 ## API e limiti
 
-- `GET /api/state`: snapshot stato v3.
-- `GET /api/export`: envelope checkpoint v1 con payload stato v3 e checksum.
+- `GET /api/state`: snapshot stato v4.
+- `GET /api/export`: envelope checkpoint v1 con payload stato v4 e checksum.
 - `POST /api/command`: `pause`, `speed`, `tick`, `step`, `reset` con campi esatti.
 - `POST /api/import`: checkpoint; validazione condivisa con la persistenza su file, checksum e controllo di corrispondenza con la fixture inclusa.
 
@@ -56,7 +56,7 @@ Questi accorgimenti **non sostituiscono autenticazione, HTTPS e hardening di pro
 
 ## Verifiche eseguite
 
-- Suite Python corrente: 118 test, inclusi 18 di integrazione HTTP con server reale su porta temporanea.
+- Suite Python corrente: 141 test, inclusi 19 di integrazione HTTP con server reale su porta temporanea.
 - `node --check web/static/app.js` (controllo sintattico in CI; Node non serve per avviare il pannello).
 - Verifica locale Chromium: connessione, giorno manuale, produzione, slot, download/export, file import, velocità 3x, pausa e ripristino. Viewport desktop 1440 e mobile 390 px senza overflow orizzontale e senza errori JavaScript.
 
@@ -69,3 +69,7 @@ Trasferimenti provinciali conservativi con capacità e tempi di trasporto, inizi
 ### Aggiornamento trasporti
 
 Implementata la logistica interna: form di spedizione, carico, data prevista e stato delle ultime 10 spedizioni. Stato v3 e slot browser dedicato v3, senza migrazione automatica dello slot precedente. Il contratto e le verifiche aggiuntive sono in [TRANSPORT.md](TRANSPORT.md). Anche i controlli sulla quantità, sulla disponibilità e sui permessi sono eseguiti sul server.
+
+### Aggiornamento rete configurabile
+
+Il pannello ora legge tratte, modalità, risorse ammesse, durate e capacità dallo scenario v2; stato/checkpoint payload v4 e slot locale dedicato v4. Sono rimossi i limiti fissi dal form e dai messaggi. Vedere [CONFIGURABLE_LOGISTICS.md](CONFIGURABLE_LOGISTICS.md) per fixture corrente, vincoli e compatibilità. Il vecchio paragrafo trasporti descrive l'incremento storico v3, non il payload attuale.

@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto nuovo è in `schema/scenario-v1.schema.json`; `scenarios/synthetic-v1.json` è soltanto una fixture tecnica inventata. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v2.schema.json`; `scenarios/synthetic-v2.json` è soltanto una fixture tecnica inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -26,3 +26,7 @@
 4. **Indicatori non disponibili** nella Banca Mondiale: l'indicatore "sicurezza" usa gli omicidi per 100.000 abitanti, con copertura incompleta.
 5. **Partiti parlamentari** (5 per paese) non sono ancora definiti: saranno nella Fase 4.
 6. Le formule di normalizzazione sono **proposte di bilanciamento**, da tarare in fase di test.
+
+## Scenario sintetico e rete logistica corrente
+
+`scenarios/synthetic-v2.json` usa `schema/scenario-v2.schema.json`, aggiunge le tratte con modalità, risorse ammesse, capacità e durata. È la fixture corrente di motore/demo/pannello, non un dataset storico globale. La versione v1 resta invariata per compatibilità del validatore. Specifiche: [rete logistica](../design/specs/CONFIGURABLE_LOGISTICS.md).

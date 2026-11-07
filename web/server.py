@@ -25,7 +25,7 @@ class DiagnosticServer(ThreadingHTTPServer):
     def __init__(self, address):
         self.sessions = {}
         self.lock = threading.RLock()
-        self.scenario = load_json(ROOT / 'data/scenarios/synthetic-v1.json')
+        self.scenario = load_json(ROOT / 'data/scenarios/synthetic-v2.json')
         super().__init__(address, Handler)
 
     def session(self, cookie, explicit_token=None):
@@ -129,8 +129,8 @@ class Handler(BaseHTTPRequestHandler):
                         if type(value) is not int or not 1 <= value <= 30 or not state['clock']['paused']:
                             raise ValueError('Avanzamento manuale: 1–30 giorni, solo in pausa.')
                         result = step_days(state, value)
-                    elif action == 'dispatch' and set(command) == {'action', 'origin', 'destination', 'resource', 'amount'}:
-                        result = dispatch(state, command['origin'], command['destination'], command['resource'], command['amount'])
+                    elif action == 'dispatch' and set(command) in ({'action', 'origin', 'destination', 'resource', 'amount'}, {'action', 'origin', 'destination', 'resource', 'amount', 'route_id'}):
+                        result = dispatch(state, command['origin'], command['destination'], command['resource'], command['amount'], command.get('route_id'))
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:

@@ -185,6 +185,14 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(self.call('/api/command', {'action':'dispatch','origin':'ALBA_NORD','destination':'BRUMA_CENTRO','resource':'GRAIN','amount':'5'})[0],400)
         self.assertEqual(self.state(),before)
 
+    def test_dispatch_requires_configured_route_resource_combination(self):
+        state=self.command(action='dispatch',origin='ALBA_NORD',destination='ALBA_SUD',resource='ENERGY',amount='2',route_id='ALBA_GRID')
+        self.assertEqual(state['transport']['orders'][0]['arrival_day'],1)
+        self.assertEqual(state['transport']['orders'][0]['route_id'],'ALBA_GRID')
+        before=self.state()
+        self.assertEqual(self.call('/api/command',{'action':'dispatch','origin':'ALBA_NORD','destination':'ALBA_SUD','resource':'GRAIN','amount':'1','route_id':'ALBA_GRID'})[0],400)
+        self.assertEqual(self.state(),before)
+
     def test_unknown_endpoint(self):
         self.assertEqual(self.call('/api/unknown', {})[0], 404)
 

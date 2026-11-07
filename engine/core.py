@@ -15,7 +15,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v3.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v4.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -39,6 +39,8 @@ def validate_state(state):
     errors.extend(validate_scenario(state['scenario']))
     if errors:
         return errors
+    if state['scenario']['schema_version'] != 2:
+        return ['Engine requires scenario v2 with an explicit transport network']
     try:
         expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
     except ValueError as error:
@@ -70,9 +72,11 @@ def _require(state):
 def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
+    if scenario['schema_version'] != 2:
+        raise ValueError('Engine requires scenario v2 with an explicit transport network')
     state = {
-        'schema_version': 3,
-        'engine_version': 'transport-1',
+        'schema_version': 4,
+        'engine_version': 'transport-2',
         'transport': initialize_transport(),
         'production': initialize_production(scenario),
         'scenario': deepcopy(scenario),

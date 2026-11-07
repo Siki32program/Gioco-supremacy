@@ -30,7 +30,7 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(self.scenario, before)
 
     def test_schema_version(self):
-        self.scenario['schema_version'] = 2
+        self.scenario['schema_version'] = 999
         self.invalid('schema_version')
 
     def test_unknown_properties(self):

@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -38,7 +39,11 @@ def load_json(path):
 
 def validate_scenario(document):
     """Return all actionable errors. Empty list means valid contract, not historic truth."""
-    schema = load_json(SCHEMA_PATH)
+    version = document.get("schema_version") if isinstance(document, dict) else None
+    schema_path = (ROOT / "data/schema/scenario-v2.schema.json"
+                   if type(version) is int and version == 2 else SCHEMA_PATH)
+    schema = load_json(schema_path)
+    collections = COLLECTIONS + (("transport_routes",) if version == 2 else ())
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = []
 
@@ -61,7 +66,7 @@ def validate_scenario(document):
         return sorted(errors)
 
     indexes = {}
-    for collection in COLLECTIONS:
+    for collection in collections:
         indexes[collection] = {}
         for i, entity in enumerate(document[collection]):
             if entity['id'] in indexes[collection]:
@@ -84,7 +89,7 @@ def validate_scenario(document):
                 errors.append(f'{path}[{i}].{field}: duplicate {value}')
             seen.add(value)
 
-    for collection in COLLECTIONS[1:]:
+    for collection in collections[1:]:
         for entity in document[collection]:
             path = f'{collection}.{entity["id"]}.provenance'
             for source in entity['provenance']['source_ids']:
@@ -152,6 +157,27 @@ def validate_scenario(document):
                 missing = set(recipe['required_infrastructure_ids']) - available
                 if missing:
                     errors.append(f'{path}.production: missing active infrastructure {sorted(missing)}')
+    seen_routes = set()
+    for route in document.get('transport_routes', []):
+        path = f'transport_routes.{route["id"]}'
+        origin = reference('provinces', route['origin'], path + '.origin')
+        destination = reference('provinces', route['destination'], path + '.destination')
+        if origin and destination and (
+            origin['id'] == destination['id']
+            or destination['id'] not in origin['adjacent_province_ids']
+        ):
+            errors.append(f'{path}: route endpoints must be adjacent and distinct')
+        key = (tuple(sorted((route['origin'], route['destination']))), route['mode'])
+        if key in seen_routes:
+            errors.append(f'{path}: duplicate undirected edge/mode')
+        seen_routes.add(key)
+        if type(route['duration_days']) is not int:
+            errors.append(f'{path}.duration_days: expected integer')
+        unique_values(route['resource_limits'], 'resource_id', path + '.resource_limits')
+        for limit in route['resource_limits']:
+            reference('resources', limit['resource_id'], path + '.resource_limits')
+            if (Fraction(str(limit['daily_capacity'])) * 1000000).denominator != 1:
+                errors.append(f'{path}: capacity requires at most six decimal places')
     return sorted(errors)
 
 

@@ -54,3 +54,7 @@ Disponibile il pannello diagnostico sullo scenario sintetico con controlli del t
 ## Avanzamento tecnico: trasporto provinciale
 
 Implementati spedizioni interne adiacenti, capacità giornaliera condivisa per risorsa, merci in viaggio, consegne prima della produzione e riconciliazione delle scorte. Stato v3, senza migrazione automatica dei vecchi checkpoint. Capacità e durata fisse sono convenzioni esplicite della fixture, non il modello definitivo di commercio o logistica mondiale. Vedere [TRANSPORT.md](specs/TRANSPORT.md).
+
+## Avanzamento tecnico: rete logistica nei dati
+
+Implementati scenario v2, tratte con provenienza/modalità/durate/capacità per risorsa, payload stato v4 con ID tratta, selezione e limiti dinamici nel pannello. Conservati dati storici e fixture/schema v1, senza migrazioni implicite. Vedere [CONFIGURABLE_LOGISTICS.md](specs/CONFIGURABLE_LOGISTICS.md). I valori della fixture restano sintetici e non approvano un modello globale definitivo. Prossimo incremento proposto: approvvigionamento primario tracciato.
