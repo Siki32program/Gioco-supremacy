@@ -138,7 +138,7 @@ class BrowserAdapterTests(unittest.TestCase):
 
     def test_wrong_content_type_and_oversize(self):
         self.assertEqual(self.call('/api/command', '{}', {'Content-Type':'text/plain'})[0], 415)
-        self.assertEqual(self.call('/api/command', 'x' * 1000001)[0], 413)
+        self.assertEqual(self.call('/api/command', '{}', {'Content-Length':'1000001'})[0], 413)
 
     def test_malformed_duplicate_nonfinite_json(self):
         for text in ('{', '[]', '{"action":"reset","action":"pause"}', '{"x":NaN}'):
@@ -192,6 +192,19 @@ class BrowserAdapterTests(unittest.TestCase):
         before=self.state()
         self.assertEqual(self.call('/api/command',{'action':'dispatch','origin':'ALBA_NORD','destination':'ALBA_SUD','resource':'GRAIN','amount':'1','route_id':'ALBA_GRID'})[0],400)
         self.assertEqual(self.state(),before)
+
+    def test_primary_supply_and_checkpoint_through_api(self):
+        initial=self.state()
+        self.assertEqual(initial['supply']['ALBA_IRON']['remaining'],30000000)
+        state=self.command(action='step',days=1)
+        self.assertEqual(state['supply']['ALBA_IRON']['extracted'],2000000)
+        self.assertEqual(state['production']['stocks']['ALBA_SUD']['ENERGY'],5600000)
+        raw=self.call('/api/export')[1]
+        self.command(action='step',days=30)
+        self.assertEqual(self.state()['supply']['ALBA_IRON']['remaining'],0)
+        status,restored,_=self.call('/api/import',raw)
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(restored),state)
 
     def test_unknown_endpoint(self):
         self.assertEqual(self.call('/api/unknown', {})[0], 404)

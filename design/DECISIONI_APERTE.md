@@ -58,3 +58,7 @@ Implementati spedizioni interne adiacenti, capacità giornaliera condivisa per r
 ## Avanzamento tecnico: rete logistica nei dati
 
 Implementati scenario v2, tratte con provenienza/modalità/durate/capacità per risorsa, payload stato v4 con ID tratta, selezione e limiti dinamici nel pannello. Conservati dati storici e fixture/schema v1, senza migrazioni implicite. Vedere [CONFIGURABLE_LOGISTICS.md](specs/CONFIGURABLE_LOGISTICS.md). I valori della fixture restano sintetici e non approvano un modello globale definitivo. Prossimo incremento proposto: approvvigionamento primario tracciato.
+
+## Avanzamento tecnico: approvvigionamento primario
+
+Implementati scenario v3 con riserve finite e input estrattivi, stato v5 con ledger per fonte, capacità condivise con manifattura e pannello Giacimenti. Fixture attiva v3; fixture e dataset precedenti preservati. Vedere [PRIMARY_SUPPLY.md](specs/PRIMARY_SUPPLY.md). Non sono ancora modellati agricoltura rinnovabile, salari o mercati. Prossimo incremento proposto: direttive diagnostiche per attività e priorità delle linee.

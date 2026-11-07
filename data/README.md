@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v2.schema.json`; `scenarios/synthetic-v2.json` è soltanto una fixture tecnica inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v3.schema.json`; `scenarios/synthetic-v3.json` è soltanto una fixture tecnica inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -30,3 +30,7 @@
 ## Scenario sintetico e rete logistica corrente
 
 `scenarios/synthetic-v2.json` usa `schema/scenario-v2.schema.json`, aggiunge le tratte con modalità, risorse ammesse, capacità e durata. È la fixture corrente di motore/demo/pannello, non un dataset storico globale. La versione v1 resta invariata per compatibilità del validatore. Specifiche: [rete logistica](../design/specs/CONFIGURABLE_LOGISTICS.md).
+
+## Giacimenti finiti — fixture v3
+
+`scenarios/synthetic-v3.json` aggiunge il minerale di ferro, un giacimento e un impianto estrattivo con energia iniziale esplicita. Il contratto `schema/scenario-v3.schema.json` richiede `primary_sources`; non esistono riserve implicite o rinnovabili. Le fixture v1/v2 restano inalterate. Specifiche: [approvvigionamento primario](../design/specs/PRIMARY_SUPPLY.md).

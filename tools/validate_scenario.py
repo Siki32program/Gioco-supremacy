@@ -40,10 +40,11 @@ def load_json(path):
 def validate_scenario(document):
     """Return all actionable errors. Empty list means valid contract, not historic truth."""
     version = document.get("schema_version") if isinstance(document, dict) else None
-    schema_path = (ROOT / "data/schema/scenario-v2.schema.json"
-                   if type(version) is int and version == 2 else SCHEMA_PATH)
+    schema_path = (ROOT / f"data/schema/scenario-v{version}.schema.json"
+                   if type(version) is int and version in (2, 3) else SCHEMA_PATH)
     schema = load_json(schema_path)
-    collections = COLLECTIONS + (("transport_routes",) if version == 2 else ())
+    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3) else ())
+                   + (("primary_sources",) if version == 3 else ()))
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = []
 
@@ -178,6 +179,24 @@ def validate_scenario(document):
             reference('resources', limit['resource_id'], path + '.resource_limits')
             if (Fraction(str(limit['daily_capacity'])) * 1000000).denominator != 1:
                 errors.append(f'{path}: capacity requires at most six decimal places')
+    for source in document.get('primary_sources', []):
+        path = f'primary_sources.{source["id"]}'
+        province = reference('provinces', source['province_id'], path + '.province_id')
+        reference('resources', source['resource_id'], path + '.resource_id')
+        unique_values(source['inputs'], 'resource_id', path + '.inputs')
+        quantities = [source['reserve'], source['output_per_batch'], source['batches_per_day_capacity']]
+        for item in source['inputs']:
+            reference('resources', item['resource_id'], path + '.inputs')
+            quantities.append(item['amount'])
+        if any((Fraction(str(value)) * 1000000).denominator != 1 for value in quantities):
+            errors.append(f'{path}: quantities require at most six decimal places')
+        installed = {item['infrastructure_id']: item['capacity'] for item in province['infrastructure']} if province else {}
+        for iid in source['required_infrastructure_ids']:
+            infrastructure = reference('infrastructure_types', iid, path + '.required_infrastructure_ids')
+            if infrastructure and infrastructure['capacity_unit'] != 'lotti/giorno':
+                errors.append(f'{path}: primary extraction requires infrastructure unit lotti/giorno')
+            if source['batches_per_day_capacity'] > 0 and installed.get(iid, 0) <= 0:
+                errors.append(f'{path}: missing active infrastructure {iid}')
     return sorted(errors)
 
 

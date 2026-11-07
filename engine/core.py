@@ -10,12 +10,13 @@ from tools.validate_scenario import (
 
 from engine.production import initialize_production, run_production_day, validate_production
 
+from engine.supply import initialize_supply, validate_supply
 from engine.transport import initialize_transport, deliver_day, validate_transport
 
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v4.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v5.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -39,8 +40,8 @@ def validate_state(state):
     errors.extend(validate_scenario(state['scenario']))
     if errors:
         return errors
-    if state['scenario']['schema_version'] != 2:
-        return ['Engine requires scenario v2 with an explicit transport network']
+    if state['scenario']['schema_version'] not in (2, 3):
+        return ['Engine requires scenario v2 or v3 with explicit domains']
     try:
         expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
     except ValueError as error:
@@ -58,6 +59,7 @@ def validate_state(state):
     if state['rng']['draws'] == 0 and state['rng']['state'] != state['rng']['initial_seed']:
         errors.append('rng.state: must equal seed before first draw')
     errors.extend(validate_transport(state))
+    errors.extend(validate_supply(state))
     if not errors:
         errors.extend(validate_production(state))
     return errors
@@ -72,11 +74,12 @@ def _require(state):
 def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
-    if scenario['schema_version'] != 2:
-        raise ValueError('Engine requires scenario v2 with an explicit transport network')
+    if scenario['schema_version'] not in (2, 3):
+        raise ValueError('Engine requires scenario v2 or v3 with explicit domains')
     state = {
-        'schema_version': 4,
-        'engine_version': 'transport-2',
+        'schema_version': 5,
+        'engine_version': 'supply-1',
+        'supply': initialize_supply(scenario),
         'transport': initialize_transport(),
         'production': initialize_production(scenario),
         'scenario': deepcopy(scenario),
