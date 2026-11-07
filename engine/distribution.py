@@ -1,5 +1,6 @@
 """Local in-kind relief from finite reserves, with funded delivery contracts."""
 from engine.fiscal import collect_actor_taxes
+from engine.public_controls import ordered_public_plans
 
 
 def initialize_distributions(scenario):
@@ -24,12 +25,13 @@ def distribute_day(state):
     captured once per ministry; provider tax does not replenish its gross ceiling.
     A declared zero service fee is allowed, never an implicit free-service default.
     """
-    for mid, policy in sorted(state['scenario'].get('public_distribution', {}).items()):
+    for mid, policy in ordered_public_plans(state, 'distribution'):
         record = state['distributions'][mid]
         ministry = state['ministries'][mid]
         country = state['scenario']['ministries'][mid]['country_id']
         treasury = state['treasury'][country]
-        remaining = min(policy['daily_budget'], treasury['cash'])
+        control = state['public_controls']['distribution'][mid]
+        remaining = min(control['daily_budget'], treasury['cash'])
         record['last_spent'] = 0
         for did, delivery in sorted(policy['deliveries'].items()):
             ledger = record['deliveries'][did]
@@ -41,6 +43,8 @@ def distribute_day(state):
             ledger['last_shortfall'] = shortfall
             available = min(shortfall, delivery['daily_limit'],
                             max(0, ministry['stocks'][rid] - policy['reserves'][rid]))
+            if not control['enabled']:
+                available = 0
             quantity, fee = choose_relief(available, delivery['lot_size'], delivery['fee_per_lot'], remaining)
             if not quantity:
                 continue

@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
 from engine.market import trade, quote_trade
+from engine.public_controls import set_public_controls, preview_public_controls, public_control_basis
 from engine.directives import set_directive, preview_day
 from engine.transport import dispatch
 from engine.persistence import decode_save, encode_save
@@ -120,6 +121,12 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 state = session['state']
+                if path == '/api/public-preview':
+                    if set(command) != {'changes'}:
+                        raise ValueError('Campi dell’anteprima operativa non validi.')
+                    projected = preview_public_controls(state, command['changes'])
+                    self.json_reply(200, {'state': state, **projected}, token)
+                    return
                 if path == '/api/quote':
                     if set(command) not in ({'province_id', 'resource_id', 'side', 'quantity'}, {'province_id', 'resource_id', 'side', 'quantity', 'actor_id'}):
                         raise ValueError('Campi del preventivo non validi.')
@@ -150,6 +157,11 @@ class Handler(BaseHTTPRequestHandler):
                         if 'expected_cost' in command and type(command['expected_cost']) is not int:
                             raise ValueError('Importo del preventivo intero richiesto.')
                         result = trade(state, command['province_id'], command['resource_id'], command['side'], command['quantity'], command.get('expected_cost'), command.get('actor_id'))
+                    elif action == 'public_controls' and set(command) in ({'action', 'changes'}, {'action', 'changes', 'preview_basis'}):
+                        result = set_public_controls(state, command['changes'])
+                        if ('preview_basis' in command and (type(command['preview_basis']) is not str
+                                or command['preview_basis'] != public_control_basis(state, command['changes']))):
+                            raise ValueError('Anteprima operativa superata: ricalcola prima di applicare.')
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:

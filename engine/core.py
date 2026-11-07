@@ -10,6 +10,7 @@ from tools.validate_scenario import (
 
 from engine.production import initialize_production, run_production_day, validate_production
 
+from engine.public_controls import initialize_public_controls, validate_public_controls
 from engine.public_freight import initialize_public_freight, dispatch_public_day, deliver_public_day, validate_public_freight
 from engine.distribution import initialize_distributions, distribute_day, validate_distributions
 from engine.ministries import initialize_ministries, procure_day, validate_ministries
@@ -25,7 +26,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v17.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v18.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -67,6 +68,7 @@ def validate_state(state):
         errors.append('clock.days_elapsed: date outside supported calendar')
     if state['rng']['draws'] == 0 and state['rng']['state'] != state['rng']['initial_seed']:
         errors.append('rng.state: must equal seed before first draw')
+    errors.extend(validate_public_controls(state))
     errors.extend(validate_transport(state))
     errors.extend(validate_supply(state))
     errors.extend(validate_directives(state))
@@ -100,14 +102,15 @@ def create_state(scenario, player_country_id, seed=1):
     if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14):
         raise ValueError('Engine requires scenario v2 through v14 with explicit domains')
     state = {
-        'schema_version': 17,
-        'engine_version': 'public-freight-1',
+        'schema_version': 18,
+        'engine_version': 'public-controls-1',
         'actors': initialize_actors(scenario),
         'market': initialize_market(scenario),
         'treasury': initialize_treasury(scenario),
         'ministries': initialize_ministries(scenario),
         'distributions': initialize_distributions(scenario),
         'public_freight': initialize_public_freight(),
+        'public_controls': initialize_public_controls(scenario),
         'directives': initialize_directives(scenario),
         'supply': initialize_supply(scenario),
         'transport': initialize_transport(),
