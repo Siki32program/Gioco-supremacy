@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v17.schema.json`; `scenarios/diagnostic-candidate-programs.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v18.schema.json`; `scenarios/diagnostic-prime-minister.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -98,3 +98,7 @@ Scenario v16 e stato v20: la nuova fixture aggiunge persone e titolari iniziali 
 ## Programmi economici dei candidati (corrente)
 
 Scenario v17 e stato v21: catalogo di programmi completi per ogni candidato/portafoglio domestico, con soglie e profili entro i tetti originali. La nuova fixture conserva tutte le dotazioni e le regole fisiche/finanziarie della v16; gli incarichi iniziali seguono programmi di continuità. Nessun bonus personale o modifica dei vecchi JSON. Programmi e testi sono sintetici, non valutazioni storiche o bilanciamento definitivo. Scenari precedenti senza programmi personali mantengono i profili condivisi. [Contratto](../design/specs/CANDIDATE_PROGRAMS.md).
+
+## Primo incarico del premier (corrente)
+
+Scenario v18 e stato v22: nuova fixture derivata dalla v17 aggiungendo soltanto identità del laboratorio e incarichi iniziali espliciti (`premiership`), con Alba da assegnare e Bruma titolare di riferimento. Nessun cambiamento di programmi, portafogli, dotazioni, contratti, imposte, massimali, calendario o risorse politiche. Vecchi JSON intatti; gli scenari precedenti inizializzano il nuovo stato vuoto, senza inventare incarichi. [Contratto](../design/specs/PRIME_MINISTER.md).

@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
 from engine.market import trade, quote_trade
+from engine.premier import appoint_prime_minister, preview_prime_minister, government_report
 from engine.cabinet import appoint_minister, preview_appointment
 from engine.politics import cancel_minister_decision, preview_minister_cancellation
 from engine.public_controls import set_public_controls, preview_public_controls, public_control_basis
@@ -73,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in ('/api/state', '/api/export', '/api/preview'):
+        if path in ('/api/state', '/api/export', '/api/preview', '/api/government'):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 if path == '/api/preview':
@@ -81,6 +82,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.json_reply(200, {'state': session['state'], 'preview': preview_day(session['state'])}, token)
                     except ValueError as error:
                         self.json_reply(400, {'error': str(error)[:1000]}, token)
+                elif path == '/api/government':
+                    self.json_reply(200, {'state': session['state'], 'government': government_report(session['state'])}, token)
                 elif path == '/api/export':
                     self.reply(200, encode_save(session['state']), token=token)
                 else:
@@ -123,6 +126,12 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 state = session['state']
+                if path == '/api/prime-minister-preview':
+                    if set(command) != {'candidate_id'}:
+                        raise ValueError('Campi dell’anteprima di nomina del premier non validi.')
+                    projected = preview_prime_minister(state, command['candidate_id'])
+                    self.json_reply(200, {'state': state, **projected}, token)
+                    return
                 if path == '/api/appointment-preview':
                     if set(command) != {'portfolio_id', 'candidate_id'}:
                         raise ValueError('Campi dell’anteprima di nomina non validi.')
@@ -185,6 +194,10 @@ class Handler(BaseHTTPRequestHandler):
                         change = [{'portfolio_id': command['portfolio_id'], 'candidate_id': command['candidate_id']}]
                         if (type(command['preview_basis']) is not str or command['preview_basis'] != public_control_basis(state, change)):
                             raise ValueError('Anteprima di nomina superata: ricalcola prima di confermare.')
+                    elif action == 'appoint_prime_minister' and set(command) == {'action', 'candidate_id', 'preview_basis'}:
+                        result = appoint_prime_minister(state, command['candidate_id'])
+                        if (type(command['preview_basis']) is not str or command['preview_basis'] != public_control_basis(state, [{'prime_minister': command['candidate_id']}])):
+                            raise ValueError('Anteprima del premier superata: ricalcola prima di confermare.')
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:
@@ -206,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8000)
-    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json', 'diagnostic-fiscal-treasury.json', 'diagnostic-ministerial-procurement.json', 'diagnostic-public-distribution.json', 'diagnostic-public-freight.json', 'diagnostic-ministerial-decisions.json', 'diagnostic-cabinet-appointments.json', 'diagnostic-candidate-programs.json'), default='diagnostic-candidate-programs.json')
+    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json', 'diagnostic-fiscal-treasury.json', 'diagnostic-ministerial-procurement.json', 'diagnostic-public-distribution.json', 'diagnostic-public-freight.json', 'diagnostic-ministerial-decisions.json', 'diagnostic-cabinet-appointments.json', 'diagnostic-candidate-programs.json', 'diagnostic-prime-minister.json'), default='diagnostic-prime-minister.json')
     args = parser.parse_args()
     server = DiagnosticServer(('0.0.0.0', args.port), args.scenario)
     print(f'Pannello diagnostico disponibile sulla porta {server.server_port}', flush=True)

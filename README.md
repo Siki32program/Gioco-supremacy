@@ -10,7 +10,8 @@ Il progetto contiene documentazione di design, contratti dati validati e un moto
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
-- [Programmi economici dei candidati](design/specs/CANDIDATE_PROGRAMS.md): indirizzi distinti, applicazione ai riesami e confronto condizionato tra titolari; scenario corrente v17 e stato v21.
+- [Presidente del Consiglio: primo incarico](design/specs/PRIME_MINISTER.md): nomina iniziale libera e quadro unitario del governo; scenario corrente v18 e stato v22.
+- [Programmi economici dei candidati](design/specs/CANDIDATE_PROGRAMS.md): indirizzi distinti, applicazione ai riesami e confronto condizionato tra titolari; scenario di questo incremento v17 e stato v21.
 - [Composizione del governo e nomine](design/specs/CABINET_APPOINTMENTS.md): titolari, nomine sovrane senza fiducia preventiva, registro e autori storici; scenario di questo incremento v16 e stato v20.
 - [Decisioni autonome dei ministri](design/specs/MINISTERIAL_DECISIONS.md): riesami motivati e annullamento con costo di capitale politico; stato di questo incremento v19, scenario v15.
 - [Controlli operativi pubblici](design/specs/PUBLIC_CONTROLS.md): budget entro massimali, attività, priorità e anteprime di bozze; stato di questo incremento v18.
@@ -91,7 +92,7 @@ Dopo aver installato `requirements-dev.txt`:
 .venv/bin/python -m engine.demo --days 3650 --seed 42
 ```
 
-La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; include un primo ciclo politico ministeriale nella fixture v15, ma non un governo parlamentare completo o la guerra.** Lo stato è ora v21: i checkpoint v1–v20 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; include un primo ciclo politico ministeriale nella fixture v15, ma non un governo parlamentare completo o la guerra.** Lo stato è ora v22: i checkpoint v1–v21 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
 
 ## Osservatorio nel browser
 
@@ -109,7 +110,7 @@ La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-p
 
 Il motore non assegna più automaticamente una capacità o una durata alle adiacenze: una tratta deve essere configurata e ammettere la risorsa. Non è ancora commercio internazionale e non comporta prezzi o pagamenti. Le merci vengono addebitate subito e accreditate una sola volta, prima della produzione nel giorno di arrivo.
 
-Lo slot browser usa la versione v21; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate, v8 con contratti di lavoro espliciti, v9 con piani di acquisto delle famiglie, v10 con scambi autonomi delle imprese, v11 con imposte alla fonte e tesoreria separata, v12 con budget/forniture pubbliche, v13 con distribuzione locale delle riserve v14 con trasporti pubblici finanziati v15 con decisioni autonome dei ministri e capitale politico v16 con nomine sovrane e titolari dei portafogli e v17 con programmi economici distinti dei candidati. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
+Lo slot browser usa la versione v22; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate, v8 con contratti di lavoro espliciti, v9 con piani di acquisto delle famiglie, v10 con scambi autonomi delle imprese, v11 con imposte alla fonte e tesoreria separata, v12 con budget/forniture pubbliche, v13 con distribuzione locale delle riserve v14 con trasporti pubblici finanziati v15 con decisioni autonome dei ministri e capitale politico v16 con nomine sovrane e titolari dei portafogli v17 con programmi economici distinti dei candidati e v18 con il primo incarico del Presidente del Consiglio. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
 
 ## Approvvigionamento primario
 
@@ -121,13 +122,13 @@ La sezione **Giacimenti** mostra riserva, estratto, input e consuntivi. Il miner
 
 Il pannello **Direttive** consente di sospendere/riprendere le linee e impostare priorità da 1 (alta) a 5 (bassa). Le impostazioni si applicano dal prossimo giorno e sono salvate nel checkpoint. Sono controlli diagnostici, non un sistema ministeriale o un costo politico già implementato.
 
-La fixture corrente del pannello `diagnostic-candidate-programs.json` mantiene una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
+La fixture corrente del pannello `diagnostic-prime-minister.json` mantiene una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
 
-**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v21, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
+**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v22, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
 
 ## Primo mercato locale
 
-La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento gratuito del mercato o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente del pannello scenario v17 e stato v21; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
+La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento gratuito del mercato o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente del pannello scenario v18 e stato v22; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
 
 ### Come provare scarsità ed eccedenza
 
@@ -211,4 +212,16 @@ Le vecchie decisioni restano validate contro il programma del loro autore, anche
 
 ```bash
 python -m engine.demo --scenario data/scenarios/diagnostic-candidate-programs.json --days 3650 --seed 42
+```
+
+### Primo incarico del Presidente del Consiglio (corrente)
+
+`python -m web.server` usa ora `diagnostic-prime-minister.json` (scenario v18, stato/slot v22). Il sovrano può assegnare il primo incarico dal roster domestico **senza fiducia preventiva o costo politico**, anche a capitale zero o a una persona già ministro. Il ruolo è distinto dai portafogli: non applica automaticamente il programma personale del premier, non azzera riesami o politiche e non crea bonus.
+
+Il quadro del governo riunisce titolare, ministri, programmi, controlli applicati, prossimi riesami, ultime decisioni e conti effettivi. `GET /api/government` e il pulsante di aggiornamento sono letture pure. Selezione/verifica/conferma della nomina sono separate e protette da conflitti di sessione; checkpoint e reset conservano/ripristinano gli incarichi appropriati.
+
+È solo la nomina iniziale: revoca, sostituzione, sfiducia, coalizioni e durata del governo restano aperte, non introdotte implicitamente. L’assenza dei relativi comandi non è una regola di irrevocabilità. I paesi esteri mantengono titolari e governi iniziali; gli scenari precedenti non ricevono premier inventati. [Contratto completo](design/specs/PRIME_MINISTER.md).
+
+```bash
+python -m engine.demo --scenario data/scenarios/diagnostic-prime-minister.json --days 3650 --seed 42
 ```
