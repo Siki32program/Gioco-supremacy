@@ -20,7 +20,7 @@ from tools.validate_scenario import ROOT, load_json
 
 class EngineTests(unittest.TestCase):
     def setUp(self):
-        self.scenario = load_json(ROOT / 'data/scenarios/synthetic-v1.json')
+        self.scenario = load_json(ROOT / 'data/scenarios/synthetic-v2.json')
         self.state = create_state(self.scenario, 'ALBA', seed=42)
 
     def test_state_schema_and_initial_state(self):
@@ -180,7 +180,7 @@ class PersistenceTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.path = Path(self.directory.name) / 'save.json'
-        self.state = create_state(load_json(ROOT / 'data/scenarios/synthetic-v1.json'), 'ALBA', 42)
+        self.state = create_state(load_json(ROOT / 'data/scenarios/synthetic-v2.json'), 'ALBA', 42)
 
     def test_roundtrip(self):
         save_game(self.state, self.path)

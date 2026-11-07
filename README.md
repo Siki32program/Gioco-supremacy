@@ -10,6 +10,7 @@ Il progetto contiene documentazione di design, contratti dati validati e un moto
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
+- [Rete logistica configurabile](design/specs/CONFIGURABLE_LOGISTICS.md): scenario v2, tratte/modalità, capacità e durate dai dati, stato v4.
 - [Trasporto provinciale](design/specs/TRANSPORT.md): merci in viaggio, capacità, consegne e contabilità stato v3.
 - [Osservatorio browser](design/specs/DIAGNOSTIC_UI.md): pannello, API, sessioni, salvataggi e limiti.
 - [Produzione giornaliera e contabilità](design/specs/DAILY_PRODUCTION.md): input/output, capacità condivise, scorte e contabilità.
@@ -47,14 +48,14 @@ La trasformazione offline è stata verificata in una cartella temporanea e ripro
 
 ## Avvertenze sulla v0.3
 
-Il JSON corrente non è ancora compatibile con lo scenario desiderato: assegna la monarchia a tutti i paesi, manca di province, filiere, valute e banche centrali e contiene governi reali incompleti. Prima del motore occorrono uno schema di scenario e regole di inizializzazione coerenti. Non usare la media degli indicatori come sostituto di un modello economico.
+Il dataset precedente `data/game/paesi_2000.json` non è ancora compatibile con lo scenario desiderato: assegna la monarchia a tutti i paesi, manca di province, filiere, valute e banche centrali e contiene governi reali incompleti. Prima del motore occorrono uno schema di scenario e regole di inizializzazione coerenti. Non usare la media degli indicatori come sostituto di un modello economico.
 
 ## Validazione scenario e test
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python tools/validate_scenario.py data/scenarios/synthetic-v1.json
+.venv/bin/python tools/validate_scenario.py data/scenarios/synthetic-v2.json
 .venv/bin/python -m unittest discover -s tests -v
 python3 tools/audit_legacy_data.py
 ```
@@ -69,7 +70,7 @@ Dopo aver installato `requirements-dev.txt`:
 .venv/bin/python -m engine.demo --days 3650 --seed 42
 ```
 
-La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Non simula ancora mercati, prezzi, bilancio pubblico, politica o guerra.** Lo stato è ora v3: i checkpoint v1/v2 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Non simula ancora mercati, prezzi, bilancio pubblico, politica o guerra.** Lo stato è ora v4: i checkpoint v1–v3 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
 
 ## Osservatorio nel browser
 
@@ -81,8 +82,10 @@ Aprire la porta 8000 o la live preview. Il pannello consente pausa/velocità, av
 
 **Sessioni temporanee in memoria:** il riavvio del server o un'ora di inattività perde lo stato non salvato. Esportare il file per un backup durabile. La fixture è sintetica, non è la campagna globale; il server diagnostico non è destinato a hosting pubblico di produzione. Consultare [limiti e funzionamento](design/specs/DIAGNOSTIC_UI.md).
 
-## Trasporti interni nella fixture
+## Rete logistica della fixture
 
-Nel pannello, la sezione **Logistica interna** consente di spedire risorse fra Alba Nord e Alba Sud. Le scorte vengono addebitate subito, viaggiano per due giorni e vengono accreditate una sola volta, prima della produzione. Limite tecnico: 10 unità della singola risorsa per tratta/giorno, condivise nei due sensi. Non è ancora commercio internazionale e non comporta prezzi o pagamenti.
+La sezione **Logistica interna** legge le tratte da `data/scenarios/synthetic-v2.json`: strada per cereali (10 t/giorno) e farina (4 t/giorno), viaggio di due giorni; rete elettrica per energia (8 MWh/giorno), viaggio di un giorno. Ogni limite è condiviso nei due sensi per la singola risorsa. Il pannello mostra capacità residua, scorte e modalità disponibili.
 
-Il nuovo slot browser usa la versione v3: i checkpoint precedenti non vengono migrati silenziosamente. Dettagli e limiti nel [contratto trasporto](design/specs/TRANSPORT.md).
+Il motore non assegna più automaticamente una capacità o una durata alle adiacenze: una tratta deve essere configurata e ammettere la risorsa. Non è ancora commercio internazionale e non comporta prezzi o pagamenti. Le merci vengono addebitate subito e accreditate una sola volta, prima della produzione nel giorno di arrivo.
+
+Lo slot browser usa la versione v4; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore richiede scenario v2. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).

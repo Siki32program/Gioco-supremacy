@@ -11,7 +11,7 @@ from tools.validate_scenario import ROOT, load_json
 
 class ProductionTests(unittest.TestCase):
     def setUp(self):
-        self.scenario = load_json(ROOT / 'data/scenarios/synthetic-v1.json')
+        self.scenario = load_json(ROOT / 'data/scenarios/synthetic-v2.json')
 
     def state(self):
         return create_state(self.scenario, 'ALBA', 42)

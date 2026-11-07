@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v3';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v4';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let sessionToken;
@@ -96,26 +96,52 @@ setInterval(() => { const now=performance.now(), elapsed=Math.min(2000,Math.floo
 slotInfo();
 enqueue(async () => { await request('/api/state'); state=await request('/api/command',{action:'pause',paused:true}); connected=true; last=performance.now(); render(); message('Motore collegato. Avanza di un giorno oppure avvia il tempo.'); }).catch(() => {});
 
+const modeLabels={road:'Strada',rail:'Ferrovia',power_grid:'Rete elettrica'};
+function fillOptions(id, items) {
+  const select=$(id), old=select.value; select.replaceChildren();
+  for(const [value,label] of items){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);}
+  if(items.some(([value])=>value===old))select.value=old;
+}
+function domesticRoutes() {
+  const owned=new Set(state.scenario.provinces.filter(p=>p.controller_country_id===state.control.player_country_id && p.sovereign_country_id===state.control.player_country_id).map(p=>p.id));
+  return state.scenario.transport_routes.filter(r=>owned.has(r.origin)&&owned.has(r.destination));
+}
 function freightDestinations() {
-  const origin = state.scenario.provinces.find(p => p.id === $('freight-origin').value);
-  const old = $('freight-destination').value;
-  $('freight-destination').replaceChildren();
-  for (const p of state.scenario.provinces.filter(p => origin.adjacent_province_ids.includes(p.id) && p.sovereign_country_id === state.control.player_country_id && p.controller_country_id === state.control.player_country_id)) {
-    const option=document.createElement('option'); option.value=p.id; option.textContent=p.name; $('freight-destination').append(option);
-  }
-  if ([...$('freight-destination').options].some(o=>o.value===old)) $('freight-destination').value=old;
+  const origin=$('freight-origin').value;
+  const ids=new Set(domesticRoutes().filter(r=>r.origin===origin||r.destination===origin).map(r=>r.origin===origin?r.destination:r.origin));
+  fillOptions('freight-destination',state.scenario.provinces.filter(p=>ids.has(p.id)).map(p=>[p.id,p.name]));
+  freightRoutes();
+}
+function freightRoutes(){
+  const origin=$('freight-origin').value,destination=$('freight-destination').value;
+  fillOptions('freight-route',domesticRoutes().filter(r=>(r.origin===origin&&r.destination===destination)||(r.destination===origin&&r.origin===destination)).map(r=>[r.id,`${modeLabels[r.mode]} · ${r.id}`]));
+  freightResources();
+}
+function freightResources(){
+  const route=state.scenario.transport_routes.find(r=>r.id===$('freight-route').value);
+  fillOptions('freight-resource',(route?.resource_limits||[]).map(limit=>{const r=state.scenario.resources.find(r=>r.id===limit.resource_id);return [r.id,`${r.name} (${r.unit})`];}));
+  freightPolicy();
+}
+function freightPolicy(){
+  const route=state.scenario.transport_routes.find(r=>r.id===$('freight-route').value);
+  const limit=route?.resource_limits.find(l=>l.resource_id===$('freight-resource').value);
+  const button=$('dispatch-form').querySelector('button');
+  if(!route||!limit){button.disabled=true;$('freight-policy').textContent='Nessuna tratta domestica disponibile per questa selezione.';return;}
+  const resource=state.scenario.resources.find(r=>r.id===limit.resource_id);
+  const used=state.transport.orders.filter(o=>o.route_id===route.id&&o.resource_id===resource.id&&o.departure_day===state.clock.days_elapsed).reduce((sum,o)=>sum+o.quantity,0);
+  const remaining=Math.max(0,Math.round(limit.daily_capacity*state.production.scale)-used)/state.production.scale;
+  const stocks=state.production.stocks[$('freight-origin').value][resource.id]/state.production.scale;
+  $('freight-amount').max=String(Math.min(remaining,stocks));button.disabled=remaining<=0||stocks<=0;
+  $('freight-policy').textContent=`${modeLabels[route.mode]} · viaggio: ${route.duration_days} giorni · capacità: ${fmt.format(limit.daily_capacity)} ${resource.unit}/giorno · residua oggi (due sensi): ${fmt.format(remaining)} · scorte alla partenza: ${fmt.format(stocks)} ${resource.unit}.`;
 }
 function renderFreight() {
-  if ($('freight-origin').dataset.player !== state.control.player_country_id) {
+  if($('freight-origin').dataset.player!==state.control.player_country_id){
     $('freight-origin').dataset.player=state.control.player_country_id;
-    $('freight-origin').replaceChildren(); $('freight-resource').replaceChildren();
-    for (const p of state.scenario.provinces.filter(p=>p.sovereign_country_id === state.control.player_country_id && p.controller_country_id === state.control.player_country_id)) {
-      const option=document.createElement('option'); option.value=p.id; option.textContent=p.name; $('freight-origin').append(option);
-    }
-    for (const r of state.scenario.resources) { const option=document.createElement('option'); option.value=r.id; option.textContent=`${r.name} (${r.unit})`; $('freight-resource').append(option); }
+    const ids=new Set(domesticRoutes().flatMap(r=>[r.origin,r.destination]));
+    fillOptions('freight-origin',state.scenario.provinces.filter(p=>ids.has(p.id)).map(p=>[p.id,p.name]));
     freightDestinations();
   }
-  $('dispatch-form').querySelector('button').disabled = !$('freight-destination').options.length;
+  freightPolicy();
   const orders=state.transport.orders;
   $('freight-count').textContent=`${orders.filter(o=>o.status==='in_transit').length} SPEDIZIONI IN VIAGGIO`;
   $('freight-orders').replaceChildren();
@@ -124,9 +150,12 @@ function renderFreight() {
     const province=id=>state.scenario.provinces.find(p=>p.id===id).name;
     const resource=state.scenario.resources.find(r=>r.id===order.resource_id);
     const arrival=new Date(state.scenario.reference_date+'T12:00:00Z'); arrival.setUTCDate(arrival.getUTCDate()+order.arrival_day);
-    cell(row,`#${order.id}`);cell(row,`${province(order.origin)} → ${province(order.destination)}`);cell(row,`${fmt.format(order.quantity/state.production.scale)} ${resource.unit}`);cell(row,new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(arrival));cell(row,order.status==='delivered'?'Consegnata':'In viaggio');$('freight-orders').append(row);
+    cell(row,`#${order.id}`);cell(row,`${province(order.origin)} → ${province(order.destination)} · ${modeLabels[state.scenario.transport_routes.find(r=>r.id===order.route_id).mode]}`);cell(row,`${fmt.format(order.quantity/state.production.scale)} ${resource.unit}`);cell(row,new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(arrival));cell(row,order.status==='delivered'?'Consegnata':'In viaggio');$('freight-orders').append(row);
   }
   if (!orders.length) { const row=document.createElement('tr'); const td=document.createElement('td');td.colSpan=5;td.textContent='Nessuna spedizione. Le scorte restano nel magazzino locale fino a un ordine.';row.append(td);$('freight-orders').append(row); }
 }
 $('freight-origin').addEventListener('change',freightDestinations);
-$('dispatch-form').addEventListener('submit',event=>{event.preventDefault();enqueue(()=>command({action:'dispatch',origin:$('freight-origin').value,destination:$('freight-destination').value,resource:$('freight-resource').value,amount:$('freight-amount').value},'Spedizione partita: carico addebitato, consegna prevista tra due giorni.')).catch(()=>{});});
+$('freight-destination').addEventListener('change',freightRoutes);
+$('freight-route').addEventListener('change',freightResources);
+$('freight-resource').addEventListener('change',freightPolicy);
+$('dispatch-form').addEventListener('submit',event=>{event.preventDefault();enqueue(()=>command({action:'dispatch',origin:$('freight-origin').value,destination:$('freight-destination').value,resource:$('freight-resource').value,amount:$('freight-amount').value,route_id:$('freight-route').value},'Spedizione partita: carico addebitato. La data di consegna è riportata nello storico.')).catch(()=>{});});

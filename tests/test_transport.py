@@ -4,14 +4,15 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 from engine.core import create_state, step_days, validate_state, advance_elapsed, set_paused
-from engine.transport import dispatch, CAPACITY
+from engine.transport import dispatch
+from engine.production import SCALE
 from engine.persistence import save_game, load_game
 from tools.validate_scenario import ROOT, load_json
 
 
 class TransportTests(unittest.TestCase):
     def setUp(self):
-        self.scenario=load_json(ROOT/'data/scenarios/synthetic-v1.json')
+        self.scenario=load_json(ROOT/'data/scenarios/synthetic-v2.json')
         self.state=create_state(self.scenario,'ALBA',42)
 
     def send(self,state=None,amount=5,origin='ALBA_NORD',destination='ALBA_SUD',resource='GRAIN'):
@@ -40,7 +41,7 @@ class TransportTests(unittest.TestCase):
         state=self.send(state,amount=4)
         with self.assertRaises(ValueError):self.send(state,amount='0.000001')
         state=step_days(state)
-        self.assertEqual(self.send(state,amount=10)['transport']['orders'][-1]['quantity'],CAPACITY)
+        self.assertEqual(self.send(state,amount=10)['transport']['orders'][-1]['quantity'],10 * SCALE)
 
     def test_opposite_direction_shares_capacity(self):
         state=step_days(self.send(amount=10),2)
@@ -50,7 +51,7 @@ class TransportTests(unittest.TestCase):
 
     def test_resource_capacities_do_not_mix_units(self):
         state=self.send(amount=10)
-        state=self.send(state,resource='ENERGY',amount=10)
+        state=self.send(state,resource='ENERGY',amount=8)
         self.assertEqual(len(state['transport']['orders']),2)
 
     def test_invalid_amounts(self):

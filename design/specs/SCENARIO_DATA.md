@@ -1,5 +1,7 @@
 # Contratti dati dello scenario — v1
 
+> Documento dell’incremento iniziale. Il validatore supporta ora anche scenario v2 con rete logistica esplicita; il motore corrente richiede v2. Vedere [CONFIGURABLE_LOGISTICS.md](CONFIGURABLE_LOGISTICS.md). Fixture e schema v1 sono conservati invariati.
+
 6 novembre 2026. Implementazione tecnica iniziale di GDD v0.3; non scenario mondiale completato né salvataggio di campagna.
 
 ## Artefatti eseguibili

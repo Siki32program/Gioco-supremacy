@@ -1,5 +1,7 @@
 # Trasporto provinciale — incremento tecnico 1
 
+> Riferimento storico di transport-1/stato v3. La configurazione corrente è nello scenario v2, con stato v4 e nessuna durata/capacità di default: vedere [CONFIGURABLE_LOGISTICS.md](CONFIGURABLE_LOGISTICS.md).
+
 7 novembre 2026. Implementazione in `engine/transport.py`, integrata nel motore e nell'osservatorio. Stato corrente v3, `engine_version=transport-1`; scenario v1 ed envelope salvataggio v1 invariati. Il branch di lavoro è quello della sessione Arena; integrazione su main tramite PR verificata.
 
 ## Scope e convenzioni della fixture
