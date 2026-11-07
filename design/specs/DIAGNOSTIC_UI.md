@@ -129,3 +129,7 @@ Il [contratto corrente](PUBLIC_FREIGHT.md) introduce scenario v14, stato/slot v1
 ## Aggiornamento: controlli operativi applicabili
 
 Il [contratto corrente](PUBLIC_CONTROLS.md) introduce stato/slot v18 sullo stesso scenario v14 e sulla stessa fixture. Budget operativi entro i massimali originali, attività e priorità sono modificabili come controlli diagnostici interni, con bozza/anteprima/applicazione. Contratti, aliquote e massimali di scenario restano immutabili; le dichiarazioni precedenti di assenza di controlli descrivono i vecchi incrementi. Nessuna migrazione dei checkpoint.
+
+## Aggiornamento: primo ciclo politico ministeriale
+
+Il [contratto corrente](MINISTERIAL_DECISIONS.md) introduce scenario v15 e stato/slot v19. Il pannello CLI usa la nuova fixture `diagnostic-ministerial-decisions.json`. I piani affidati ai ministri non sono più editabili dai controlli diagnostici: si annullano decisioni correnti con costo esplicito di capitale politico, anteprima e conferma. I vecchi scenari mantengono la configurazione diagnostica; la vecchia descrizione di assenza di politica si riferisce al precedente incremento. Nessun cambiamento ai poteri sovrani, ai contratti o ai massimali originali.

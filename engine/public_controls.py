@@ -39,7 +39,8 @@ def validate_public_controls(state):
                     or not 1 <= setting['priority'] <= 5 or type(setting['daily_budget']) is not int
                     or not 0 <= setting['daily_budget'] <= defaults[kind][key]['daily_budget']):
                 errors.append(f'public_controls.{kind}.{key}: invalid bounded setting')
-            if not editable(state, kind, key) and setting != defaults[kind][key]:
+            from engine.politics import governed
+            if not editable(state, kind, key) and not governed(state, kind, key) and setting != defaults[kind][key]:
                 errors.append(f'public_controls.{kind}.{key}: foreign controls must remain default')
     return errors
 
@@ -66,6 +67,9 @@ def set_public_controls(state, changes):
         if (kind, key) in seen:
             raise ValueError('Un solo aggiornamento per piano nel gruppo.')
         seen.add((kind, key))
+        from engine.politics import governed
+        if governed(state, kind, key):
+            raise ValueError('Piano affidato a un ministro: usa l’annullamento politico, non il controllo diagnostico.')
         if not editable(state, kind, key):
             raise ValueError('Puoi regolare solo piani pubblici interni controllati.')
         setting = {k: change[k] for k in ('enabled', 'priority', 'daily_budget')}

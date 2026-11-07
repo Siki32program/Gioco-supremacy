@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v14.schema.json`; `scenarios/diagnostic-public-freight.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v15.schema.json`; `scenarios/diagnostic-ministerial-decisions.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -86,3 +86,7 @@
 ## Controlli operativi (incremento corrente)
 
 Lo scenario resta v14 e la fixture `diagnostic-public-freight.json` resta invariata. `schema/engine-state-v18.schema.json` aggiunge controlli applicati per attività, priorità e tetti operativi, inizializzati ai valori precedenti. Nessun dato di scenario nuovo, nessuna dotazione o massimale aumentato; scenari v2–v14 supportati. Payload precedenti non migrati. [Contratto](../design/specs/PUBLIC_CONTROLS.md).
+
+## Decisioni autonome dei ministri (corrente)
+
+Scenario v15 e stato v19: nuova fixture derivata dalla v14 senza alterare dotazioni, contratti, aliquote, massimali o infrastrutture. Aggiunge soltanto identità del laboratorio e configurazione esplicita dei portafogli/profili, calendario, capitale iniziale e costo di annullamento. Scenario v2–v14 ancora supportato con politica vuota. I JSON precedenti restano intatti. I valori politici sono sintetici e non dati storici o una formula di punteggio personale. [Contratto](../design/specs/MINISTERIAL_DECISIONS.md).
