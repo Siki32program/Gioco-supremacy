@@ -138,5 +138,7 @@ def preview_appointment(state, portfolio_id, candidate_id):
     from engine.public_controls import public_control_basis
     proposed = appoint_minister(state, portfolio_id, candidate_id)
     change = [{'portfolio_id': portfolio_id, 'candidate_id': candidate_id}]
-    return {'basis': public_control_basis(state, change), 'capital_cost': 0,
+    from engine.programs import compare_appointment
+    comparison = compare_appointment(state, proposed, portfolio_id) if state['scenario']['schema_version'] >= 17 else None
+    return {'comparison': comparison, 'basis': public_control_basis(state, change), 'capital_cost': 0,
             'holder': candidate_id, 'controls': proposed['public_controls'], 'preview': preview_day(proposed)}

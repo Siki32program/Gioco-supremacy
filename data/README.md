@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v16.schema.json`; `scenarios/diagnostic-cabinet-appointments.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v17.schema.json`; `scenarios/diagnostic-candidate-programs.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -94,3 +94,7 @@ Scenario v15 e stato v19: nuova fixture derivata dalla v14 senza alterare dotazi
 ## Nomine sovrane e composizione (corrente)
 
 Scenario v16 e stato v20: la nuova fixture aggiunge persone e titolari iniziali dei portafogli alla v15. Cambiano solo identità/etichette del laboratorio e catalogo degli incarichi: nessuna dotazione, bonus personale, aliquota, contratto, soglia, profilo, cadenza o massimale economico nuovo. Vecchi JSON intatti; scenari v2–v15 inizializzano un cabinet vuoto senza inventare roster. [Contratto](../design/specs/CABINET_APPOINTMENTS.md).
+
+## Programmi economici dei candidati (corrente)
+
+Scenario v17 e stato v21: catalogo di programmi completi per ogni candidato/portafoglio domestico, con soglie e profili entro i tetti originali. La nuova fixture conserva tutte le dotazioni e le regole fisiche/finanziarie della v16; gli incarichi iniziali seguono programmi di continuità. Nessun bonus personale o modifica dei vecchi JSON. Programmi e testi sono sintetici, non valutazioni storiche o bilanciamento definitivo. Scenari precedenti senza programmi personali mantengono i profili condivisi. [Contratto](../design/specs/CANDIDATE_PROGRAMS.md).
