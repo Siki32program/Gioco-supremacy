@@ -1,11 +1,13 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v17';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v18';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
 const directiveDrafts=new Map();
+const publicDrafts=new Map();
+let publicControlProjection=null;
 let marketQuoteRecord=null, marketQuoteBasis='', marketQuoteBusy=false;
 let sessionToken;
 try { sessionToken = sessionStorage.getItem('regno.diagnostic.session'); } catch {}
@@ -66,6 +68,7 @@ function render() {
     for (const key of ['stocks','consumed','produced']) cell(row, fmt.format(p[key][selected][resource.id] / p.scale));
     $('stocks').append(row);
   }
+  renderPublicControls();
   renderDirectives();
   renderActorForecast();
   renderMarket();
@@ -97,11 +100,11 @@ action('step', () => command({action:'step',days:1}, 'Una giornata risolta: scor
 action('step30', () => command({action:'step',days:30}, 'Trenta giornate risolte in sequenza.'));
 function slotInfo() { try { $('save-info').textContent = localStorage.getItem(SLOT) ? 'Checkpoint presente in questo browser. Ripristino manuale.' : 'Nessun salvataggio locale rilevato.'; } catch { $('save-info').textContent = 'Archiviazione locale non disponibile: usa Esporta JSON.'; } }
 action('save', async () => { const raw = await request('/api/export', undefined, true); localStorage.setItem(SLOT,raw); slotInfo(); message('Checkpoint salvato nel browser.'); });
-action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear(); directiveBasis=''; clearMarketQuote(); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
+action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null; directiveBasis=''; clearMarketQuote(); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
 action('export', async () => { const raw = await request('/api/export', undefined, true); const url = URL.createObjectURL(new Blob([raw],{type:'application/json'})); const link = document.createElement('a'); link.href=url; link.download=`regno-mondiale-${state.clock.date}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); message('Esportazione completata. Conserva il file come backup.'); });
 $('import').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear(); directiveBasis=''; clearMarketQuote(); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
-action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();directiveBasis='';clearMarketQuote();await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
+$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null; directiveBasis=''; clearMarketQuote(); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
+action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();publicDrafts.clear();publicControlProjection=null;directiveBasis='';clearMarketQuote();await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
 document.addEventListener('visibilitychange', () => { last=performance.now(); if (document.hidden && connected) enqueue(() => command({action:'pause',paused:true}, 'Tempo messo in pausa perché la pagina non era visibile.')).catch(() => {}); });
 setInterval(() => { const now=performance.now(), elapsed=Math.min(2000,Math.floor(now-last)); if (!connected || document.hidden || tickBusy || state.clock.paused) { last=now; return; } last=now; tickBusy=true; enqueue(async () => { state=await request('/api/command',{action:'tick',elapsed_ms:elapsed}); render(); }).catch(() => {}).finally(() => {tickBusy=false;}); },250);
 slotInfo();
@@ -182,6 +185,7 @@ function renderPublicFreight(){
     card.append(line('Riserva partenza / obiettivo arrivo',`${fmt.format(p.origin_reserve/1000000)} / ${fmt.format(p.target_stock/1000000)} ${r.unit}`));
     card.append(line('Limite / lotto',`${fmt.format(p.daily_limit/1000000)} / ${fmt.format(p.lot_size/1000000)} ${r.unit}`));
     card.append(line('Tetto / costo per lotto',`${money(p.daily_budget,c.currency_id)} / ${money(p.fee_per_lot,c.currency_id)}`));
+    card.append(line('Controllo applicato',publicControlSummary('freight',pid,c.currency_id)));
     card.append(line('Prestatore',state.scenario.economic_actors[p.provider_id].name));$('public-freight-plans').append(card);
   }
   for(const o of state.public_freight.orders.slice(-10).reverse()){
@@ -277,7 +281,7 @@ function renderDistributions(){
   for(const [mid,p] of Object.entries(state.scenario.public_distribution||{}).sort()){
     const d=state.scenario.ministries[mid],record=state.distributions[mid],c=state.scenario.countries.find(c=>c.id===d.country_id),m=v=>money(v,c.currency_id);
     const card=document.createElement('article');card.className='market-good';card.dataset.distribution=mid;
-    const title=document.createElement('h3');title.textContent=d.name;card.append(title,line('Tetto distribuzione giornaliero',m(p.daily_budget)),line('Costi ultimo giorno / cumulati',`${m(record.last_spent)} / ${m(record.spent)}`));
+    const title=document.createElement('h3');title.textContent=d.name;card.append(title,line('Massimale distribuzione di scenario',m(p.daily_budget)),line('Controllo applicato',publicControlSummary('distribution',mid,c.currency_id)),line('Costi ultimo giorno / cumulati',`${m(record.last_spent)} / ${m(record.spent)}`));
     for(const [did,delivery] of Object.entries(p.deliveries).sort()){
       const r=state.scenario.resources.find(r=>r.id===delivery.resource_id),l=record.deliveries[did];
       card.append(line(`${did} · ${r.name}`,`${state.scenario.economic_actors[delivery.household_id].name} · priorità per ID · limite ${fmt.format(delivery.daily_limit/1000000)} ${r.unit}/giorno`));
@@ -297,7 +301,7 @@ function renderMinistries(){
     const record=state.ministries[mid],country=state.scenario.countries.find(c=>c.id===d.country_id),m=v=>money(v,country.currency_id);
     const card=document.createElement('article');card.className='market-good';card.dataset.ministry=mid;
     const title=document.createElement('h3');title.textContent=d.name;card.append(title);
-    card.append(line('Tetto giornaliero · non fondi assegnati',m(d.daily_budget)),line('Spesa ultima giornata / cumulata',`${m(record.last_spent)} / ${m(record.spent)}`));
+    card.append(line('Massimale di scenario · non fondi assegnati',m(d.daily_budget)),line('Controllo applicato',publicControlSummary('procurement',mid,country.currency_id)),line('Spesa ultima giornata / cumulata',`${m(record.last_spent)} / ${m(record.spent)}`));
     for(const [oid,o] of Object.entries(d.orders).sort()){
       const r=state.scenario.resources.find(r=>r.id===o.resource_id),l=record.orders[oid];
       card.append(line(`${r.name} · magazzino pubblico`,`${fmt.format(record.stocks[r.id]/1000000)} ${r.unit} / obiettivo ${fmt.format(o.target_stock/1000000)}`));
@@ -439,3 +443,73 @@ function renderActorForecast(){
     $('preview-deltas').append(card);
   }
 }
+
+function publicControlSummary(kind,id,currency){const c=state.public_controls[kind][id];return `${c.enabled?'Attivo':'Sospeso'} · tetto ${money(c.daily_budget,currency)} · priorità ${c.priority}`;}
+function publicDefinitions(){return {procurement:state.scenario.ministries||{},distribution:state.scenario.public_distribution||{},freight:state.scenario.public_freight||{}};}
+function publicEditable(kind,id){
+  const d=publicDefinitions()[kind][id],ids=kind==='freight'?[d.origin_ministry_id,d.destination_ministry_id]:[id];
+  return ids.every(mid=>{const p=state.scenario.provinces.find(p=>p.id===state.scenario.ministries[mid].province_id);return p.sovereign_country_id===state.control.player_country_id&&p.controller_country_id===state.control.player_country_id;});
+}
+function publicChanges(){
+  return [...publicDrafts.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([key,d])=>{
+    const [kind,id]=JSON.parse(key);
+    if(!/^\d+$/.test(d.budget)||!Number.isSafeInteger(Number(d.budget)))throw Error('Budget intero in centesimi richiesto.');
+    const daily_budget=Number(d.budget),max=publicDefinitions()[kind][id].daily_budget;
+    if(daily_budget<0||daily_budget>max)throw Error('Il budget non può superare il massimale di scenario.');
+    return {kind,id,enabled:d.enabled,priority:d.priority,daily_budget};
+  });
+}
+function publicDraftFresh(){
+  try{return !!publicControlProjection&&typeof publicControlProjection.result.basis==='string'&&publicControlProjection.stateBasis===JSON.stringify(state)&&publicControlProjection.draftBasis===JSON.stringify(publicChanges());}catch{return false;}
+}
+function publicControlStatus(){
+  const fresh=publicDraftFresh(),dirty=publicDrafts.size>0;
+  $('public-control-apply').disabled=!fresh||!dirty;
+  $('public-control-preview').disabled=!dirty;
+  $('public-control-discard').disabled=!dirty;
+  $('public-control-status').textContent=fresh?'Anteprima della bozza valida: nessuna modifica applicata.':dirty?'Bozza non applicata. Calcola o ricalcola l’anteprima.':'Controlli applicati visualizzati. Nessuna bozza.';
+  if(!fresh)$('public-control-effects').replaceChildren();
+}
+function renderPublicControls(){
+  $('public-control-rows').replaceChildren();
+  const labels={procurement:'Acquisti pubblici',distribution:'Distribuzione',freight:'Trasporti pubblici'};
+  for(const [kind,definitions] of Object.entries(publicDefinitions()))for(const [id,d] of Object.entries(definitions).sort()){
+    const key=JSON.stringify([kind,id]),current=state.public_controls[kind][id],draft=publicDrafts.get(key)||{enabled:current.enabled,priority:current.priority,budget:String(current.daily_budget)},allowed=publicEditable(kind,id);
+    const form=document.createElement('form');form.className='public-control-row';form.dataset.control=`${kind}:${id}`;form.addEventListener('submit',e=>e.preventDefault());
+    const title=document.createElement('strong');title.textContent=`${labels[kind]} · ${id}`;form.append(title);
+    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=draft.enabled;checkbox.disabled=!allowed;checkbox.dataset.field='enabled';const active=document.createElement('label');active.append(checkbox,document.createTextNode(' Attivo'));form.append(active);
+    const priority=document.createElement('select');priority.dataset.field='priority';priority.disabled=!allowed;
+    for(let i=1;i<=5;i++){const option=document.createElement('option');option.value=String(i);option.textContent=String(i);priority.append(option);}priority.value=String(draft.priority);const plabel=document.createElement('label');plabel.append(document.createTextNode('Priorità'),priority);form.append(plabel);
+    const budget=document.createElement('input');budget.type='number';budget.min='0';budget.max=String(d.daily_budget);budget.step='1';budget.value=draft.budget;budget.disabled=!allowed;budget.dataset.field='budget';const mid=kind==='freight'?d.origin_ministry_id:id,cid=state.scenario.ministries[mid].country_id,currency=state.scenario.countries.find(c=>c.id===cid).currency_id;const blabel=document.createElement('label');blabel.append(document.createTextNode(`Budget in centesimi ${currency} · max ${d.daily_budget}`),budget);form.append(blabel);
+    const info=document.createElement('small');info.textContent=allowed?'Configurazione diagnostica, non decisione politica.':'Piano estero: sola lettura.';form.append(info);
+    const remember=()=>{
+      const value={enabled:checkbox.checked,priority:Number(priority.value),budget:budget.value};
+      if(value.enabled===current.enabled&&value.priority===current.priority&&value.budget===String(current.daily_budget))publicDrafts.delete(key);else publicDrafts.set(key,value);
+      publicControlProjection=null;publicControlStatus();
+    };
+    checkbox.addEventListener('change',remember);priority.addEventListener('change',remember);budget.addEventListener('input',remember);$('public-control-rows').append(form);
+  }
+  if(!Object.values(state.public_controls).some(d=>Object.keys(d).length))$('public-control-rows').textContent='Nessun piano pubblico configurato.';
+  publicControlStatus();
+}
+function showPublicControlEffects(){
+  const p=publicControlProjection.result.preview,box=$('public-control-effects');box.replaceChildren();
+  const add=text=>{const el=document.createElement('p');el.textContent=text;box.append(el);};
+  for(const c of state.scenario.countries){const t=p.treasury_delta[c.id];add(`${c.name} · variazione tesoreria ${money(t.cash,c.currency_id)} · acquisti ${money(t.procurement_paid,c.currency_id)} · distribuzione ${money(t.distribution_paid,c.currency_id)} · trasporti ${money(t.freight_paid,c.currency_id)}`);}
+  for(const [mid,m] of Object.entries(p.ministries)){const d=state.scenario.ministries[mid],c=state.scenario.countries.find(c=>c.id===d.country_id);add(`${d.name} · spesa procurement prevista ${money(m.spent,c.currency_id)}`);}
+  for(const [mid,d] of Object.entries(p.distributions))add(`${state.scenario.ministries[mid].name} · aiuti previsti: ${Object.entries(d.distributed).filter(([r,q])=>q).map(([r,q])=>`${fmt.format(q/1000000)} ${r}`).join(', ')||'nessuno'}`);
+  for(const o of p.public_freight.departures)add(`Partenza prevista: ${fmt.format(o.quantity/1000000)} ${o.resource_id} · ${o.plan_id} · arrivo giorno ${o.arrival_day}`);
+  for(const o of p.public_freight.arrivals)add(`Arrivo previsto: ${fmt.format(o.quantity/1000000)} ${o.resource_id} · ${o.plan_id}`);
+  for(const [aid,a] of Object.entries(p.actors)){if(state.scenario.economic_actors[aid].kind!=='households')continue;add(`${state.scenario.economic_actors[aid].name} · carenze previste: ${Object.entries(a.unmet_delta).filter(([r,q])=>q).map(([r,q])=>`${fmt.format(q/1000000)} ${r}`).join(', ')||'nessuna'}`);}
+}
+action('public-control-preview',async()=>{
+  const changes=publicChanges(),signature=JSON.stringify(changes);
+  const result=await request('/api/public-preview',{changes});state=result.state;
+  publicControlProjection={result,stateBasis:JSON.stringify(state),draftBasis:signature};render();
+  if(publicDraftFresh())showPublicControlEffects();
+});
+action('public-control-apply',async()=>{
+  if(!publicDraftFresh())throw Error('Ricalcola l’anteprima prima di applicare.');
+  const changes=publicChanges(),preview_basis=publicControlProjection.result.basis;publicControlProjection=null;publicControlStatus();await command({action:'public_controls',changes,preview_basis},'Controlli pubblici applicati alle prossime operazioni.',()=>{publicDrafts.clear();publicControlProjection=null;});
+});
+action('public-control-discard',async()=>{publicDrafts.clear();publicControlProjection=null;renderPublicControls();});

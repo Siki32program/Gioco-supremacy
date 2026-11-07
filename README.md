@@ -10,7 +10,8 @@ Il progetto contiene documentazione di design, contratti dati validati e un moto
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
-- [Trasporto delle riserve pubbliche](design/specs/PUBLIC_FREIGHT.md): depositi, viaggi reali e capacità condivisa; stato corrente v17.
+- [Controlli operativi pubblici](design/specs/PUBLIC_CONTROLS.md): budget entro massimali, attività, priorità e anteprime di bozze; stato corrente v18.
+- [Trasporto delle riserve pubbliche](design/specs/PUBLIC_FREIGHT.md): depositi, viaggi reali e capacità condivisa; stato di questo incremento v17.
 - [Distribuzione delle riserve](design/specs/PUBLIC_DISTRIBUTION.md): aiuti locali verso carenze reali, riserve e servizi finanziati; stato di questo incremento v16.
 - [Budget e forniture pubbliche](design/specs/MINISTERIAL_PROCUREMENT.md): spese finanziate, contratti e riserve fisiche; stato di questo incremento v15.
 - [Imposte alla fonte e tesoreria](design/specs/FISCAL_TREASURY.md): aliquote esplicite, trasferimenti conservativi e conti pubblici separati; stato di questo incremento v14.
@@ -87,7 +88,7 @@ Dopo aver installato `requirements-dev.txt`:
 .venv/bin/python -m engine.demo --days 3650 --seed 42
 ```
 
-La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; non simula ancora un bilancio pubblico completo, politica o guerra.** Lo stato è ora v17: i checkpoint v1–v16 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; non simula ancora un bilancio pubblico completo, politica o guerra.** Lo stato è ora v18: i checkpoint v1–v17 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
 
 ## Osservatorio nel browser
 
@@ -105,7 +106,7 @@ La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-p
 
 Il motore non assegna più automaticamente una capacità o una durata alle adiacenze: una tratta deve essere configurata e ammettere la risorsa. Non è ancora commercio internazionale e non comporta prezzi o pagamenti. Le merci vengono addebitate subito e accreditate una sola volta, prima della produzione nel giorno di arrivo.
 
-Lo slot browser usa la versione v17; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate, v8 con contratti di lavoro espliciti, v9 con piani di acquisto delle famiglie, v10 con scambi autonomi delle imprese, v11 con imposte alla fonte e tesoreria separata, v12 con budget/forniture pubbliche, v13 con distribuzione locale delle riserve e v14 con trasporti pubblici finanziati. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
+Lo slot browser usa la versione v18; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate, v8 con contratti di lavoro espliciti, v9 con piani di acquisto delle famiglie, v10 con scambi autonomi delle imprese, v11 con imposte alla fonte e tesoreria separata, v12 con budget/forniture pubbliche, v13 con distribuzione locale delle riserve e v14 con trasporti pubblici finanziati. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
 
 ## Approvvigionamento primario
 
@@ -119,11 +120,11 @@ Il pannello **Direttive** consente di sospendere/riprendere le linee e impostare
 
 La fixture corrente `diagnostic-public-freight.json` mantiene una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
 
-**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v17, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
+**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v18, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
 
 ## Primo mercato locale
 
-La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento gratuito del mercato o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente scenario v14 e stato v17; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
+La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento gratuito del mercato o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente scenario v14 e stato v18; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
 
 ### Come provare scarsità ed eccedenza
 
@@ -168,3 +169,7 @@ Il default dell’incremento v13 è `diagnostic-public-distribution.json`: conse
 ### Trasporto delle riserve fra province
 
 Il default è ora `diagnostic-public-freight.json`: piani domestici fra depositi ministeriali su tratte esistenti, con riserve, target inclusivo dell’inbound, lotti e costi finanziati. Merci non disponibili durante il viaggio; consegne prima delle attività locali del giorno di arrivo. Capacità per risorsa/giorno condivisa con il trasporto provinciale nei due sensi. Nella fixture partono 0,1 t ai giorni 2 e 3 e arrivano ai giorni 4 e 5, costo totale 0,02 SOL. Stato/slot v17 senza migrazione. [Contratto e limiti](design/specs/PUBLIC_FREIGHT.md).
+
+### Controlli operativi di budget e priorità
+
+La fixture rimane scenario v14, senza nuove dotazioni. Stato/slot v18: procurement, distribuzione e trasporto hanno controlli di attività, priorità 1–5 e budget operativo entro il massimale di scenario. Solo piani interni controllati. Il pannello consente bozze, anteprima pura, applicazione atomica e scarto; un cambio di stato invalida l’anteprima. Le modifiche sono prospettiche: nessuna riscrittura di spese o cancellazione di carichi in viaggio. I checkpoint salvano i controlli applicati, non le bozze. Configurazione diagnostica, non nuove competenze politiche. [Contratto e limiti](design/specs/PUBLIC_CONTROLS.md).

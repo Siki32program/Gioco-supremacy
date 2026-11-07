@@ -2,6 +2,7 @@
 from math import gcd
 from engine.production import SCALE
 from engine.fiscal import collect_actor_taxes
+from engine.public_controls import ordered_public_plans
 
 
 def initialize_ministries(scenario):
@@ -26,10 +27,11 @@ def procure_day(state):
     Daily ceilings are not allocations, escrow, entitlements or debt. Unused
     ceilings expire; no minister can spend money that is not in the treasury.
     """
-    for mid, definition in sorted(state['scenario'].get('ministries', {}).items()):
+    for mid, definition in ordered_public_plans(state, 'procurement'):
         record = state['ministries'][mid]
         treasury = state['treasury'][definition['country_id']]
-        remaining = min(definition['daily_budget'], treasury['cash'])
+        control = state['public_controls']['procurement'][mid]
+        remaining = min(control['daily_budget'], treasury['cash']) if control['enabled'] else 0
         record['last_spent'] = 0
         for oid, order in sorted(definition['orders'].items()):
             ledger = record['orders'][oid]

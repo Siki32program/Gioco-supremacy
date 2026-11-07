@@ -110,3 +110,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Trasporto delle riserve pubbliche implementato
 
 [Piani di trasporto finanziati](specs/PUBLIC_FREIGHT.md) fra depositi domestici, con carichi non disponibili durante il viaggio, capacità condivise col trasporto provinciale e costi/fornitori espliciti. Prenotazioni inbound, consegne prima delle attività locali e supporto a distribuzione del deposito destinatario senza procurement fittizio. Nessuna nuova competenza politica, tratta internazionale o instradamento multi-tratta. Proposta successiva: controlli operativi di budget/priorità con anteprima, mantenendo distinta la configurazione diagnostica dai poteri istituzionali e costi politici ancora da definire.
+
+### Controlli operativi pubblici implementati
+
+[Budget entro massimali, attività e priorità](specs/PUBLIC_CONTROLS.md) con batch atomici, controlli territoriali, bozze/anteprime pure e salvataggio delle impostazioni applicate. I nuovi tetti non riscrivono i ledger passati e i carichi partiti arrivano anche dopo disattivazione. Non sono leggi di bilancio o decisioni politiche: nessun potere costituzionale o costo di annullamento è anticipato. Proposta successiva: primo ciclo autonomo dei ministri con motivazioni/rendiconti e collegamento esplicito alla richiesta di annullamento a costo di capitale politico, mantenendo intatte le competenze sovrane già confermate.

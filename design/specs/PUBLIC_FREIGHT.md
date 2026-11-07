@@ -97,3 +97,7 @@ Piano Alba Food → deposito Alba South su `ALBA_ROAD`: durata 2 giorni, capacit
 Suite precedente preservata sulle rispettive fixture. Test di ritardi, inbound/target, riserve, budget/cassa, tariffa zero esplicita, piani concorrenti, capacità pubblica/provinciale nei due sensi, fallimento manuale atomico, storico combinato, calendario, fiscalità del prestatore, fisica con merci in viaggio, preview, save/realtime e simmetria AI/determinismo 3650 giorni. Test end-to-end di aiuto locale al destinatario solo dopo arrivo, senza procurement fittizio. HTTP e Chromium mobile/desktop sul nuovo default.
 
 Prossimo incremento proposto: **controlli operativi dei budget e delle priorità ministeriali con anteprima degli effetti**, mantenendo separata la gestione diagnostica dall'attribuzione delle competenze politiche e dai relativi costi ancora da definire.
+
+## Aggiornamento: controlli operativi applicabili
+
+Il [contratto corrente](PUBLIC_CONTROLS.md) introduce stato/slot v18 sullo stesso scenario v14 e sulla stessa fixture. Budget operativi entro i massimali originali, attività e priorità sono modificabili come controlli diagnostici interni, con bozza/anteprima/applicazione. Contratti, aliquote e massimali di scenario restano immutabili; le dichiarazioni precedenti di assenza di controlli descrivono i vecchi incrementi. Nessuna migrazione dei checkpoint.

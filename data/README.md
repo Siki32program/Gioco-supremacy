@@ -82,3 +82,7 @@
 ## Trasporto delle riserve (incremento corrente)
 
 `scenarios/diagnostic-public-freight.json`, `schema/scenario-v14.schema.json` e `schema/engine-state-v17.schema.json`: viaggi fra depositi domestici con tempi, capacità condivise e prestatori finanziati. Nuovo default demo/pannello, scenari v2–v13 senza spedizioni implicite. Si aggiungono solo un deposito vuoto e un piano: dotazioni, tratte, capacità e contratti precedenti intatti. Nessuna migrazione dei checkpoint. [Contratto](../design/specs/PUBLIC_FREIGHT.md).
+
+## Controlli operativi (incremento corrente)
+
+Lo scenario resta v14 e la fixture `diagnostic-public-freight.json` resta invariata. `schema/engine-state-v18.schema.json` aggiunge controlli applicati per attività, priorità e tetti operativi, inizializzati ai valori precedenti. Nessun dato di scenario nuovo, nessuna dotazione o massimale aumentato; scenari v2–v14 supportati. Payload precedenti non migrati. [Contratto](../design/specs/PUBLIC_CONTROLS.md).

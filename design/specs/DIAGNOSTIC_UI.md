@@ -125,3 +125,7 @@ Il [contratto corrente](PUBLIC_DISTRIBUTION.md) introduce scenario v13, stato/sl
 ## Aggiornamento: trasporto pubblico interprovinciale
 
 Il [contratto corrente](PUBLIC_FREIGHT.md) introduce scenario v14, stato/slot v17, viaggi domestici finanziati e capacità condivise. I depositi destinatari possono distribuire risorse previste da piani inbound senza contratti di procurement fittizi, ma solo dopo l’arrivo. I limiti alle sole risorse di acquisto nelle sezioni precedenti descrivono l’incremento v13. Nessuna migrazione dei checkpoint.
+
+## Aggiornamento: controlli operativi applicabili
+
+Il [contratto corrente](PUBLIC_CONTROLS.md) introduce stato/slot v18 sullo stesso scenario v14 e sulla stessa fixture. Budget operativi entro i massimali originali, attività e priorità sono modificabili come controlli diagnostici interni, con bozza/anteprima/applicazione. Contratti, aliquote e massimali di scenario restano immutabili; le dichiarazioni precedenti di assenza di controlli descrivono i vecchi incrementi. Nessuna migrazione dei checkpoint.

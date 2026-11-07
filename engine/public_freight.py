@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 from engine.transport import route_capacity, capacity_used, MAX_ORDERS
 from engine.fiscal import collect_actor_taxes
+from engine.public_controls import ordered_public_plans
 
 
 def initialize_public_freight():
@@ -30,7 +31,10 @@ def dispatch_public_day(state):
     day = state['clock']['days_elapsed'] + 1
     routes = {r['id']: r for r in state['scenario']['transport_routes']}
     definitions = state['scenario'].get('ministries', {})
-    for pid, plan in sorted(state['scenario'].get('public_freight', {}).items()):
+    for pid, plan in ordered_public_plans(state, 'freight'):
+        control = state['public_controls']['freight'][pid]
+        if not control['enabled']:
+            continue
         orders = state['public_freight']['orders']
         if len(orders) + len(state['transport']['orders']) >= MAX_ORDERS:
             break
@@ -49,7 +53,7 @@ def dispatch_public_day(state):
         treasury = state['treasury'][definitions[origin]['country_id']]
         lots = available // plan['lot_size']
         if plan['fee_per_lot']:
-            lots = min(lots, min(plan['daily_budget'], treasury['cash']) // plan['fee_per_lot'])
+            lots = min(lots, min(control['daily_budget'], treasury['cash']) // plan['fee_per_lot'])
         if not lots:
             continue
         quantity, fee = lots * plan['lot_size'], lots * plan['fee_per_lot']
