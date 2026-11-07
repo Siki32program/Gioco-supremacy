@@ -1,5 +1,7 @@
 """Separate diagnostic agents; no implied state authority over private firms."""
 
+TAX_FIELDS = ('wage_tax_paid', 'receipts_tax_paid')
+
 EMPLOYMENT_FIELDS = ('wages_paid', 'wages_received', 'labor_supplied', 'labor_used',
                      'last_labor_supplied', 'last_labor_used')
 
@@ -20,7 +22,7 @@ def initialize_actors(scenario):
         record['last_auto_status'] = {rid: 'inactive' for rid in resources}
         record['cash'] = definition['cash']
         record['operating_paid'] = record['operating_received'] = 0
-        record.update({key: 0 for key in EMPLOYMENT_FIELDS})
+        record.update({key: 0 for key in EMPLOYMENT_FIELDS + TAX_FIELDS})
         result[aid] = record
     return result
 
@@ -81,7 +83,7 @@ def validate_actors(state):
             if set(record[key]) != set(initial[aid][key]):
                 errors.append(f'actors.{aid}.{key}: resource IDs mismatch')
         values = ([record['cash'], record['operating_paid'], record['operating_received']]
-                  + [record[key] for key in EMPLOYMENT_FIELDS]
+                  + [record[key] for key in EMPLOYMENT_FIELDS + TAX_FIELDS]
                   + [v for key in MAPS for v in record[key].values()])
         if any(type(v) is not int or v < 0 for v in values):
             errors.append(f'actors.{aid}: nonnegative integer balances required')
@@ -97,7 +99,8 @@ def validate_actors(state):
                 errors.append(f'actors.{aid}.{field}: manufacturing ledger mismatch')
         if record['cash'] != (initial[aid]['cash'] - sum(record['paid'].values()) + sum(record['received'].values())
                               - record['operating_paid'] + record['operating_received']
-                              - record['wages_paid'] + record['wages_received']):
+                              - record['wages_paid'] + record['wages_received']
+                              - record['wage_tax_paid'] - record['receipts_tax_paid']):
             errors.append(f'actors.{aid}: cash ledger mismatch')
         capacity = definition.get('labor_capacity_per_day', 0)
         if record['labor_supplied'] > days * capacity or record['last_labor_supplied'] > capacity:

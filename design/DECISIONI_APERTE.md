@@ -94,3 +94,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Scambi autonomi delle imprese implementati
 
 [Piani industriali locali](specs/ENTERPRISE_TRADING.md): input entro obiettivi/budget/riserva di cassa, vendite sopra riserve di scorte e sotto limiti giornalieri, prezzi marginali e lotti espliciti. Stesse regole per IA e giocatore, fondi e merci finite; priorità diagnostica deterministica, non un’asta. Non attribuisce controllo politico sui privati. Proposta successiva: contabilità fiscale conservativa con imposte esplicite e tesoreria separata, prima dei budget ministeriali.
+
+### Prima contabilità fiscale implementata
+
+[Imposte alla fonte e tesoreria](specs/FISCAL_TREASURY.md): aliquote di scenario esplicite per salari/incassi lordi, basi cumulative senza perdita delle frazioni, trasferimenti reali e tesoreria inizialmente vuota distinta dal conto diagnostico. Non sono imposte sugli utili, né leggi o competenze politiche già assegnate al sovrano/ministro/parlamento. Nessuna spesa, debito o aliquota modificabile via API. Proposta successiva: budget ministeriali e prime spese pubbliche finanziate, con limiti/destinatari/prestazioni espliciti e competenze politiche da trattare separatamente.

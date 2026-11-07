@@ -1,0 +1,688 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:regno-mondiale:engine-state:14",
+  "title": "State v14 separate treasury and source taxation",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 14
+    },
+    "engine_version": {
+      "const": "fiscal-treasury-1"
+    },
+    "scenario": {
+      "type": "object"
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scenario_id": {
+          "type": "string"
+        },
+        "player_country_id": {
+          "type": "string"
+        },
+        "countries": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "scenario_id",
+        "player_country_id",
+        "countries"
+      ]
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "days_elapsed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "speed": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "progress_units": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 44999
+        }
+      },
+      "required": [
+        "date",
+        "days_elapsed",
+        "paused",
+        "speed",
+        "progress_units"
+      ]
+    },
+    "rng": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "xorshift32-v1"
+        },
+        "initial_seed": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "state": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "draws": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "algorithm",
+        "initial_seed",
+        "state",
+        "draws"
+      ]
+    },
+    "production": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "const": 1000000,
+          "type": "integer"
+        },
+        "stocks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "consumed": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "produced": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "batches": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "last_day_batches": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "required": [
+        "scale",
+        "stocks",
+        "consumed",
+        "produced",
+        "batches",
+        "last_day_batches"
+      ]
+    },
+    "transport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "next_id",
+        "orders"
+      ],
+      "properties": {
+        "next_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "orders": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "origin",
+              "destination",
+              "resource_id",
+              "quantity",
+              "departure_day",
+              "arrival_day",
+              "status",
+              "route_id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "origin": {
+                "type": "string"
+              },
+              "destination": {
+                "type": "string"
+              },
+              "resource_id": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "departure_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "arrival_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "enum": [
+                  "in_transit",
+                  "delivered"
+                ]
+              },
+              "route_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "supply": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "remaining",
+          "extracted",
+          "batches",
+          "last_day_batches"
+        ],
+        "properties": {
+          "remaining": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "extracted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "batches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_day_batches": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "directives": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "primary",
+          "manufacturing"
+        ],
+        "properties": {
+          "primary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "enabled",
+                "priority"
+              ],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              }
+            }
+          },
+          "manufacturing": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "enabled",
+                "priority"
+              ],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "market": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cash": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "venues": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "cash": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "stock": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "bought": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "sold": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "cash",
+              "stock",
+              "bought",
+              "sold"
+            ]
+          }
+        }
+      },
+      "required": [
+        "cash",
+        "venues"
+      ]
+    },
+    "actors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cash": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stocks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "sold": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "received": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "consumed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "unmet": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_consumed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "production_consumed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "production_produced": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "operating_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "operating_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wages_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wages_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "labor_supplied": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "labor_used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_labor_supplied": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_labor_used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "auto_bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "auto_paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_auto_bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_auto_paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_auto_shortfall": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_auto_status": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "inactive",
+                "stock_sufficient",
+                "unavailable",
+                "limited",
+                "filled"
+              ]
+            }
+          },
+          "firm_bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "firm_paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "firm_sold": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "firm_received": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_firm_bought": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_firm_paid": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_firm_sold": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "last_firm_received": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "wage_tax_paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "receipts_tax_paid": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "cash",
+          "stocks",
+          "bought",
+          "sold",
+          "paid",
+          "received",
+          "consumed",
+          "unmet",
+          "last_consumed",
+          "production_consumed",
+          "production_produced",
+          "operating_paid",
+          "operating_received",
+          "wages_paid",
+          "wages_received",
+          "labor_supplied",
+          "labor_used",
+          "last_labor_supplied",
+          "last_labor_used",
+          "auto_bought",
+          "auto_paid",
+          "last_auto_bought",
+          "last_auto_paid",
+          "last_auto_shortfall",
+          "last_auto_status",
+          "firm_bought",
+          "firm_paid",
+          "firm_sold",
+          "firm_received",
+          "last_firm_bought",
+          "last_firm_paid",
+          "last_firm_sold",
+          "last_firm_received",
+          "wage_tax_paid",
+          "receipts_tax_paid"
+        ]
+      }
+    },
+    "treasury": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cash": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wage_tax_received": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "receipts_tax_received": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "cash",
+          "wage_tax_received",
+          "receipts_tax_received"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "engine_version",
+    "scenario",
+    "control",
+    "clock",
+    "rng",
+    "production",
+    "transport",
+    "supply",
+    "directives",
+    "market",
+    "actors",
+    "treasury"
+  ]
+}

@@ -109,3 +109,7 @@ Il contratto corrente [Acquisti essenziali delle famiglie](HOUSEHOLD_PURCHASES.m
 ## Aggiornamento: scambi autonomi delle imprese
 
 Il [contratto corrente](ENTERPRISE_TRADING.md) introduce scenario v10 e stato/slot v13, nuovi default demo/pannello e acquisti/vendite industriali finanziati. I piani essenziali restano invariati; lo scenario v9 precedente resta selezionabile esplicitamente. Nessuna migrazione automatica.
+
+## Aggiornamento: fiscalità alla fonte
+
+Il [contratto corrente](FISCAL_TREASURY.md) introduce scenario v11, stato/slot v14 e la nuova fixture di default: trattenute sui salari e sugli incassi lordi delle imprese, tesorerie separate e previsioni lordo-imposte-netto. Le vecchie fixture restano senza imposte; nessuna migrazione dei checkpoint. Le dichiarazioni di assenza di fiscalità nelle sezioni precedenti descrivono quegli incrementi storici.

@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v13';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v14';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -244,7 +244,7 @@ function marketQuantity(){
 }
 function marketRequest(){return {province_id:selected,resource_id:$('market-resource').value,side:$('market-side').value,quantity:marketQuantity(),actor_id:$('market-actor').value||null};}
 function marketBasis(){return JSON.stringify({selected,actors:state.actors,actor:$('market-actor').value,market:state.market,stocks:state.production.stocks,control:state.control,resource:$('market-resource').value,side:$('market-side').value,amount:$('market-amount').value});}
-function money(value){if(!Number.isSafeInteger(value))return 'Importo fuori intervallo interfaccia';const n=BigInt(value);return `${n/100n},${String(n%100n).padStart(2,'0')} ${marketCurrency()}`;}
+function money(value,currency=marketCurrency()){if(!Number.isSafeInteger(value))return 'Importo fuori intervallo interfaccia';const n=BigInt(value);return `${n/100n},${String(n%100n).padStart(2,'0')} ${currency}`;}
 function clearMarketQuote(){marketQuoteRecord=null;marketQuoteBasis='';$('market-submit').disabled=true;$('market-quote').textContent='Calcola un preventivo prima di confermare. Il totale include tutte le fasce attraversate.';}
 function marketCurrency(){const p=state.scenario.provinces.find(p=>p.id===selected);return state.scenario.countries.find(c=>c.id===p.sovereign_country_id).currency_id;}
 function currentPrices(good,stock){
@@ -252,6 +252,19 @@ function currentPrices(good,stock){
   return {buy:stock<=c.scarcity_below?c.scarcity_price:stock<=c.surplus_above?good.price:c.surplus_price,
     sell:stock<c.scarcity_below?c.scarcity_price:stock<c.surplus_above?good.price:c.surplus_price,
     label:stock<c.scarcity_below?'Scarsità':stock>c.surplus_above?'Eccedenza':'Fascia di equilibrio'};
+}
+function renderTreasury(){
+  $('treasury-cards').replaceChildren();
+  for(const country of state.scenario.countries){
+    const t=state.treasury[country.id],policy=state.scenario.fiscal_policy?.[country.id];
+    const card=document.createElement('article');card.className='market-good';card.dataset.treasury=country.id;
+    const title=document.createElement('h3');title.textContent=country.name;card.append(title);
+    const m=value=>money(value,country.currency_id);
+    card.append(line('Tesoreria pubblica',m(t.cash)),line('Entrate da salari',m(t.wage_tax_received)),line('Entrate da incassi lordi',m(t.receipts_tax_received)));
+    card.append(line('Aliquote di scenario',policy?`Salari ${fmt.format(policy.wage_rate_bps/100)}% · incassi imprese ${fmt.format(policy.enterprise_receipts_rate_bps/100)}%`:'Nessun piano fiscale: aliquote zero'));
+    card.append(line('Conto mercato diagnostico · distinto',m(state.market.cash[country.id])));
+    $('treasury-cards').append(card);
+  }
 }
 function renderActors(){
   const definitions=state.scenario.economic_actors||{};
@@ -264,6 +277,7 @@ function renderActors(){
   for(const [aid,d] of Object.entries(definitions)){
     if(d.province_id!==selected)continue;const record=state.actors[aid],card=document.createElement('article');card.className='market-good';card.dataset.actor=aid;
     const title=document.createElement('h3');title.textContent=d.name;card.append(title,line(d.kind==='households'?'Famiglie aggregate':'Impresa',`Conto separato: ${money(record.cash)}`));
+    card.append(line('Imposte cumulative trattenute',`Salari ${money(record.wage_tax_paid)} · incassi lordi ${money(record.receipts_tax_paid)}`));
     const policy=state.scenario.household_purchases?.[aid];
     if(policy){
       card.append(line('Piano acquisti essenziali',`Budget massimo ${money(policy.daily_budget)}/giorno · solo fabbisogno mancante`));
@@ -289,6 +303,7 @@ function renderActors(){
   }
 }
 function renderMarket(){
+  renderTreasury();
   renderActors();
   if(marketQuoteRecord&&marketQuoteBasis!==marketBasis())clearMarketQuote();
   const venue=state.market.venues[selected];const province=state.scenario.provinces.find(p=>p.id===selected);
@@ -322,7 +337,7 @@ $('market-calculate').addEventListener('click',()=>{
     if(!Number.isSafeInteger(result.quote.cost))throw Error('Importo oltre l’intervallo sicuro dell’interfaccia.');
     marketQuoteRecord=result.quote;marketQuoteBasis=marketBasis();
     const q=result.quote,resource=state.scenario.resources.find(r=>r.id===data.resource_id);
-    $('market-quote').textContent=`${q.side==='buy'?'Paghi':'Ricevi'} ${money(q.cost)} · Scorte mercato dopo: ${fmt.format(q.stock_after/1000000)} ${resource.unit}. Marginali dopo: acquisto ${money(q.prices_after.buy)}, vendita ${money(q.prices_after.sell)} per ${resource.unit}. ${q.executable?'Preventivo condizionato alle scorte e alla liquidità attuali.':q.reasons.join(' ')}`;
+    $('market-quote').textContent=`${q.side==='buy'?'Paghi':'Ricevi'} ${money(q.cost)} lordi${q.side==='sell'?` · Imposta trattenuta ${money(q.withholding)} · Netto ${money(q.net_receipt)}`:''} · Scorte mercato dopo: ${fmt.format(q.stock_after/1000000)} ${resource.unit}. Marginali dopo: acquisto ${money(q.prices_after.buy)}, vendita ${money(q.prices_after.sell)} per ${resource.unit}. ${q.executable?'Preventivo condizionato alle scorte e alla liquidità attuali.':q.reasons.join(' ')}`;
   }catch(e){clearMarketQuote();throw e;}finally{marketQuoteBusy=false;renderMarket();}});
 });
 $('market-form').addEventListener('submit',event=>{event.preventDefault();try{
@@ -333,13 +348,18 @@ $('market-form').addEventListener('submit',event=>{event.preventDefault();try{
 
 function renderActorForecast(){
   if(!projection)return;
+  for(const country of state.scenario.countries){
+    const t=projection.treasury_delta[country.id],card=document.createElement('p');
+    card.textContent=`${country.name} · entrate pubbliche previste ${money(t.cash,country.currency_id)} · da salari ${money(t.wage_tax_received,country.currency_id)} · da incassi lordi ${money(t.receipts_tax_received,country.currency_id)}`;
+    $('preview-deltas').append(card);
+  }
   const quantities=map=>state.scenario.resources.filter(r=>map[r.id]).map(r=>`${fmt.format(map[r.id]/1000000)} ${r.unit} ${r.name}`).join(', ')||'nessuno';
   for(const [aid,p] of Object.entries(projection.actors||{})){
     const definition=state.scenario.economic_actors[aid];
     const province=state.scenario.provinces.find(v=>v.id===definition.province_id);
     const currency=state.scenario.countries.find(c=>c.id===province.sovereign_country_id).currency_id;
     const card=document.createElement('p');
-    card.textContent=`${definition.name} · variazione conto prevista: ${fmt.format(p.cash_delta/100)} ${currency} · consumo previsto: ${quantities(p.consumed)} · output previsto: ${quantities(p.production_produced)} · salari pagati ${fmt.format(p.wages_paid/100)} ${currency}, ricevuti ${fmt.format(p.wages_received/100)} ${currency} · lavoro usato ${p.labor_used}, fornito ${p.labor_supplied} unità-lavoro · acquisti automatici: ${quantities(p.auto_bought)} · spesa automatica ${fmt.format(Object.values(p.auto_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · input acquistati impresa: ${quantities(p.firm_bought)} per ${fmt.format(Object.values(p.firm_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · vendite impresa: ${quantities(p.firm_sold)} per ${fmt.format(Object.values(p.firm_received).reduce((a,b)=>a+b,0)/100)} ${currency} · fabbisogno non soddisfatto: ${quantities(p.unmet_delta)}`;
+    card.textContent=`${definition.name} · variazione conto prevista: ${fmt.format(p.cash_delta/100)} ${currency} · consumo previsto: ${quantities(p.consumed)} · output previsto: ${quantities(p.production_produced)} · salari pagati ${fmt.format(p.wages_paid/100)} ${currency}, ricevuti ${fmt.format(p.wages_received/100)} ${currency} · imposte salari ${fmt.format(p.wage_tax_paid/100)} ${currency}, incassi ${fmt.format(p.receipts_tax_paid/100)} ${currency} · lavoro usato ${p.labor_used}, fornito ${p.labor_supplied} unità-lavoro · acquisti automatici: ${quantities(p.auto_bought)} · spesa automatica ${fmt.format(Object.values(p.auto_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · input acquistati impresa: ${quantities(p.firm_bought)} per ${fmt.format(Object.values(p.firm_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · vendite impresa: ${quantities(p.firm_sold)} per ${fmt.format(Object.values(p.firm_received).reduce((a,b)=>a+b,0)/100)} ${currency} · fabbisogno non soddisfatto: ${quantities(p.unmet_delta)}`;
     $('preview-deltas').append(card);
   }
 }

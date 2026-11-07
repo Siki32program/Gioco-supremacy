@@ -136,7 +136,10 @@ def quote_trade(state, province_id, resource_id, side, quantity, actor_id=None):
             reasons.append('Scorte locali insufficienti.')
         if venue['cash'] < cost:
             reasons.append('Liquidità del mercato insufficiente.')
-    return {'actor_id': actor_id, 'province_id': province_id, 'resource_id': resource_id, 'side': side,
+    from engine.fiscal import quote_receipts_tax
+    withholding = quote_receipts_tax(state, actor_id, cost) if side == 'sell' else 0
+    return {'withholding': withholding, 'net_receipt': cost - withholding if side == 'sell' else 0,
+            'actor_id': actor_id, 'province_id': province_id, 'resource_id': resource_id, 'side': side,
             'quantity': quantity, 'cost': cost, 'stock_before': stock_before,
             'stock_after': stock_after, 'prices_before': marginal_prices(good, stock_before),
             'prices_after': marginal_prices(good, stock_after),
@@ -180,3 +183,6 @@ def _settle_trade_in_place(state, province_id, resource_id, side, quantity, cost
         participant['paid' if side == 'buy' else 'received'][resource_id] += cost
     venue['stock'][resource_id] -= sign * quantity
     venue['cash'] += sign * cost
+    if actor_id is not None and side == 'sell':
+        from engine.fiscal import collect_actor_taxes
+        collect_actor_taxes(state, actor_id)

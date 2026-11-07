@@ -68,6 +68,8 @@ def preview_day(state):
         for pid, stocks in state['production']['stocks'].items()
     }
     return {
+        'treasury_delta': {cid: {key: value - state['treasury'][cid][key] for key, value in record.items()}
+                           for cid, record in projected['treasury'].items()},
         'base_days_elapsed': state['clock']['days_elapsed'],
         'base_date': state['clock']['date'],
         'date': projected['clock']['date'],
@@ -83,6 +85,7 @@ def preview_day(state):
                          'auto_status': record['last_auto_status'],
                          'unmet_delta': {rid: amount - state['actors'][aid]['unmet'][rid]
                                          for rid, amount in record['unmet'].items()},
+                         **{key: record[key] - state['actors'][aid][key] for key in ('wage_tax_paid', 'receipts_tax_paid')},
                          'cash_delta': record['cash'] - state['actors'][aid]['cash'],
                          'wages_paid': record['wages_paid'] - state['actors'][aid]['wages_paid'],
                          'wages_received': record['wages_received'] - state['actors'][aid]['wages_received'],

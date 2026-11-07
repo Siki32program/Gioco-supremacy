@@ -25,6 +25,7 @@ jobs:
       - run: python tools/validate_scenario.py data/scenarios/diagnostic-employment.json
       - run: python tools/validate_scenario.py data/scenarios/diagnostic-household-purchases.json
       - run: python tools/validate_scenario.py data/scenarios/diagnostic-enterprise-trading.json
+      - run: python tools/validate_scenario.py data/scenarios/diagnostic-fiscal-treasury.json
       - run: python tools/audit_legacy_data.py
       - run: python -m engine.demo --days 3650 --seed 42
       - run: node --check web/static/app.js
