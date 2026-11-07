@@ -81,6 +81,7 @@ def validate_ministries(state):
         definition = definitions[mid]
         stocks = {rid: 0 for rid in resources}
         total = last_total = 0
+        distributed = state['distributions'].get(mid, {}).get('distributed', {})
         for oid, ledger in record['orders'].items():
             order = definition['orders'][oid]
             rid, aid = order['resource_id'], order['supplier_id']
@@ -88,7 +89,7 @@ def validate_ministries(state):
             last_q, last_paid = ledger['last_bought'], ledger['last_paid']
             per_day = order['daily_limit'] // order['lot_size'] * order['lot_size']
             if (q % order['lot_size'] or last_q % order['lot_size']
-                    or q > min(order['target_stock'], days * per_day)
+                    or q > min(order['target_stock'] + distributed.get(rid, 0), days * per_day)
                     or last_q > min(q, min(1, days) * per_day)
                     or q * order['unit_price'] != paid * SCALE
                     or last_q * order['unit_price'] != last_paid * SCALE
@@ -99,6 +100,7 @@ def validate_ministries(state):
             last_total += last_paid
             supplied[aid][rid] += q
             received[aid] += paid
+        stocks = {rid: q - distributed.get(rid, 0) for rid, q in stocks.items()}
         if (record['stocks'] != stocks or record['spent'] != total or record['last_spent'] != last_total
                 or total > days * definition['daily_budget']
                 or last_total > min(1, days) * definition['daily_budget']):

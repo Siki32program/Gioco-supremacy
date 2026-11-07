@@ -98,3 +98,7 @@ Giorno 2: stock pubblico 0,2 t, spesa cumulata 0,70 SOL, tesoreria 1,34 SOL. Nel
 Suite precedente preservata sulle rispettive fixture. Test di tetti, fondi insufficienti, entrate non anticipate, target/residui, riserva fornitore, ordini e dicasteri concorrenti, indipendenza dall'ordine JSON, impossibilità di riciclare la ritenuta per superare il budget, mercato assente, tassazione, fisica e moneta, save/realtime/preview/AI, record alterati e compatibilità senza ministeri impliciti. Solver confrontato con 600 oracoli esaustivi e quantità molto grandi. HTTP sul nuovo default, rifiuto di budget override, trasferimenti e consegne arbitrarie.
 
 Prossimo incremento proposto: **distribuzione controllata delle riserve pubbliche verso carenze reali**, con destinatari, quantità, priorità e costi logistici dichiarati, senza creare merci o attribuire implicitamente competenze politiche non ancora definite.
+
+## Aggiornamento: distribuzione locale delle riserve
+
+Il [contratto corrente](PUBLIC_DISTRIBUTION.md) introduce scenario v13, stato/slot v16 e aiuti in natura con costi espliciti. Le scorte ministeriali ora sottraggono le quantità distribuite; il target limita lo stock corrente e permette rifornimenti finanziati, non fissa un tetto agli acquisti di tutta la partita. Si aggiungono costi di distribuzione alla tesoreria e incassi tassati ai prestatori. Le assenze di distribuzione descritte sopra riguardano quegli incrementi precedenti. Nessuna migrazione dei checkpoint.
