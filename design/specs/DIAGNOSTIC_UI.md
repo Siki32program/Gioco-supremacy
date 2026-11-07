@@ -117,3 +117,7 @@ Il [contratto corrente](FISCAL_TREASURY.md) introduce scenario v11, stato/slot v
 ## Aggiornamento: spesa pubblica finanziata
 
 Il [contratto corrente](MINISTERIAL_PROCUREMENT.md) introduce scenario v12, stato/slot v15, budget di scenario e acquisti pubblici con consegne reali. La tesoreria sottrae le uscite e i fornitori dichiarano incassi pubblici tassati. Nessuna migrazione dei vecchi checkpoint; fixture precedenti senza spese implicite. Le assenze di spesa descritte sopra riguardano il precedente incremento fiscale.
+
+## Aggiornamento: distribuzione locale delle riserve
+
+Il [contratto corrente](PUBLIC_DISTRIBUTION.md) introduce scenario v13, stato/slot v16 e aiuti in natura con costi espliciti. Le scorte ministeriali ora sottraggono le quantità distribuite; il target limita lo stock corrente e permette rifornimenti finanziati, non fissa un tetto agli acquisti di tutta la partita. Si aggiungono costi di distribuzione alla tesoreria e incassi tassati ai prestatori. Le assenze di distribuzione descritte sopra riguardano quegli incrementi precedenti. Nessuna migrazione dei checkpoint.

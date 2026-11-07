@@ -102,3 +102,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Budget ministeriali e forniture pubbliche implementati
 
 [Tetti di spesa e contratti locali](specs/MINISTERIAL_PROCUREMENT.md) con consegne fisiche, riserve del fornitore, prezzi/lotti/obiettivi dichiarati, tesoreria finita e tassazione degli incassi. Budget immutabili del laboratorio, non legge di bilancio né nuove competenze del sovrano, ministri o parlamento. I beni restano riserve pubbliche senza bonus o distribuzione gratuita implicita. Proposta successiva: distribuzione controllata verso carenze reali, con destinatari, priorità e costi espliciti.
+
+### Distribuzione locale delle riserve implementata
+
+[Aiuti in natura finanziati](specs/PUBLIC_DISTRIBUTION.md) solo per fabbisogni residui dopo il mercato, con destinatari locali, riserve, lotti, limiti, priorità dichiarata e prestatori di distribuzione espliciti. Nessuna merce creata, credito o nuova competenza politica; tariffe zero solo se dichiarate. La priorità per ID non è equo razionamento. Proposta successiva: trasferimenti delle scorte pubbliche fra province su tratte con capacità/tempi espliciti, senza teletrasporto.
