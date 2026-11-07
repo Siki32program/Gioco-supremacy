@@ -76,6 +76,11 @@ def preview_day(state):
         'primary': {sid: record['last_day_batches'] for sid, record in projected['supply'].items()},
         'stocks_delta': stocks_delta,
         'actors': {aid: {'consumed': record['last_consumed'],
+                         'cash_delta': record['cash'] - state['actors'][aid]['cash'],
+                         'operating_paid': record['operating_paid'] - state['actors'][aid]['operating_paid'],
+                         'operating_received': record['operating_received'] - state['actors'][aid]['operating_received'],
+                         'production_produced': {rid: amount - state['actors'][aid]['production_produced'][rid]
+                                                 for rid, amount in record['production_produced'].items()},
                          'stocks_delta': {rid: amount - state['actors'][aid]['stocks'][rid]
                                           for rid, amount in record['stocks'].items()}}
                    for aid, record in projected['actors'].items()},

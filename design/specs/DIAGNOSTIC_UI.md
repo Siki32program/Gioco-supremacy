@@ -93,3 +93,7 @@ Il contratto corrente è descritto in [Domanda, offerta e prezzi locali](LOCAL_P
 ## Aggiornamento: soggetti economici
 
 Il nuovo [contratto dei soggetti economici](ECONOMIC_ACTORS.md) introduce scenario v6, stato/slot v9, conti e magazzini separati di famiglie/imprese, consumi effettivi e carenze. `actor_id` opzionale in quote/trade seleziona il partecipante senza cambiare la curva integrata; il conto del paese non copre spese private. I contratti precedenti rimangono disponibili, senza migrazione dei vecchi checkpoint.
+
+## Aggiornamento: produzione d’impresa
+
+La [produzione delle imprese](ENTERPRISE_PRODUCTION.md) aggiunge assegnazioni esplicite, input/output privati e costi operativi con destinatari dichiarati. Contratto corrente: scenario v7, stato/slot v10; nessuna migrazione automatica. Le linee non assegnate restano provinciali e i contatori di produzione territoriali includono tutti i titolari. Non si introducono ancora salari o imposte.

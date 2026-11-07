@@ -55,6 +55,24 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(status, 200, raw)
         return json.loads(raw)
 
+    def test_enterprise_preview_settlement_and_checkpoint(self):
+        self.state()
+        before = self.call('/api/export')[1]
+        status, raw, _ = self.call('/api/preview')
+        self.assertEqual(status, 200, raw)
+        private = json.loads(raw)['preview']['actors']['ALBA_ENTERPRISE']
+        self.assertEqual(private['cash_delta'], -50)
+        self.assertEqual(private['production_produced']['FLOUR'], 4000000)
+        self.assertEqual(self.call('/api/export')[1], before)
+        state = self.command(action='step', days=1)
+        self.assertEqual(state['actors']['ALBA_SERVICES']['cash'], 50)
+        state = self.command(action='trade',province_id='ALBA_NORD',resource_id='FLOUR',side='sell',quantity=1000000,actor_id='ALBA_ENTERPRISE')
+        exported = json.loads(self.call('/api/export')[1])
+        self.command(action='reset')
+        status, raw, _ = self.call('/api/import', exported)
+        self.assertEqual(status, 200, raw)
+        self.assertEqual(json.loads(raw), state)
+
     def test_actor_quote_trade_and_checkpoint(self):
         before = self.state()
         body = {'province_id':'ALBA_NORD','resource_id':'FLOUR','side':'buy','quantity':1000000,'actor_id':'ALBA_HOUSEHOLDS'}
@@ -175,7 +193,10 @@ class BrowserAdapterTests(unittest.TestCase):
 
     def test_step_updates_production_and_reset(self):
         state = self.command(action='step', days=1)
-        self.assertEqual(state['production']['stocks']['ALBA_NORD']['FLOUR'], 4000000)
+        self.assertEqual(state['production']['stocks']['ALBA_NORD']['FLOUR'], 0)
+        self.assertEqual(state['actors']['ALBA_ENTERPRISE']['stocks']['FLOUR'], 4000000)
+        self.assertEqual(state['actors']['ALBA_ENTERPRISE']['operating_paid'], 50)
+        self.assertEqual(state['actors']['ALBA_SERVICES']['cash'], 50)
         reset = self.command(action='reset')
         self.assertEqual(reset['clock']['days_elapsed'], 0)
         self.assertEqual(reset['production']['stocks']['ALBA_NORD']['FLOUR'], 0)

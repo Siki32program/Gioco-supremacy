@@ -100,3 +100,7 @@ Esempio: selezionando le famiglie e comprando 1 t farina, il loro conto passa da
 Browser Chromium locale a 390px/1440px: selezione partecipante, acquisto delle famiglie senza addebito al paese, vendita dell’impresa, consumo e carenza, slot/ripristino, anteprima, schede straniere in sola lettura, assenza di errori JS/overflow. Demo 3650 giorni con ripresa deterministica, validazione di tutte le fixture e controlli CI. Lo smoke browser è locale, non una dipendenza CI.
 
 **Prossimo incremento proposto:** collegare linee produttive esplicitamente configurate a imprese, con input/output e costi effettivamente sostenuti dai loro conti. Solo dopo questa separazione saranno sensati salari finanziati, acquisti autonomi e successivamente tasse/budget ministeriali. Proprietà, rapporti di lavoro e autorità politica non vanno dedotti dal semplice controllo diagnostico di un soggetto.
+
+## Aggiornamento: produzione d’impresa
+
+La [produzione delle imprese](ENTERPRISE_PRODUCTION.md) aggiunge assegnazioni esplicite, input/output privati e costi operativi con destinatari dichiarati. Contratto corrente: scenario v7, stato/slot v10; nessuna migrazione automatica. Le linee non assegnate restano provinciali e i contatori di produzione territoriali includono tutti i titolari. Non si introducono ancora salari o imposte.
