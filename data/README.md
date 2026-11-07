@@ -51,6 +51,10 @@
 
 `scenarios/diagnostic-actors.json` e `schema/scenario-v6.schema.json` aggiungono famiglie e imprese aggregate con conti, inventari e fabbisogni espliciti. Stato di questo incremento `schema/engine-state-v9.schema.json`, senza migrazione automatica dei payload precedenti. Gli scenari v2–v5 restano utilizzabili, senza soggetti impliciti. [Contratto dei soggetti](../design/specs/ECONOMIC_ACTORS.md).
 
-## Produzione delle imprese (incremento corrente)
+## Produzione delle imprese (contratto precedente)
 
-`scenarios/diagnostic-enterprise-production.json` usa `schema/scenario-v7.schema.json`: assegnazioni esplicite delle linee manifatturiere a imprese locali e destinatari dei costi operativi. Stato corrente `schema/engine-state-v10.schema.json`, senza migrazione automatica dei payload precedenti; scenari v2–v7 supportati. Fixture precedenti intatte. [Contratto e conservazione](../design/specs/ENTERPRISE_PRODUCTION.md).
+`scenarios/diagnostic-enterprise-production.json` usa `schema/scenario-v7.schema.json`: assegnazioni esplicite delle linee manifatturiere a imprese locali e destinatari dei costi operativi. Stato di questo incremento `schema/engine-state-v10.schema.json`, senza migrazione automatica dei payload precedenti; scenari v2–v7 supportati. Fixture precedenti intatte. [Contratto e conservazione](../design/specs/ENTERPRISE_PRODUCTION.md).
+
+## Lavoro e salari (incremento corrente)
+
+`scenarios/diagnostic-employment.json` usa `schema/scenario-v8.schema.json`: contratti salariali per linee manifatturiere già assegnate e capacità giornaliera delle famiglie. Stato corrente `schema/engine-state-v11.schema.json`; payload precedenti non migrati automaticamente. Gli scenari v2–v7 non ricevono contratti impliciti e restano utilizzabili. Fixture e schemi precedenti intatti. [Contratto del lavoro finanziato](../design/specs/FUNDED_EMPLOYMENT.md).

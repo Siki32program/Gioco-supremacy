@@ -67,6 +67,11 @@ def run_production_day(state):
         private_incoming = {aid: {rid: 0 for rid in available} for aid in local_actors}
         cash_available = {aid: record['cash'] for aid, record in local_actors.items()}
         cash_incoming = {aid: 0 for aid in local_actors}
+        labor_remaining = {aid: scenario['economic_actors'][aid].get('labor_capacity_per_day', 0)
+                           for aid in local_actors}
+        for record in local_actors.values():
+            record['last_labor_supplied'] = record['last_labor_used'] = 0
+        employment = scenario.get('employment', {}).get(pid, {})
         directives = state['directives'][pid]
         jobs = [('primary', source['id'], source) for source in scenario.get('primary_sources', [])
                 if source['province_id'] == pid]
@@ -83,9 +88,14 @@ def run_production_day(state):
             aid = assignment['actor_id'] if assignment else None
             inputs = private_available[aid] if assignment else available
             outputs = private_incoming[aid] if assignment else incoming
+            contract = employment.get(rid)
             count = whole_capacity(line['batches_per_day_capacity']) if directive['enabled'] else 0
-            if assignment and assignment['fee_per_batch']:
-                count = min(count, cash_available[aid] // assignment['fee_per_batch'])
+            if assignment:
+                unit_cost = assignment['fee_per_batch'] + (contract['wage_per_batch'] if contract else 0)
+                if unit_cost:
+                    count = min(count, cash_available[aid] // unit_cost)
+            if contract:
+                count = min(count, labor_remaining[contract['household_id']] // contract['labor_per_batch'])
             for iid in recipe['required_infrastructure_ids']:
                 count = min(count, remaining.get(iid, 0))
             for item in recipe['inputs']:
@@ -99,6 +109,19 @@ def run_production_day(state):
                 cash_incoming[recipient] += cost
                 local_actors[aid]['operating_paid'] += cost
                 local_actors[recipient]['operating_received'] += cost
+                if contract:
+                    household_id = contract['household_id']
+                    wages = count * contract['wage_per_batch']
+                    work = count * contract['labor_per_batch']
+                    cash_available[aid] -= wages
+                    cash_incoming[household_id] += wages
+                    labor_remaining[household_id] -= work
+                    local_actors[aid]['wages_paid'] += wages
+                    local_actors[aid]['labor_used'] += work
+                    local_actors[aid]['last_labor_used'] += work
+                    local_actors[household_id]['wages_received'] += wages
+                    local_actors[household_id]['labor_supplied'] += work
+                    local_actors[household_id]['last_labor_supplied'] += work
             for iid in recipe['required_infrastructure_ids']:
                 remaining[iid] = remaining.get(iid, 0) - count
             for item in recipe['inputs']:

@@ -77,6 +77,10 @@ def preview_day(state):
         'stocks_delta': stocks_delta,
         'actors': {aid: {'consumed': record['last_consumed'],
                          'cash_delta': record['cash'] - state['actors'][aid]['cash'],
+                         'wages_paid': record['wages_paid'] - state['actors'][aid]['wages_paid'],
+                         'wages_received': record['wages_received'] - state['actors'][aid]['wages_received'],
+                         'labor_supplied': record['last_labor_supplied'],
+                         'labor_used': record['last_labor_used'],
                          'operating_paid': record['operating_paid'] - state['actors'][aid]['operating_paid'],
                          'operating_received': record['operating_received'] - state['actors'][aid]['operating_received'],
                          'production_produced': {rid: amount - state['actors'][aid]['production_produced'][rid]

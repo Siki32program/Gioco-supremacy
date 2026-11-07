@@ -55,13 +55,42 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(status, 200, raw)
         return json.loads(raw)
 
+    def test_wages_labor_and_household_purchase_survive_checkpoint(self):
+        before = self.state()
+        exported = self.call('/api/export')[1]
+        status, raw, _ = self.call('/api/preview')
+        self.assertEqual(status, 200, raw)
+        household = json.loads(raw)['preview']['actors']['ALBA_HOUSEHOLDS']
+        self.assertEqual(household['wages_received'], 500)
+        self.assertEqual(household['labor_supplied'], 5)
+        self.assertEqual(self.call('/api/export')[1], exported)
+        state = self.command(action='step',days=1)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['cash'], 10500)
+        self.assertEqual(state['actors']['ALBA_ENTERPRISE']['cash'], 19450)
+        self.assertEqual(state['market']['cash'], before['market']['cash'])
+        state = self.command(action='trade',province_id='ALBA_NORD',resource_id='FLOUR',side='buy',quantity=1000000,actor_id='ALBA_HOUSEHOLDS')
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['cash'], 10150)
+        saved = json.loads(self.call('/api/export')[1])
+        self.command(action='reset')
+        status, raw, _ = self.call('/api/import', saved)
+        self.assertEqual(status, 200, raw)
+        self.assertEqual(json.loads(raw), state)
+
+    def test_suspended_contract_produces_no_income_or_labor(self):
+        self.command(action='directive',province_id='ALBA_NORD',kind='manufacturing',line_id='MILLING',enabled=False,priority=3)
+        state = self.command(action='step',days=1)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['wages_received'], 0)
+        self.assertEqual(state['actors']['ALBA_HOUSEHOLDS']['last_labor_supplied'], 0)
+        self.assertEqual(state['actors']['ALBA_ENTERPRISE']['cash'], 20000)
+
     def test_enterprise_preview_settlement_and_checkpoint(self):
         self.state()
         before = self.call('/api/export')[1]
         status, raw, _ = self.call('/api/preview')
         self.assertEqual(status, 200, raw)
         private = json.loads(raw)['preview']['actors']['ALBA_ENTERPRISE']
-        self.assertEqual(private['cash_delta'], -50)
+        self.assertEqual(private['cash_delta'], -550)
+        self.assertEqual(private['wages_paid'], 500)
         self.assertEqual(private['production_produced']['FLOUR'], 4000000)
         self.assertEqual(self.call('/api/export')[1], before)
         state = self.command(action='step', days=1)

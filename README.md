@@ -10,7 +10,8 @@ Il progetto contiene documentazione di design, contratti dati validati e un moto
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
-- [Produzione delle imprese](design/specs/ENTERPRISE_PRODUCTION.md): linee assegnate, input/output privati e costi operativi finanziati, stato corrente v10.
+- [Lavoro e salari finanziati](design/specs/FUNDED_EMPLOYMENT.md): contratti sintetici, capacità lavorativa condivisa e paghe dai fondi delle imprese, stato corrente v11.
+- [Produzione delle imprese](design/specs/ENTERPRISE_PRODUCTION.md): linee assegnate, input/output privati e costi operativi finanziati, stato v10.
 - [Famiglie e imprese aggregate](design/specs/ECONOMIC_ACTORS.md): conti/magazzini separati, consumi e carenze, stato v9.
 - [Domanda, offerta e prezzi locali](design/specs/LOCAL_PRICE_CURVES.md): curve di prezzo sulle scorte, preventivi integrati e stato v8.
 - [Direttive produttive e anteprima](design/specs/PRODUCTION_DIRECTIVES.md): attività, priorità, pianificatore condiviso e stato v6.
@@ -60,7 +61,7 @@ Il dataset precedente `data/game/paesi_2000.json` non è ancora compatibile con 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python tools/validate_scenario.py data/scenarios/diagnostic-enterprise-production.json
+.venv/bin/python tools/validate_scenario.py data/scenarios/diagnostic-employment.json
 .venv/bin/python -m unittest discover -s tests -v
 python3 tools/audit_legacy_data.py
 ```
@@ -75,7 +76,7 @@ Dopo aver installato `requirements-dev.txt`:
 .venv/bin/python -m engine.demo --days 3650 --seed 42
 ```
 
-La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; non simula ancora bilancio pubblico, politica o guerra.** Lo stato è ora v10: i checkpoint v1–v9 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; non simula ancora bilancio pubblico, politica o guerra.** Lo stato è ora v11: i checkpoint v1–v10 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
 
 ## Osservatorio nel browser
 
@@ -89,11 +90,11 @@ Aprire la porta 8000 o la live preview. Il pannello consente pausa/velocità, av
 
 ## Rete logistica della fixture
 
-La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-enterprise-production.json`: strada per cereali (10 t/giorno) e farina (4 t/giorno), viaggio di due giorni; rete elettrica per energia (8 MWh/giorno), viaggio di un giorno. Ogni limite è condiviso nei due sensi per la singola risorsa. Il pannello mostra capacità residua, scorte e modalità disponibili.
+La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-employment.json`: strada per cereali (10 t/giorno) e farina (4 t/giorno), viaggio di due giorni; rete elettrica per energia (8 MWh/giorno), viaggio di un giorno. Ogni limite è condiviso nei due sensi per la singola risorsa. Il pannello mostra capacità residua, scorte e modalità disponibili.
 
 Il motore non assegna più automaticamente una capacità o una durata alle adiacenze: una tratta deve essere configurata e ammettere la risorsa. Non è ancora commercio internazionale e non comporta prezzi o pagamenti. Le merci vengono addebitate subito e accreditate una sola volta, prima della produzione nel giorno di arrivo.
 
-Lo slot browser usa la versione v10; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti v4 con mercati locali a prezzi fissi v5 con curve di prezzo sulle scorte v6 con soggetti economici espliciti e v7 con linee manifatturiere assegnate. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
+Lo slot browser usa la versione v11; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate e v8 con contratti di lavoro espliciti. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
 
 ## Approvvigionamento primario
 
@@ -105,13 +106,13 @@ La sezione **Giacimenti** mostra riserva, estratto, input e consuntivi. Il miner
 
 Il pannello **Direttive** consente di sospendere/riprendere le linee e impostare priorità da 1 (alta) a 5 (bassa). Le impostazioni si applicano dal prossimo giorno e sono salvate nel checkpoint. Sono controlli diagnostici, non un sistema ministeriale o un costo politico già implementato.
 
-La nuova fixture `diagnostic-enterprise-production.json` aggiunge una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
+La nuova fixture `diagnostic-employment.json` aggiunge una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
 
-**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v10, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
+**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v11, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
 
 ## Primo mercato locale
 
-La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento automatico o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente scenario v7 e stato v10; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
+La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento automatico o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente scenario v8 e stato v11; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
 
 ### Come provare scarsità ed eccedenza
 
@@ -119,8 +120,14 @@ In Alba Nord, scegli **Cereali**, quantità **15**, **Acquista dal mercato** e p
 
 ## Famiglie e imprese aggregate
 
-Nella sezione **Mercato**, scegli il soggetto che paga e riceve. Famiglie e impresa commerciale hanno conti e magazzini propri, senza accesso implicito al conto del paese. Le famiglie consumano dal proprio magazzino a fine giornata; il fabbisogno non soddisfatto resta registrato. L’anteprima include i consumi previsti. Non sono ancora implementati salari, tasse, acquisti autonomi o trasferimenti di proprietà durante la partita. [Contratto e esempio riproducibile](design/specs/ECONOMIC_ACTORS.md).
+Nella sezione **Mercato**, scegli il soggetto che paga e riceve. Famiglie e impresa commerciale hanno conti e magazzini propri, senza accesso implicito al conto del paese. Le famiglie consumano dal proprio magazzino a fine giornata; il fabbisogno non soddisfatto resta registrato. L’anteprima include i consumi previsti. Non sono ancora implementati tasse, acquisti autonomi o trasferimenti di proprietà durante la partita. [Contratto e esempio riproducibile](design/specs/ECONOMIC_ACTORS.md).
 
 ## Produzione delle imprese
 
 La fixture assegna il mulino ordinario all’**Impresa molitoria di Alba Nord**: usa input propri, deposita la farina nel proprio magazzino e paga servizi operativi a un’altra impresa esplicitamente configurata. Le altre linee e la miniera restano provinciali. Scorte, liquidità e capacità condivisa limitano i lotti; nessun credito o acquisto automatico. Il primo giorno produce 4 t farina private e trasferisce 0,50 SOL ai servizi, lasciando invariato il conto del paese. [Specifiche, contabilità ed esempio](design/specs/ENTERPRISE_PRODUCTION.md).
+
+## Lavoro e salari finanziati
+
+Il mulino assegnato all’impresa impiega le famiglie di Alba Nord con un contratto sintetico di **1 unità-lavoro e 1 SOL per lotto**. Le famiglie offrono 5 unità-lavoro al giorno, condivise tra tutti i datori di lavoro. Servizi e salari devono essere pagabili insieme dal conto dell’impresa: nessun anticipo del paese o reddito creato automaticamente.
+
+Primo giorno: l’impresa passa da 200 a **194,50 SOL**, le famiglie da 100 a **105 SOL**, i servizi ricevono **0,50 SOL**. La produzione e i consumi rimangono nei rispettivi magazzini. Contratti e capacità sono parametri dello scenario, non politiche salariali o contratti reali. [Regole, conservazione e limiti](design/specs/FUNDED_EMPLOYMENT.md).
