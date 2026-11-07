@@ -24,10 +24,10 @@ CLIENT_HEADER = 'diagnostic-v1'
 class DiagnosticServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address):
+    def __init__(self, address, scenario='diagnostic-enterprise-trading.json'):
         self.sessions = {}
         self.lock = threading.RLock()
-        self.scenario = load_json(ROOT / 'data/scenarios/diagnostic-household-purchases.json')
+        self.scenario = load_json(ROOT / 'data/scenarios' / scenario)
         super().__init__(address, Handler)
 
     def session(self, cookie, explicit_token=None):
@@ -171,8 +171,9 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8000)
+    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json'), default='diagnostic-enterprise-trading.json')
     args = parser.parse_args()
-    server = DiagnosticServer(('0.0.0.0', args.port))
+    server = DiagnosticServer(('0.0.0.0', args.port), args.scenario)
     print(f'Pannello diagnostico disponibile sulla porta {server.server_port}', flush=True)
     try:
         server.serve_forever()

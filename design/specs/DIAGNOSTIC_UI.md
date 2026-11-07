@@ -105,3 +105,7 @@ Il contratto corrente [Lavoro e salari finanziati](FUNDED_EMPLOYMENT.md) aggiung
 ## Aggiornamento: acquisti essenziali
 
 Il contratto corrente [Acquisti essenziali delle famiglie](HOUSEHOLD_PURCHASES.md) introduce scenario v9, stato/slot v12 e domanda autonoma entro fondi, budget, prezzi e lotti espliciti. I salari possono finanziare acquisti prima del consumo; niente credito, merci gratuite o piani impliciti negli scenari precedenti. L’anteprima mostra i flussi lordi e le carenze residue. Nessuna migrazione automatica dei checkpoint precedenti.
+
+## Aggiornamento: scambi autonomi delle imprese
+
+Il [contratto corrente](ENTERPRISE_TRADING.md) introduce scenario v10 e stato/slot v13, nuovi default demo/pannello e acquisti/vendite industriali finanziati. I piani essenziali restano invariati; lo scenario v9 precedente resta selezionabile esplicitamente. Nessuna migrazione automatica.

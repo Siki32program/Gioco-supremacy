@@ -127,3 +127,7 @@ Dopo i primi 5 t acquistati il mercato entra nella fascia di scarsità: dal gior
 Chromium locale a 390px/1440px: niente acquisti nei primi due giorni, anteprima dei flussi lordi, acquisto/consumo autonomi, prezzi in scarsità, esaurimento, conto del paese invariato, salvataggio/ripristino e indisponibilità del mercato straniero. Nessun overflow o errore JavaScript. Demo 3650 giorni con ripresa deterministica, fixture precedenti e corrente validate, audit storico, sintassi JS e CI. Lo smoke browser è locale, non dipendenza CI.
 
 **Prossimo incremento proposto:** vendite e rifornimenti autonomi delle imprese secondo riserve, budget e limiti di prezzo espliciti. Servirà a collegare la domanda finanziata delle famiglie al magazzino e al capitale circolante dei produttori, senza creare denaro, input o output extra. Mercati internazionali, tasse e bilanci ministeriali restano incrementi distinti.
+
+## Aggiornamento: scambi autonomi delle imprese
+
+Il [contratto corrente](ENTERPRISE_TRADING.md) introduce scenario v10 e stato/slot v13, nuovi default demo/pannello e acquisti/vendite industriali finanziati. I piani essenziali restano invariati; lo scenario v9 precedente resta selezionabile esplicitamente. Nessuna migrazione automatica.

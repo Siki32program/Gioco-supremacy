@@ -1,0 +1,1001 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:regno-mondiale:scenario:10",
+  "title": "Scenario v10 bounded enterprise trading",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 10
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_-]*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reference_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "scenario_kind": {
+      "type": "string",
+      "enum": [
+        "synthetic_fixture",
+        "historical"
+      ]
+    },
+    "geography_convention": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      },
+      "minItems": 1
+    },
+    "countries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/country"
+      },
+      "minItems": 1
+    },
+    "central_banks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/central_bank"
+      },
+      "minItems": 1
+    },
+    "currencies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/currency"
+      },
+      "minItems": 1
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/resource"
+      },
+      "minItems": 1
+    },
+    "infrastructure_types": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/infrastructure"
+      },
+      "minItems": 1
+    },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recipe"
+      },
+      "minItems": 1
+    },
+    "provinces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/province"
+      },
+      "minItems": 1
+    },
+    "transport_routes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/transport_route"
+      }
+    },
+    "primary_sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/primary_source"
+      }
+    },
+    "local_market": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "country_cash": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "venues": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "cash": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "goods": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "stock": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "price": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pricing": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "scarcity_below",
+                        "surplus_above",
+                        "scarcity_price",
+                        "surplus_price"
+                      ],
+                      "properties": {
+                        "scarcity_below": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "surplus_above": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "scarcity_price": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "surplus_price": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "stock",
+                    "price",
+                    "pricing"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "cash",
+              "goods"
+            ]
+          }
+        }
+      },
+      "required": [
+        "country_cash",
+        "venues"
+      ]
+    },
+    "economic_actors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "households",
+              "enterprise"
+            ]
+          },
+          "province_id": {
+            "type": "string"
+          },
+          "cash": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stocks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "daily_consumption": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "labor_capacity_per_day": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "province_id",
+          "cash",
+          "stocks",
+          "daily_consumption",
+          "labor_capacity_per_day"
+        ]
+      }
+    },
+    "enterprise_production": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "actor_id",
+            "fee_per_batch",
+            "fee_recipient_id"
+          ],
+          "properties": {
+            "actor_id": {
+              "type": "string"
+            },
+            "fee_recipient_id": {
+              "type": "string"
+            },
+            "fee_per_batch": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "employment": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "household_id",
+            "labor_per_batch",
+            "wage_per_batch"
+          ],
+          "properties": {
+            "household_id": {
+              "type": "string"
+            },
+            "labor_per_batch": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "wage_per_batch": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "household_purchases": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "daily_budget",
+          "basket"
+        ],
+        "properties": {
+          "daily_budget": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "basket": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "resource_id",
+                "lot_size",
+                "max_unit_price"
+              ],
+              "properties": {
+                "resource_id": {
+                  "type": "string"
+                },
+                "lot_size": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "max_unit_price": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "enterprise_trading": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "daily_budget": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cash_reserve": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "purchases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "resource_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "target_stock": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "lot_size": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "max_unit_price": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "resource_id",
+                "target_stock",
+                "lot_size",
+                "max_unit_price"
+              ]
+            }
+          },
+          "sales": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "resource_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reserve_stock": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "daily_limit": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "lot_size": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "min_unit_price": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "resource_id",
+                "reserve_stock",
+                "daily_limit",
+                "lot_size",
+                "min_unit_price"
+              ]
+            }
+          }
+        },
+        "required": [
+          "daily_budget",
+          "cash_reserve",
+          "purchases",
+          "sales"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "reference_date",
+    "scenario_kind",
+    "geography_convention",
+    "sources",
+    "countries",
+    "central_banks",
+    "currencies",
+    "resources",
+    "infrastructure_types",
+    "recipes",
+    "provinces",
+    "transport_routes",
+    "primary_sources",
+    "local_market",
+    "economic_actors",
+    "enterprise_production",
+    "employment",
+    "household_purchases",
+    "enterprise_trading"
+  ],
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "observed",
+            "estimated",
+            "synthetic"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "source_ids",
+        "quality",
+        "note"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "reference"
+      ]
+    },
+    "government": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "parliamentary_monarchy",
+            "constitutional_monarchy",
+            "absolute_monarchy",
+            "parliamentary_republic",
+            "presidential_republic",
+            "semipresidential_republic",
+            "one_party_republic",
+            "other"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "label"
+      ]
+    },
+    "country": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "playable": {
+          "type": "boolean"
+        },
+        "reference_government": {
+          "$ref": "#/$defs/government"
+        },
+        "currency_id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "capital_province_id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "playable",
+        "reference_government",
+        "currency_id",
+        "capital_province_id",
+        "provenance"
+      ]
+    },
+    "central_bank": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "member_country_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "mandate": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "member_country_ids",
+        "mandate",
+        "provenance"
+      ]
+    },
+    "currency": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "central_bank_id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "minor_unit_digits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "central_bank_id",
+        "minor_unit_digits",
+        "provenance"
+      ]
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "food",
+            "energy",
+            "raw_material",
+            "intermediate",
+            "manufactured"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "unit",
+        "category",
+        "provenance"
+      ]
+    },
+    "infrastructure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "capacity_unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "capacity_unit",
+        "provenance"
+      ]
+    },
+    "quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resource_id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "amount": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "resource_id",
+        "amount"
+      ]
+    },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quantity"
+          },
+          "minItems": 1
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quantity"
+          },
+          "minItems": 1
+        },
+        "required_infrastructure_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "inputs",
+        "outputs",
+        "required_infrastructure_ids",
+        "provenance"
+      ]
+    },
+    "province": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sovereign_country_id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "controller_country_id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "population": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "adjacent_province_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_-]*$"
+          },
+          "uniqueItems": true
+        },
+        "stocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quantity"
+          },
+          "minItems": 0
+        },
+        "infrastructure": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "infrastructure_id": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_-]*$"
+              },
+              "capacity": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "infrastructure_id",
+              "capacity"
+            ]
+          },
+          "minItems": 0
+        },
+        "production": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "recipe_id": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_-]*$"
+              },
+              "batches_per_day_capacity": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "recipe_id",
+              "batches_per_day_capacity"
+            ]
+          },
+          "minItems": 0
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "sovereign_country_id",
+        "controller_country_id",
+        "population",
+        "adjacent_province_ids",
+        "stocks",
+        "infrastructure",
+        "production",
+        "provenance"
+      ]
+    },
+    "transport_route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "origin",
+        "destination",
+        "mode",
+        "duration_days",
+        "resource_limits",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "road",
+            "rail",
+            "power_grid"
+          ]
+        },
+        "duration_days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        },
+        "resource_limits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "resource_id",
+              "daily_capacity"
+            ],
+            "properties": {
+              "resource_id": {
+                "type": "string"
+              },
+              "daily_capacity": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "primary_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "province_id",
+        "resource_id",
+        "reserve",
+        "output_per_batch",
+        "batches_per_day_capacity",
+        "inputs",
+        "required_infrastructure_ids",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "province_id": {
+          "type": "string"
+        },
+        "resource_id": {
+          "type": "string"
+        },
+        "reserve": {
+          "type": "number",
+          "minimum": 0
+        },
+        "output_per_batch": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "batches_per_day_capacity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/quantity"
+          }
+        },
+        "required_infrastructure_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    }
+  }
+}
