@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v19.schema.json`; `scenarios/diagnostic-parliament.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v20.schema.json`; `scenarios/diagnostic-coalition.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -107,8 +107,14 @@ Scenario v18 e stato v22: nuova fixture derivata dalla v17 aggiungendo soltanto 
 
 Scenario v18 e fixture `diagnostic-prime-minister.json` invariati. Stato v23 aggiunge registro e contatore del ciclo sovrano: revoca gratuita e nuova nomina/sostituzione come confermato dall’utente, sfiducia rinviata al Parlamento. Non cambia alcun dato o parametro politico/economico di scenario. Tutti i JSON precedenti sono intatti. [Contratto](../design/specs/PREMIER_CYCLE.md).
 
-## Rappresentanza parlamentare (corrente)
+## Rappresentanza parlamentare (incremento v24)
 
 `schema/scenario-v19.schema.json` e `scenarios/diagnostic-parliament.json` estendono v18 con `parliaments`: camere per paese, titolo, totale e partiti con nome/seggi iniziali espliciti. Nella fixture solo Alba: 100 seggi45/35/20. Il numero dei partiti è configurabile, non costituzionalmente fissato a tre. Nessuna affiliazione dei candidati, ideologia, coalizione o preferenza di voto dedotta.
 
 Stato/slot v24, motore `parliament-1`: rappresentanza persistita e sola lettura finché non saranno definite procedure di elezione/trasferimento. Conteggio oltre metà non è un quorum o una fiducia. Nessun effetto automatico sui poteri sovrani, sul premier, sui conti o sui regimi esteri. Vecchi JSON immutati, nessuna migrazione implicita dei vecchi stati. [Contratto](../design/specs/PARLIAMENT.md).
+
+## Condizioni di coalizione (corrente)
+
+Scenario v20 `diagnostic-coalition.json`, stato/slot v25, motore `coalition-1`: aggiunge a v19 soltanto condizioni di adesione ai programmi offerti, con tutti i dati economici, persone, incarichi, partiti/seggi e regimi esattamente preservati. Ogni partito della camera configurata dichiara requisiti su topic/opzioni note; nessuna preferenza inferita dal nome.
+
+Il sovrano propone, i partiti rispondono deterministicamente con motivazioni, ultima proposta/ultimo accordo sono persistiti. Nessun voto di fiducia, politica applicata o bonus economico. Il sostegno riguarda lo specifico incarico, non passa automaticamente al successore. Vecchi JSON intatti e nessuna migrazione implicita dei vecchi stati. [Contratto](../design/specs/COALITIONS.md).

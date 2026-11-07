@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
 from engine.market import trade, quote_trade
+from engine.coalition import coalition_report, preview_coalition, propose_coalition
 from engine.parliament import parliament_report
 from engine.premier import appoint_prime_minister, preview_prime_minister, government_report, change_prime_minister, preview_premier_change
 from engine.cabinet import appoint_minister, preview_appointment
@@ -75,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in ('/api/state', '/api/export', '/api/preview', '/api/government', '/api/parliament'):
+        if path in ('/api/state', '/api/export', '/api/preview', '/api/government', '/api/parliament', '/api/coalition'):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 if path == '/api/preview':
@@ -83,6 +84,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.json_reply(200, {'state': session['state'], 'preview': preview_day(session['state'])}, token)
                     except ValueError as error:
                         self.json_reply(400, {'error': str(error)[:1000]}, token)
+                elif path == '/api/coalition':
+                    self.json_reply(200, {'state': session['state'], 'coalition': coalition_report(session['state'])}, token)
                 elif path == '/api/parliament':
                     self.json_reply(200, {'state': session['state'], 'parliament': parliament_report(session['state'])}, token)
                 elif path == '/api/government':
@@ -129,6 +132,12 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 state = session['state']
+                if path == '/api/coalition-preview':
+                    if set(command) != {'parties', 'terms'}:
+                        raise ValueError('Campi della proposta di coalizione non validi.')
+                    projected = preview_coalition(state, command['parties'], command['terms'])
+                    self.json_reply(200, {'state': state, **projected}, token)
+                    return
                 if path == '/api/premier-change-preview':
                     if set(command) != {'action', 'candidate_id'} or command['action'] not in ('dismiss', 'replace'):
                         raise ValueError('Campi o azione del cambio premier non validi.')
@@ -214,6 +223,11 @@ class Handler(BaseHTTPRequestHandler):
                         expected = public_control_basis(state, [{'premier_action': command['change'], 'candidate_id': command['candidate_id']}])
                         if type(command['preview_basis']) is not str or command['preview_basis'] != expected:
                             raise ValueError('Anteprima del cambio premier superata: ricalcola prima di confermare.')
+                    elif action == 'propose_coalition' and set(command) == {'action', 'parties', 'terms', 'preview_basis'}:
+                        projected = preview_coalition(state, command['parties'], command['terms'])
+                        if type(command['preview_basis']) is not str or command['preview_basis'] != projected['basis']:
+                            raise ValueError('Anteprima della coalizione superata: ricalcola prima di confermare.')
+                        result = propose_coalition(state, command['parties'], command['terms'])
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:
@@ -235,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8000)
-    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json', 'diagnostic-fiscal-treasury.json', 'diagnostic-ministerial-procurement.json', 'diagnostic-public-distribution.json', 'diagnostic-public-freight.json', 'diagnostic-ministerial-decisions.json', 'diagnostic-cabinet-appointments.json', 'diagnostic-candidate-programs.json', 'diagnostic-prime-minister.json', 'diagnostic-parliament.json'), default='diagnostic-parliament.json')
+    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json', 'diagnostic-fiscal-treasury.json', 'diagnostic-ministerial-procurement.json', 'diagnostic-public-distribution.json', 'diagnostic-public-freight.json', 'diagnostic-ministerial-decisions.json', 'diagnostic-cabinet-appointments.json', 'diagnostic-candidate-programs.json', 'diagnostic-prime-minister.json', 'diagnostic-parliament.json', 'diagnostic-coalition.json'), default='diagnostic-coalition.json')
     args = parser.parse_args()
     server = DiagnosticServer(('0.0.0.0', args.port), args.scenario)
     print(f'Pannello diagnostico disponibile sulla porta {server.server_port}', flush=True)

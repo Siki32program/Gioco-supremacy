@@ -153,3 +153,7 @@ Il [contratto corrente](PREMIER_CYCLE.md) introduce stato/slot v23 sullo stesso 
 ## Aggiornamento: prima rappresentanza parlamentare
 
 Il [contratto del Parlamento](PARLIAMENT.md) porta la fixture corrente a scenario19 e lo stato/slot a24, con partiti e seggi espliciti e report puro. Le regole del ciclo sovrano restano invariate: nomina/revoca libere e gratuite, nessun requisito di maggioranza. Le precedenti indicazioni di versione in questo documento descrivono il relativo incremento. Il Parlamento non deduce coalizioni, fiducia o sfiducia dalla rappresentanza; non cambia risorse o regimi esteri.
+
+## Aggiornamento: primi accordi espliciti
+
+Il [contratto degli accordi](COALITIONS.md) introduce scenario20/stato e slot25: il sovrano propone, i partiti rispondono secondo condizioni esplicite concordate dall’utente. Il sostegno non è dedotto dai seggi e non applica politiche o vincoli alle nomine/revoca gratuite. Le precedenti versioni indicate descrivono il relativo incremento. La sfiducia e l’attuazione delle promesse restano fuori dal perimetro.

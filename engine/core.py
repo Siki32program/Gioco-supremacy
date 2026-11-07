@@ -10,6 +10,7 @@ from tools.validate_scenario import (
 
 from engine.production import initialize_production, run_production_day, validate_production
 
+from engine.coalition import initialize_coalition, validate_coalition
 from engine.parliament import initialize_parliament, validate_parliament
 from engine.premier import initialize_prime_minister, validate_prime_minister
 from engine.cabinet import initialize_cabinet, validate_cabinet
@@ -30,7 +31,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v24.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v25.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -54,8 +55,8 @@ def validate_state(state):
     errors.extend(validate_scenario(state['scenario']))
     if errors:
         return errors
-    if state['scenario']['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):
-        return ['Engine requires scenario v2 through v19 with explicit domains']
+    if state['scenario']['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
+        return ['Engine requires scenario v2 through v20 with explicit domains']
     try:
         expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
     except ValueError as error:
@@ -74,6 +75,7 @@ def validate_state(state):
         errors.append('rng.state: must equal seed before first draw')
     errors.extend(validate_prime_minister(state))
     errors.extend(validate_parliament(state))
+    errors.extend(validate_coalition(state))
     errors.extend(validate_public_controls(state))
     cabinet_errors = validate_cabinet(state)
     if cabinet_errors:
@@ -109,11 +111,11 @@ def _require(state):
 def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
-    if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):
-        raise ValueError('Engine requires scenario v2 through v19 with explicit domains')
+    if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
+        raise ValueError('Engine requires scenario v2 through v20 with explicit domains')
     state = {
-        'schema_version': 24,
-        'engine_version': 'parliament-1',
+        'schema_version': 25,
+        'engine_version': 'coalition-1',
         'actors': initialize_actors(scenario),
         'market': initialize_market(scenario),
         'treasury': initialize_treasury(scenario),
@@ -125,6 +127,7 @@ def create_state(scenario, player_country_id, seed=1):
         'cabinet': initialize_cabinet(scenario),
         'prime_minister': initialize_prime_minister(scenario),
         'parliament': initialize_parliament(scenario),
+        'coalition': initialize_coalition(),
         'directives': initialize_directives(scenario),
         'supply': initialize_supply(scenario),
         'transport': initialize_transport(),
