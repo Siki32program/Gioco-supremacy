@@ -157,3 +157,7 @@ Il [contratto del Parlamento](PARLIAMENT.md) porta la fixture corrente a scenari
 ## Aggiornamento: primi accordi espliciti
 
 Il [contratto degli accordi](COALITIONS.md) introduce scenario20/stato e slot25: il sovrano propone, i partiti rispondono secondo condizioni esplicite concordate dall’utente. Il sostegno non è dedotto dai seggi e non applica politiche o vincoli alle nomine/revoca gratuite. Le precedenti versioni indicate descrivono il relativo incremento. La sfiducia e l’attuazione delle promesse restano fuori dal perimetro.
+
+## Aggiornamento: attuazione e reazioni
+
+Il [contratto degli impegni](COMMITMENTS.md) introduce scenario21/stato e slot26. L’utente ha scelto criteri espliciti per impegno e avviso seguito da possibile ritiro: sono ora osservate impostazioni operative e distribuzioni reali, senza attuazione automatica delle politiche, sfiducia o caduta del premier. Le precedenti versioni/indicazioni che non esistessero reazioni descrivono il relativo incremento. Credibilità, penalità e regole costituzionali restano aperte.

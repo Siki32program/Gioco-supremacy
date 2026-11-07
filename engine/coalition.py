@@ -3,7 +3,7 @@ from copy import deepcopy
 
 
 def initialize_coalition():
-    return {'next_id': 1, 'proposals': {}, 'agreements': {}}
+    return {'next_id': 1, 'proposals': {}, 'agreements': {}, 'monitoring': {}}
 
 
 def definition(scenario):
@@ -78,6 +78,11 @@ def coalition_report(state):
         countries[cid] = {'proposal': _describe(state, cid, state['coalition']['proposals'].get(cid)),
                           'agreement': agreement,
                           'current_support_seats': agreement['accepted_seats'] if agreement and agreement['current_premier'] else 0}
+    from engine.commitments import monitoring_report
+    for cid, country in countries.items():
+        country['monitoring'] = monitoring_report(state, cid)
+        if country['agreement'] and country['agreement']['current_premier'] and country['monitoring']:
+            country['current_support_seats'] = sum(state['parliament']['seats'][cid][pid] for pid, p in country['monitoring']['parties'].items() if p['status'] != 'withdrawn')
     return {'day': state['clock']['days_elapsed'], 'countries': countries}
 
 
@@ -99,6 +104,8 @@ def propose_coalition(state, parties, terms):
     result['coalition']['proposals'][cid] = record
     if any(d['accepted'] for d in decisions.values()):
         result['coalition']['agreements'][cid] = deepcopy(record)
+        from engine.commitments import initialize_monitoring
+        initialize_monitoring(result, cid)
     _require(result)
     return result
 
