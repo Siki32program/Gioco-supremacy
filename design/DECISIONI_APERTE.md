@@ -82,3 +82,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Produzione delle imprese implementata
 
 [Linee assegnate nello scenario](specs/ENTERPRISE_PRODUCTION.md), input/output nel magazzino proprio, corrispettivi operativi finanziati dal conto dell’impresa e ricevuti da un soggetto locale esplicito. Nessuna assegnazione politica di proprietà o estensione dei poteri sui privati. Proposta successiva: salari finanziati con rapporti di lavoro e fabbisogni espliciti, prima di tasse e budget ministeriali.
+
+### Lavoro e salari finanziati implementati
+
+[Contratti sintetici per lotto](specs/FUNDED_EMPLOYMENT.md) con capacità lavorativa delle famiglie, pagamenti dai fondi d’impresa e ledger riconciliati. Non sono contratti giuslavoristici o nuove competenze politiche del sovrano. Nessuna emissione di redditi, anticipo pubblico, imposta o acquisto autonomo. Proposta successiva: acquisti essenziali delle famiglie secondo fabbisogno e budget, usando redditi e riserve esistenti.

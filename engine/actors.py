@@ -1,5 +1,8 @@
 """Separate diagnostic agents; no implied state authority over private firms."""
 
+EMPLOYMENT_FIELDS = ('wages_paid', 'wages_received', 'labor_supplied', 'labor_used',
+                     'last_labor_supplied', 'last_labor_used')
+
 MAPS = ('stocks', 'bought', 'sold', 'paid', 'received', 'consumed', 'unmet', 'last_consumed',
         'production_consumed', 'production_produced')
 
@@ -12,12 +15,13 @@ def initialize_actors(scenario):
         record['stocks'].update(definition['stocks'])
         record['cash'] = definition['cash']
         record['operating_paid'] = record['operating_received'] = 0
+        record.update({key: 0 for key in EMPLOYMENT_FIELDS})
         result[aid] = record
     return result
 
 
 def expected_enterprise_ledger(state):
-    """Reconstruct manufacturing resources and service transfers from batch totals."""
+    """Reconstruct resources, service payments and wages from batch totals."""
     from engine.production import units
     expected = initialize_actors(state['scenario'])
     recipes = {r['id']: r for r in state['scenario']['recipes']}
@@ -32,6 +36,19 @@ def expected_enterprise_ledger(state):
             cost = count * assignment['fee_per_batch']
             owner['operating_paid'] += cost
             recipient['operating_received'] += cost
+            contract = state['scenario'].get('employment', {}).get(pid, {}).get(rid)
+            if contract:
+                household = expected[contract['household_id']]
+                last = state['production']['last_day_batches'].get(pid, {}).get(rid, 0)
+                work = count * contract['labor_per_batch']
+                last_work = last * contract['labor_per_batch']
+                wages = count * contract['wage_per_batch']
+                owner['labor_used'] += work
+                owner['last_labor_used'] += last_work
+                household['labor_supplied'] += work
+                household['last_labor_supplied'] += last_work
+                owner['wages_paid'] += wages
+                household['wages_received'] += wages
     return expected
 
 
@@ -58,7 +75,9 @@ def validate_actors(state):
         for key in MAPS:
             if set(record[key]) != set(initial[aid][key]):
                 errors.append(f'actors.{aid}.{key}: resource IDs mismatch')
-        values = [record['cash'], record['operating_paid'], record['operating_received']] + [v for key in MAPS for v in record[key].values()]
+        values = ([record['cash'], record['operating_paid'], record['operating_received']]
+                  + [record[key] for key in EMPLOYMENT_FIELDS]
+                  + [v for key in MAPS for v in record[key].values()])
         if any(type(v) is not int or v < 0 for v in values):
             errors.append(f'actors.{aid}: nonnegative integer balances required')
     if errors:
@@ -68,12 +87,16 @@ def validate_actors(state):
     for aid, record in actual.items():
         definition = state['scenario']['economic_actors'][aid]
         goods = state['scenario'].get('local_market', {}).get('venues', {}).get(definition['province_id'], {}).get('goods', {})
-        for field in ('production_consumed', 'production_produced', 'operating_paid', 'operating_received'):
+        for field in ('production_consumed', 'production_produced', 'operating_paid', 'operating_received') + EMPLOYMENT_FIELDS:
             if record[field] != enterprise[aid][field]:
                 errors.append(f'actors.{aid}.{field}: manufacturing ledger mismatch')
         if record['cash'] != (initial[aid]['cash'] - sum(record['paid'].values()) + sum(record['received'].values())
-                              - record['operating_paid'] + record['operating_received']):
+                              - record['operating_paid'] + record['operating_received']
+                              - record['wages_paid'] + record['wages_received']):
             errors.append(f'actors.{aid}: cash ledger mismatch')
+        capacity = definition.get('labor_capacity_per_day', 0)
+        if record['labor_supplied'] > days * capacity or record['last_labor_supplied'] > capacity:
+            errors.append(f'actors.{aid}: household labor capacity exceeded')
         for rid, opening in initial[aid]['stocks'].items():
             bought, sold = record['bought'][rid], record['sold'][rid]
             paid, received = record['paid'][rid], record['received'][rid]

@@ -86,3 +86,7 @@ Dopo due giorni l’impresa ha esaurito i propri cereali, prodotto 8 t farina e 
 Chromium locale a 390px e 1440px: titolare/tariffa, anteprima di conto/output, primo giorno produttivo, vendita privata senza addebito pubblico, salvataggio/ripristino dei costi, concorrenza tramite priorità, nessun overflow o errore JavaScript. Demo 3650 giorni con ripresa deterministica, validazione delle fixture precedenti e correnti, audit dei dati storici e sintassi JS.
 
 **Prossimo incremento proposto:** salari esplicitamente finanziati da imprese verso famiglie, con fabbisogno di lavoro e contratti sintetici dichiarati nello scenario, senza emissione automatica di redditi. Non si deducono da questo laboratorio diritti di proprietà, legislazione del lavoro o poteri ministeriali; tasse e bilanci pubblici richiedono ancora un modello distinto.
+
+## Aggiornamento: lavoro e salari
+
+Il contratto corrente [Lavoro e salari finanziati](FUNDED_EMPLOYMENT.md) aggiunge scenario v8, stato/slot v11, capacità lavorativa condivisa e paghe per lotto da imprese a famiglie. Il budget d’impresa copre insieme servizi e salari; il conto del paese non finanzia le retribuzioni. Nessuna migrazione automatica dei checkpoint precedenti o modifica politica dei contratti.

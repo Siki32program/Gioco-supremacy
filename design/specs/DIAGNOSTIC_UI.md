@@ -97,3 +97,7 @@ Il nuovo [contratto dei soggetti economici](ECONOMIC_ACTORS.md) introduce scenar
 ## Aggiornamento: produzione d’impresa
 
 La [produzione delle imprese](ENTERPRISE_PRODUCTION.md) aggiunge assegnazioni esplicite, input/output privati e costi operativi con destinatari dichiarati. Contratto corrente: scenario v7, stato/slot v10; nessuna migrazione automatica. Le linee non assegnate restano provinciali e i contatori di produzione territoriali includono tutti i titolari. Non si introducono ancora salari o imposte.
+
+## Aggiornamento: lavoro e salari
+
+Il contratto corrente [Lavoro e salari finanziati](FUNDED_EMPLOYMENT.md) aggiunge scenario v8, stato/slot v11, capacità lavorativa condivisa e paghe per lotto da imprese a famiglie. Il budget d’impresa copre insieme servizi e salari; il conto del paese non finanzia le retribuzioni. Nessuna migrazione automatica dei checkpoint precedenti o modifica politica dei contratti.
