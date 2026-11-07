@@ -43,8 +43,8 @@ Non è stato scelto un sistema definitivo di slot/salvataggi della campagna: que
 
 ## API e limiti
 
-- `GET /api/state`: snapshot stato v5.
-- `GET /api/export`: envelope checkpoint v1 con payload stato v5 e checksum.
+- `GET /api/state`: snapshot stato v6.
+- `GET /api/export`: envelope checkpoint v1 con payload stato v6 e checksum.
 - `POST /api/command`: `pause`, `speed`, `tick`, `step`, `reset` con campi esatti.
 - `POST /api/import`: checkpoint; validazione condivisa con la persistenza su file, checksum e controllo di corrispondenza con la fixture inclusa.
 
@@ -56,7 +56,7 @@ Questi accorgimenti **non sostituiscono autenticazione, HTTPS e hardening di pro
 
 ## Verifiche eseguite
 
-- Suite Python corrente: 166 test, inclusi 20 di integrazione HTTP con server reale su porta temporanea.
+- Suite Python corrente: 187 test, inclusi 22 di integrazione HTTP con server reale su porta temporanea.
 - `node --check web/static/app.js` (controllo sintattico in CI; Node non serve per avviare il pannello).
 - Verifica locale Chromium: connessione, giorno manuale, produzione, slot, download/export, file import, velocità 3x, pausa e ripristino. Viewport desktop 1440 e mobile 390 px senza overflow orizzontale e senza errori JavaScript.
 
@@ -77,3 +77,7 @@ Il pannello ora legge tratte, modalità, risorse ammesse, durate e capacità dal
 ### Aggiornamento giacimenti
 
 La fixture corrente è `synthetic-v3.json`; il motore usa payload e slot browser v5. Aggiunta sezione **Giacimenti**, con riserva, input e consuntivi estrattivi. Il magazzino e il trasporto includono il minerale di ferro estratto. Specifiche e compatibilità: [PRIMARY_SUPPLY.md](PRIMARY_SUPPLY.md). I paragrafi degli incrementi v3/v4 sopra sono riferimenti storici.
+
+### Aggiornamento direttive e anteprima
+
+La fixture corrente è `diagnostic-directives.json` (contratto scenario v3), con payload e slot browser v6. Aggiunti controlli di attività/priorità e `GET /api/preview` per una proiezione su copia del prossimo giorno. Il server restituisce snapshot di base e anteprima coerenti sotto lock; la simulazione non viene modificata. Vedere [PRODUCTION_DIRECTIVES.md](PRODUCTION_DIRECTIVES.md). I paragrafi dei precedenti incrementi restano riferimenti storici.

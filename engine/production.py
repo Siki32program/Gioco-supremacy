@@ -1,6 +1,6 @@
 """Daily whole-batch production with exact integer micro-units.
 
-All recipes reserve opening stocks in stable ID order. Outputs become available
+All lines reserve opening stocks by explicit priority, then stable kind/ID order. Outputs become available
 only after all reservations: no same-day cascade or resource creation loops.
 """
 from fractions import Fraction
@@ -51,7 +51,7 @@ def initialize_production(scenario):
 
 def run_production_day(state):
     """Internal dispatcher stage: mutate only the caller-owned copied state."""
-    from engine.supply import plan_primary
+    from engine.supply import plan_primary_source
     scenario, economy = state['scenario'], state['production']
     recipes = {item['id']: item for item in scenario['recipes']}
     for province in sorted(scenario['provinces'], key=lambda item: item['id']):
@@ -60,11 +60,19 @@ def run_production_day(state):
         remaining = {item['infrastructure_id']: whole_capacity(item['capacity'])
                      for item in province['infrastructure']}
         incoming = {rid: 0 for rid in available}
-        plan_primary(state, province, available, remaining, incoming)
-        for line in sorted(province['production'], key=lambda item: item['recipe_id']):
-            rid = line['recipe_id']
+        directives = state['directives'][pid]
+        jobs = [('primary', source['id'], source) for source in scenario.get('primary_sources', [])
+                if source['province_id'] == pid]
+        jobs += [('manufacturing', line['recipe_id'], line) for line in province['production']]
+        jobs.sort(key=lambda job: (directives[job[0]][job[1]]['priority'],
+                                  0 if job[0] == 'primary' else 1, job[1]))
+        for kind, rid, line in jobs:
+            directive = directives[kind][rid]
+            if kind == 'primary':
+                plan_primary_source(state, line, available, remaining, incoming, directive['enabled'])
+                continue
             recipe = recipes[rid]
-            count = whole_capacity(line['batches_per_day_capacity'])
+            count = whole_capacity(line['batches_per_day_capacity']) if directive['enabled'] else 0
             for iid in recipe['required_infrastructure_ids']:
                 count = min(count, remaining.get(iid, 0))
             for item in recipe['inputs']:

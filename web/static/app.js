@@ -1,9 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v5';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v6';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
+let projection=null, projectionBasis='', directiveBasis='';
+const directiveDrafts=new Map();
 let sessionToken;
 try { sessionToken = sessionStorage.getItem('regno.diagnostic.session'); } catch {}
 function message(text, error = false) { $('message').textContent = text; $('message').classList.toggle('error', error); }
@@ -28,6 +30,7 @@ function batchSum(key) {
   return manufacturing+Object.values(state.supply||{}).reduce((sum,source)=>sum+source[key],0);
 }
 function render() {
+  if(projection && projectionBasis!==JSON.stringify(state))projection=null;
   const {clock, scenario, production: p} = state;
   const date = new Date(clock.date + 'T12:00:00Z');
   $('date').textContent = new Intl.DateTimeFormat('it-IT', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}).format(date);
@@ -62,6 +65,7 @@ function render() {
     for (const key of ['stocks','consumed','produced']) cell(row, fmt.format(p[key][selected][resource.id] / p.scale));
     $('stocks').append(row);
   }
+  renderDirectives();
   renderSupply();
   renderFreight();
   $('line-details').replaceChildren();
@@ -81,7 +85,7 @@ function render() {
     $('line-details').append(line('Manifattura locale', 'Non presente'));
   }
 }
-async function command(data, feedback) { state = await request('/api/command', data); last = performance.now(); render(); if (feedback) message(feedback); }
+async function command(data, feedback, onApplied) { state = await request('/api/command', data); if(onApplied)onApplied(); last = performance.now(); render(); if (feedback) message(feedback); }
 function action(id, work) { $(id).addEventListener('click', () => enqueue(work).catch(() => {})); }
 $('province').addEventListener('change', () => { selected = $('province').value; render(); });
 action('pause', () => command({action:'pause', paused:!state.clock.paused}, 'Stato del tempo aggiornato.'));
@@ -90,11 +94,11 @@ action('step', () => command({action:'step',days:1}, 'Una giornata risolta: scor
 action('step30', () => command({action:'step',days:30}, 'Trenta giornate risolte in sequenza.'));
 function slotInfo() { try { $('save-info').textContent = localStorage.getItem(SLOT) ? 'Checkpoint presente in questo browser. Ripristino manuale.' : 'Nessun salvataggio locale rilevato.'; } catch { $('save-info').textContent = 'Archiviazione locale non disponibile: usa Esporta JSON.'; } }
 action('save', async () => { const raw = await request('/api/export', undefined, true); localStorage.setItem(SLOT,raw); slotInfo(); message('Checkpoint salvato nel browser.'); });
-action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
+action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear(); directiveBasis=''; last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
 action('export', async () => { const raw = await request('/api/export', undefined, true); const url = URL.createObjectURL(new Blob([raw],{type:'application/json'})); const link = document.createElement('a'); link.href=url; link.download=`regno-mondiale-${state.clock.date}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); message('Esportazione completata. Conserva il file come backup.'); });
 $('import').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
-action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) await command({action:'reset'}, 'Scenario ricominciato in pausa.'); });
+$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear(); directiveBasis=''; last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
+action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();directiveBasis='';await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
 document.addEventListener('visibilitychange', () => { last=performance.now(); if (document.hidden && connected) enqueue(() => command({action:'pause',paused:true}, 'Tempo messo in pausa perché la pagina non era visibile.')).catch(() => {}); });
 setInterval(() => { const now=performance.now(), elapsed=Math.min(2000,Math.floor(now-last)); if (!connected || document.hidden || tickBusy || state.clock.paused) { last=now; return; } last=now; tickBusy=true; enqueue(async () => { state=await request('/api/command',{action:'tick',elapsed_ms:elapsed}); render(); }).catch(() => {}).finally(() => {tickBusy=false;}); },250);
 slotInfo();
@@ -178,7 +182,8 @@ function renderSupply(){
     card.append(title,info,progress,line('Riserva residua',`${fmt.format(record.remaining/scale)} / ${fmt.format(source.reserve)} ${resource.unit}`),line('Estratto cumulativo',`${fmt.format(record.extracted/scale)} ${resource.unit}`),line('Capacità nominale',`${fmt.format(source.batches_per_day_capacity)} lotti/giorno`),line('Ultima giornata',`${record.last_day_batches} lotti · ${fmt.format(record.last_day_batches*source.output_per_batch)} ${resource.unit}`));
     const inputs=document.createElement('p');inputs.className='muted';inputs.textContent='Per lotto: '+source.inputs.map(input=>{const r=state.scenario.resources.find(r=>r.id===input.resource_id);return `${fmt.format(input.amount)} ${r.unit} ${r.name.toLowerCase()}`;}).join(' + ')+` → ${fmt.format(source.output_per_batch)} ${resource.unit} ${resource.name.toLowerCase()}.`;
     const status=document.createElement('p');status.className='deposit-status';
-    if(record.remaining===0)status.textContent='Giacimento esaurito: estrazione arrestata.';
+    if(!state.directives[source.province_id].primary[source.id].enabled)status.textContent='Sospesa per direttiva: nessuna estrazione nella prossima giornata.';
+    else if(record.remaining===0)status.textContent='Giacimento esaurito: estrazione arrestata.';
     else if(record.remaining<Math.round(source.output_per_batch*scale))status.textContent='Riserva insufficiente per un lotto intero.';
     else if(state.clock.days_elapsed===0)status.textContent='In attesa della prima giornata.';
     else if(record.last_day_batches>0)status.textContent='Estrazione registrata nell’ultima giornata.';
@@ -187,3 +192,42 @@ function renderSupply(){
   }
   if(!sources.length){const text=document.createElement('p');text.className='muted';text.textContent='Nessun giacimento configurato nello scenario.';$('supply-cards').append(text);}
 }
+
+function renderDirectives(){
+  const basis=JSON.stringify([state.control.player_country_id,state.directives]);
+  if(basis!==directiveBasis){
+    directiveBasis=basis;$('directive-lines').replaceChildren();
+    for(const province of state.scenario.provinces){
+      const lines=[...province.production.map(line=>({kind:'manufacturing',id:line.recipe_id,name:state.scenario.recipes.find(r=>r.id===line.recipe_id).name})),...(state.scenario.primary_sources||[]).filter(source=>source.province_id===province.id).map(source=>({kind:'primary',id:source.id,name:source.name}))];
+      const owned=province.sovereign_country_id===state.control.player_country_id && province.controller_country_id===state.control.player_country_id;
+      for(const line of lines){
+        const key=`${province.id}|${line.kind}|${line.id}`;
+        const setting=directiveDrafts.get(key)||state.directives[province.id][line.kind][line.id];
+        const form=document.createElement('form');form.className='directive-row';form.dataset.line=line.id;form.dataset.province=province.id;form.dataset.kind=line.kind;
+        const title=document.createElement('div');title.className='line-title';const name=document.createElement('strong');name.textContent=line.name;const context=document.createElement('small');context.textContent=`${province.name} · ${line.kind==='primary'?'Estrazione':'Manifattura'}${owned?'':' · AI, sola lettura'}`;title.append(name,context);
+        const model=line.kind==='primary'?state.scenario.primary_sources.find(s=>s.id===line.id):state.scenario.recipes.find(r=>r.id===line.id);
+        const quantityLabel=item=>{const r=state.scenario.resources.find(r=>r.id===item.resource_id);return `${fmt.format(item.amount)} ${r.unit} ${r.name.toLowerCase()}`;};
+        const formula=document.createElement('small');formula.className='line-formula';formula.textContent='Per lotto: '+model.inputs.map(quantityLabel).join(' + ')+' → '+(line.kind==='primary'?quantityLabel({resource_id:model.resource_id,amount:model.output_per_batch}):model.outputs.map(quantityLabel).join(' + '));title.append(formula);const dirty=document.createElement('small');dirty.className='draft-status';title.append(dirty);
+        const enabledLabel=document.createElement('label'),enabled=document.createElement('input');enabled.type='checkbox';enabled.checked=setting.enabled;enabled.disabled=!owned;enabled.setAttribute('aria-label',`Attività ${line.name}`);enabledLabel.append(enabled,document.createTextNode('Attivo'));
+        const priorityLabel=document.createElement('label');priorityLabel.textContent='Priorità';const priority=document.createElement('select');priority.setAttribute('aria-label',`Priorità ${line.name}`);priority.disabled=!owned;
+        for(let n=1;n<=5;n++){const option=document.createElement('option');option.value=String(n);option.textContent=String(n);priority.append(option);}priority.value=String(setting.priority);priorityLabel.append(priority);
+        const apply=document.createElement('button');apply.type='submit';apply.textContent='Applica';apply.disabled=!owned;
+        const forecast=document.createElement('span');forecast.className='forecast';forecast.dataset.kind=line.kind;forecast.dataset.province=province.id;forecast.dataset.line=line.id;
+        form.append(title,enabledLabel,priorityLabel,apply,forecast);
+        const remember=()=>{directiveDrafts.set(key,{enabled:enabled.checked,priority:Number(priority.value)});renderDirectives();};enabled.addEventListener('change',remember);priority.addEventListener('change',remember);
+        form.addEventListener('submit',event=>{event.preventDefault();const data={action:'directive',province_id:province.id,kind:line.kind,line_id:line.id,enabled:enabled.checked,priority:Number(priority.value)};enqueue(()=>command(data,'Direttiva applicata dalla prossima giornata. I consuntivi precedenti sono conservati.',()=>{const draft=directiveDrafts.get(key);if(draft && draft.enabled===data.enabled && draft.priority===data.priority)directiveDrafts.delete(key);})).catch(()=>{});});
+        $('directive-lines').append(form);
+      }
+    }
+  }
+  for(const form of document.querySelectorAll('.directive-row')){const saved=state.directives[form.dataset.province][form.dataset.kind][form.dataset.line];const dirty=form.querySelector('input').checked!==saved.enabled||Number(form.querySelector('select').value)!==saved.priority;form.querySelector('.draft-status').textContent=dirty?'Modifiche non applicate':'Impostazione applicata';}
+  for(const cell of document.querySelectorAll('.forecast')){
+    const count=projection ? (cell.dataset.kind==='primary'?projection.primary[cell.dataset.line]:projection.manufacturing[cell.dataset.province][cell.dataset.line]) : null;
+    const lastCount=cell.dataset.kind==='primary'?state.supply[cell.dataset.line].last_day_batches:state.production.last_day_batches[cell.dataset.province][cell.dataset.line];
+    cell.textContent=`Ultima: ${lastCount} lotti · Prossima: ${count===null?'—':count}`;
+  }
+  $('preview-status').textContent=projection?`Proiezione al ${projection.date} · stato del ${projection.base_date}`:'Anteprima non calcolata o da aggiornare dopo le modifiche.';
+  $('preview-deltas').replaceChildren();
+  if(projection){for(const province of state.scenario.provinces){const card=document.createElement('div');card.className='preview-province';const title=document.createElement('h3');title.textContent=province.name;const text=document.createElement('p');text.textContent=state.scenario.resources.map(resource=>{const delta=projection.stocks_delta[province.id][resource.id]/projection.scale;return `${resource.name}: ${delta>0?'+':''}${fmt.format(delta)} ${resource.unit}`;}).join(' · ');card.append(title,text);$('preview-deltas').append(card);}}
+}
+action('preview',async()=>{const result=await request('/api/preview');state=result.state;projection=result.preview;projectionBasis=JSON.stringify(state);render();message('Anteprima calcolata senza modificare la simulazione.');});

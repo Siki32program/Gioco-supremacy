@@ -10,13 +10,14 @@ from tools.validate_scenario import (
 
 from engine.production import initialize_production, run_production_day, validate_production
 
+from engine.directives import initialize_directives, validate_directives
 from engine.supply import initialize_supply, validate_supply
 from engine.transport import initialize_transport, deliver_day, validate_transport
 
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v5.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v6.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -60,6 +61,7 @@ def validate_state(state):
         errors.append('rng.state: must equal seed before first draw')
     errors.extend(validate_transport(state))
     errors.extend(validate_supply(state))
+    errors.extend(validate_directives(state))
     if not errors:
         errors.extend(validate_production(state))
     return errors
@@ -77,8 +79,9 @@ def create_state(scenario, player_country_id, seed=1):
     if scenario['schema_version'] not in (2, 3):
         raise ValueError('Engine requires scenario v2 or v3 with explicit domains')
     state = {
-        'schema_version': 5,
-        'engine_version': 'supply-1',
+        'schema_version': 6,
+        'engine_version': 'directives-1',
+        'directives': initialize_directives(scenario),
         'supply': initialize_supply(scenario),
         'transport': initialize_transport(),
         'production': initialize_production(scenario),

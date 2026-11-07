@@ -8,33 +8,30 @@ def initialize_supply(scenario):
             for s in scenario.get('primary_sources', [])}
 
 
-def plan_primary(state, province, available, remaining_capacity, incoming):
-    """Share opening input stocks and capacity with manufacturing; no output cascade."""
+def plan_primary_source(state, source, available, remaining_capacity, incoming, enabled=True):
+    """Plan one source within the province's shared, priority-ordered budget."""
     ledger = state['production']
-    pid = province['id']
-    sources = sorted((s for s in state['scenario'].get('primary_sources', [])
-                      if s['province_id'] == pid), key=lambda s: s['id'])
-    for source in sources:
-        record = state['supply'][source['id']]
-        output = units(source['output_per_batch'])
-        count = min(whole_capacity(source['batches_per_day_capacity']), record['remaining'] // output)
-        for iid in source['required_infrastructure_ids']:
-            count = min(count, remaining_capacity.get(iid, 0))
-        for item in source['inputs']:
-            count = min(count, available[item['resource_id']] // units(item['amount']))
-        for iid in source['required_infrastructure_ids']:
-            remaining_capacity[iid] = remaining_capacity.get(iid, 0) - count
-        for item in source['inputs']:
-            rid, quantity = item['resource_id'], units(item['amount']) * count
-            available[rid] -= quantity
-            ledger['consumed'][pid][rid] += quantity
-        quantity = output * count
-        record['remaining'] -= quantity
-        record['extracted'] += quantity
-        record['batches'] += count
-        record['last_day_batches'] = count
-        incoming[source['resource_id']] += quantity
-        ledger['produced'][pid][source['resource_id']] += quantity
+    pid = source['province_id']
+    record = state['supply'][source['id']]
+    output = units(source['output_per_batch'])
+    count = min(whole_capacity(source['batches_per_day_capacity']), record['remaining'] // output) if enabled else 0
+    for iid in source['required_infrastructure_ids']:
+        count = min(count, remaining_capacity.get(iid, 0))
+    for item in source['inputs']:
+        count = min(count, available[item['resource_id']] // units(item['amount']))
+    for iid in source['required_infrastructure_ids']:
+        remaining_capacity[iid] = remaining_capacity.get(iid, 0) - count
+    for item in source['inputs']:
+        rid, quantity = item['resource_id'], units(item['amount']) * count
+        available[rid] -= quantity
+        ledger['consumed'][pid][rid] += quantity
+    quantity = output * count
+    record['remaining'] -= quantity
+    record['extracted'] += quantity
+    record['batches'] += count
+    record['last_day_batches'] = count
+    incoming[source['resource_id']] += quantity
+    ledger['produced'][pid][source['resource_id']] += quantity
 
 
 def validate_supply(state):

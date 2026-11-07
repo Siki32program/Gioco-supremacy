@@ -62,3 +62,7 @@ Implementati scenario v2, tratte con provenienza/modalità/durate/capacità per 
 ## Avanzamento tecnico: approvvigionamento primario
 
 Implementati scenario v3 con riserve finite e input estrattivi, stato v5 con ledger per fonte, capacità condivise con manifattura e pannello Giacimenti. Fixture attiva v3; fixture e dataset precedenti preservati. Vedere [PRIMARY_SUPPLY.md](specs/PRIMARY_SUPPLY.md). Non sono ancora modellati agricoltura rinnovabile, salari o mercati. Prossimo incremento proposto: direttive diagnostiche per attività e priorità delle linee.
+
+## Avanzamento tecnico: direttive produttive diagnostiche
+
+Implementati attività/priorità persistenti per impianti interni, pianificazione unificata su risorse/capacità condivise, anteprima pura con lo stesso motore e fixture separata con due macinazioni concorrenti. Stato v6, scenari v2/v3 invariati. Vedere [PRODUCTION_DIRECTIVES.md](specs/PRODUCTION_DIRECTIVES.md). Non costituisce ancora una scelta sul potere del sovrano sulle imprese private o la delega ministeriale/costo politico. Prossimo incremento proposto: mercato locale e contabilità monetaria conservativa.
