@@ -59,7 +59,7 @@ def validate_market_definition(scenario):
             if (type(good['stock']) is not int or good['stock'] < 0
                     or type(good['price']) is not int or good['price'] <= 0):
                 errors.append('local_market.goods: integer stock and positive integer price required')
-            if scenario['schema_version'] in (5, 6, 7, 8, 9, 10, 11):
+            if scenario['schema_version'] in (5, 6, 7, 8, 9, 10, 11, 12):
                 pricing = good['pricing']
                 if (any(type(value) is not int or value <= 0 for value in pricing.values())
                         or pricing['scarcity_below'] >= pricing['surplus_above']
@@ -73,10 +73,10 @@ def validate_scenario(document):
     """Return all actionable errors. Empty list means valid contract, not historic truth."""
     version = document.get("schema_version") if isinstance(document, dict) else None
     schema_path = (ROOT / f"data/schema/scenario-v{version}.schema.json"
-                   if type(version) is int and version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11) else SCHEMA_PATH)
+                   if type(version) is int and version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) else SCHEMA_PATH)
     schema = load_json(schema_path)
-    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11) else ())
-                   + (("primary_sources",) if version in (3, 4, 5, 6, 7, 8, 9, 10, 11) else ()))
+    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) else ())
+                   + (("primary_sources",) if version in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12) else ()))
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = []
 
@@ -229,9 +229,9 @@ def validate_scenario(document):
                 errors.append(f'{path}: primary extraction requires infrastructure unit lotti/giorno')
             if source['batches_per_day_capacity'] > 0 and installed.get(iid, 0) <= 0:
                 errors.append(f'{path}: missing active infrastructure {iid}')
-    if version in (4, 5, 6, 7, 8, 9, 10, 11):
+    if version in (4, 5, 6, 7, 8, 9, 10, 11, 12):
         errors.extend(validate_market_definition(document))
-    if version in (6, 7, 8, 9, 10, 11):
+    if version in (6, 7, 8, 9, 10, 11, 12):
         provinces = {p['id'] for p in document['provinces']}
         resources = {r['id'] for r in document['resources']}
         for aid, actor in document['economic_actors'].items():
@@ -244,7 +244,7 @@ def validate_scenario(document):
                     errors.append('economic_actors: unknown resource or noninteger quantity')
             if actor['kind'] == 'enterprise' and actor['daily_consumption']:
                 errors.append('economic_actors: enterprises cannot have household consumption')
-    if version in (7, 8, 9, 10, 11):
+    if version in (7, 8, 9, 10, 11, 12):
         provinces_by_id = {p['id']: p for p in document['provinces']}
         actors = document['economic_actors']
         for pid, lines in document['enterprise_production'].items():
@@ -261,7 +261,7 @@ def validate_scenario(document):
                         errors.append('enterprise_production: owner and service recipient must be local enterprises')
                 if assignment['actor_id'] == assignment['fee_recipient_id']:
                     errors.append('enterprise_production: service recipient must differ from payer')
-    if version in (8, 9, 10, 11):
+    if version in (8, 9, 10, 11, 12):
         actors = document['economic_actors']
         for actor in actors.values():
             capacity = actor['labor_capacity_per_day']
@@ -279,7 +279,7 @@ def validate_scenario(document):
                     errors.append('employment: household must exist in the same province')
                 if any(type(contract[key]) is not int for key in ('labor_per_batch', 'wage_per_batch')):
                     errors.append('employment: integer labor and wage required')
-    if version in (9, 10, 11):
+    if version in (9, 10, 11, 12):
         for aid, policy in document['household_purchases'].items():
             actor = document['economic_actors'].get(aid)
             if actor is None or actor['kind'] != 'households':
@@ -295,7 +295,7 @@ def validate_scenario(document):
                 seen.add(rid)
                 if any(type(item[key]) is not int for key in ('lot_size', 'max_unit_price')):
                     errors.append('household_purchases: integer lot and price cap required')
-    if version in (10, 11):
+    if version in (10, 11, 12):
         recipes = {r['id']: r for r in document['recipes']}
         for aid, policy in document['enterprise_trading'].items():
             actor = document['economic_actors'].get(aid)
@@ -319,13 +319,39 @@ def validate_scenario(document):
                     seen.add(rid)
                     if any(type(v) is not int for k, v in item.items() if k != 'resource_id'):
                         errors.append('enterprise_trading: integer quantities and prices required')
-    if version == 11:
+    if version in (11, 12):
         policies = document['fiscal_policy']
         if set(policies) != {c['id'] for c in document['countries']}:
             errors.append('fiscal_policy: exact country IDs required')
         for policy in policies.values():
             if any(type(rate) is not int for rate in policy.values()):
                 errors.append('fiscal_policy: integer basis-point rates required')
+    if version == 12:
+        provinces = {p['id']: p for p in document['provinces']}
+        recipes = {r['id']: r for r in document['recipes']}
+        resources = {r['id'] for r in document['resources']}
+        for mid, ministry in document['ministries'].items():
+            province = provinces.get(ministry['province_id'])
+            if province is None or province['sovereign_country_id'] != ministry['country_id']:
+                errors.append('ministries: province must belong to the declared country')
+            if type(ministry['daily_budget']) is not int:
+                errors.append('ministries: integer budget required')
+            seen = set()
+            for order in ministry['orders'].values():
+                supplier = document['economic_actors'].get(order['supplier_id'])
+                if supplier is None or supplier['kind'] != 'enterprise' or supplier['province_id'] != ministry['province_id']:
+                    errors.append('ministries: local enterprise supplier required')
+                outputs = set()
+                for lines in document['enterprise_production'].values():
+                    for recipe_id, assignment in lines.items():
+                        if assignment['actor_id'] == order['supplier_id']:
+                            outputs.update(x['resource_id'] for x in recipes.get(recipe_id, {}).get('outputs', []))
+                rid = order['resource_id']
+                if rid in seen or rid not in resources or rid not in outputs:
+                    errors.append('ministries: unique resources produced by the supplier required')
+                seen.add(rid)
+                if any(type(v) is not int for k, v in order.items() if k not in ('supplier_id', 'resource_id')):
+                    errors.append('ministries: integer contract quantities and prices required')
     return sorted(errors)
 
 

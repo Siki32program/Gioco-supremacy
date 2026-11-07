@@ -113,3 +113,7 @@ Il [contratto corrente](ENTERPRISE_TRADING.md) introduce scenario v10 e stato/sl
 ## Aggiornamento: fiscalità alla fonte
 
 Il [contratto corrente](FISCAL_TREASURY.md) introduce scenario v11, stato/slot v14 e la nuova fixture di default: trattenute sui salari e sugli incassi lordi delle imprese, tesorerie separate e previsioni lordo-imposte-netto. Le vecchie fixture restano senza imposte; nessuna migrazione dei checkpoint. Le dichiarazioni di assenza di fiscalità nelle sezioni precedenti descrivono quegli incrementi storici.
+
+## Aggiornamento: spesa pubblica finanziata
+
+Il [contratto corrente](MINISTERIAL_PROCUREMENT.md) introduce scenario v12, stato/slot v15, budget di scenario e acquisti pubblici con consegne reali. La tesoreria sottrae le uscite e i fornitori dichiarano incassi pubblici tassati. Nessuna migrazione dei vecchi checkpoint; fixture precedenti senza spese implicite. Le assenze di spesa descritte sopra riguardano il precedente incremento fiscale.

@@ -1,7 +1,7 @@
 """Finite local counterparties. Prices in minor currency units per whole resource unit.
 
 Quantities and inventories use production micro-units. No credit, FX, minting,
-restocking, taxation or implicit transfers. This is a diagnostic, not a budget.
+restocking or implicit transfers. Explicit source taxes settle separately.
 """
 from copy import deepcopy
 

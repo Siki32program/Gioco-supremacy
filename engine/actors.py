@@ -10,7 +10,7 @@ FIRM_MAPS = ('firm_bought', 'firm_paid', 'firm_sold', 'firm_received',
 
 MAPS = FIRM_MAPS + ('stocks', 'bought', 'sold', 'paid', 'received', 'consumed', 'unmet', 'last_consumed',
         'production_consumed', 'production_produced', 'auto_bought', 'auto_paid',
-        'last_auto_bought', 'last_auto_paid', 'last_auto_shortfall')
+        'last_auto_bought', 'last_auto_paid', 'last_auto_shortfall', 'public_sold')
 
 
 def initialize_actors(scenario):
@@ -21,7 +21,7 @@ def initialize_actors(scenario):
         record['stocks'].update(definition['stocks'])
         record['last_auto_status'] = {rid: 'inactive' for rid in resources}
         record['cash'] = definition['cash']
-        record['operating_paid'] = record['operating_received'] = 0
+        record['operating_paid'] = record['operating_received'] = record['public_received'] = 0
         record.update({key: 0 for key in EMPLOYMENT_FIELDS + TAX_FIELDS})
         result[aid] = record
     return result
@@ -82,7 +82,7 @@ def validate_actors(state):
         for key in MAPS:
             if set(record[key]) != set(initial[aid][key]):
                 errors.append(f'actors.{aid}.{key}: resource IDs mismatch')
-        values = ([record['cash'], record['operating_paid'], record['operating_received']]
+        values = ([record['cash'], record['operating_paid'], record['operating_received'], record['public_received']]
                   + [record[key] for key in EMPLOYMENT_FIELDS + TAX_FIELDS]
                   + [v for key in MAPS for v in record[key].values()])
         if any(type(v) is not int or v < 0 for v in values):
@@ -100,7 +100,7 @@ def validate_actors(state):
         if record['cash'] != (initial[aid]['cash'] - sum(record['paid'].values()) + sum(record['received'].values())
                               - record['operating_paid'] + record['operating_received']
                               - record['wages_paid'] + record['wages_received']
-                              - record['wage_tax_paid'] - record['receipts_tax_paid']):
+                              - record['wage_tax_paid'] - record['receipts_tax_paid'] + record['public_received']):
             errors.append(f'actors.{aid}: cash ledger mismatch')
         capacity = definition.get('labor_capacity_per_day', 0)
         if record['labor_supplied'] > days * capacity or record['last_labor_supplied'] > capacity:
@@ -110,7 +110,7 @@ def validate_actors(state):
             paid, received = record['paid'][rid], record['received'][rid]
             consumed, unmet, last = record['consumed'][rid], record['unmet'][rid], record['last_consumed'][rid]
             need = definition['daily_consumption'].get(rid, 0)
-            if (record['stocks'][rid] != opening + bought - sold - consumed + record['production_produced'][rid] - record['production_consumed'][rid]
+            if (record['stocks'][rid] != opening + bought - sold - record['public_sold'][rid] - consumed + record['production_produced'][rid] - record['production_consumed'][rid]
                     or consumed + unmet != days * need or last > min(need, consumed)
                     or (days == 0 and last)):
                 errors.append(f'actors.{aid}.{rid}: stock/consumption ledger mismatch')

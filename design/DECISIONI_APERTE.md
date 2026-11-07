@@ -98,3 +98,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Prima contabilità fiscale implementata
 
 [Imposte alla fonte e tesoreria](specs/FISCAL_TREASURY.md): aliquote di scenario esplicite per salari/incassi lordi, basi cumulative senza perdita delle frazioni, trasferimenti reali e tesoreria inizialmente vuota distinta dal conto diagnostico. Non sono imposte sugli utili, né leggi o competenze politiche già assegnate al sovrano/ministro/parlamento. Nessuna spesa, debito o aliquota modificabile via API. Proposta successiva: budget ministeriali e prime spese pubbliche finanziate, con limiti/destinatari/prestazioni espliciti e competenze politiche da trattare separatamente.
+
+### Budget ministeriali e forniture pubbliche implementati
+
+[Tetti di spesa e contratti locali](specs/MINISTERIAL_PROCUREMENT.md) con consegne fisiche, riserve del fornitore, prezzi/lotti/obiettivi dichiarati, tesoreria finita e tassazione degli incassi. Budget immutabili del laboratorio, non legge di bilancio né nuove competenze del sovrano, ministri o parlamento. I beni restano riserve pubbliche senza bonus o distribuzione gratuita implicita. Proposta successiva: distribuzione controllata verso carenze reali, con destinatari, priorità e costi espliciti.

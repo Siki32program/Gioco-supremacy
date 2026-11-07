@@ -10,7 +10,8 @@ Il progetto contiene documentazione di design, contratti dati validati e un moto
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
-- [Imposte alla fonte e tesoreria](design/specs/FISCAL_TREASURY.md): aliquote esplicite, trasferimenti conservativi e conti pubblici separati; stato corrente v14.
+- [Budget e forniture pubbliche](design/specs/MINISTERIAL_PROCUREMENT.md): spese finanziate, contratti e riserve fisiche; stato corrente v15.
+- [Imposte alla fonte e tesoreria](design/specs/FISCAL_TREASURY.md): aliquote esplicite, trasferimenti conservativi e conti pubblici separati; stato di questo incremento v14.
 - [Scambi autonomi delle imprese](design/specs/ENTERPRISE_TRADING.md): approvvigionamenti e vendite con riserve, budget e limiti; stato di questo incremento v13.
 - [Acquisti essenziali delle famiglie](design/specs/HOUSEHOLD_PURCHASES.md): domanda autonoma finanziata, budget/prezzi/lotti, stato di questo incremento v12.
 - [Lavoro e salari finanziati](design/specs/FUNDED_EMPLOYMENT.md): contratti sintetici, capacità lavorativa condivisa e paghe dai fondi delle imprese, stato v11.
@@ -67,6 +68,7 @@ python3 -m venv .venv
 .venv/bin/python tools/validate_scenario.py data/scenarios/diagnostic-household-purchases.json
 .venv/bin/python tools/validate_scenario.py data/scenarios/diagnostic-enterprise-trading.json
 .venv/bin/python tools/validate_scenario.py data/scenarios/diagnostic-fiscal-treasury.json
+.venv/bin/python tools/validate_scenario.py data/scenarios/diagnostic-ministerial-procurement.json
 .venv/bin/python -m unittest discover -s tests -v
 python3 tools/audit_legacy_data.py
 ```
@@ -81,7 +83,7 @@ Dopo aver installato `requirements-dev.txt`:
 .venv/bin/python -m engine.demo --days 3650 --seed 42
 ```
 
-La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; non simula ancora un bilancio pubblico completo, politica o guerra.** Lo stato è ora v14: i checkpoint v1–v13 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; non simula ancora un bilancio pubblico completo, politica o guerra.** Lo stato è ora v15: i checkpoint v1–v14 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
 
 ## Osservatorio nel browser
 
@@ -95,11 +97,11 @@ Aprire la porta 8000 o la live preview. Il pannello consente pausa/velocità, av
 
 ## Rete logistica della fixture
 
-La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-fiscal-treasury.json`: strada per cereali (10 t/giorno) e farina (4 t/giorno), viaggio di due giorni; rete elettrica per energia (8 MWh/giorno), viaggio di un giorno. Ogni limite è condiviso nei due sensi per la singola risorsa. Il pannello mostra capacità residua, scorte e modalità disponibili.
+La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-ministerial-procurement.json`: strada per cereali (10 t/giorno) e farina (4 t/giorno), viaggio di due giorni; rete elettrica per energia (8 MWh/giorno), viaggio di un giorno. Ogni limite è condiviso nei due sensi per la singola risorsa. Il pannello mostra capacità residua, scorte e modalità disponibili.
 
 Il motore non assegna più automaticamente una capacità o una durata alle adiacenze: una tratta deve essere configurata e ammettere la risorsa. Non è ancora commercio internazionale e non comporta prezzi o pagamenti. Le merci vengono addebitate subito e accreditate una sola volta, prima della produzione nel giorno di arrivo.
 
-Lo slot browser usa la versione v14; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate, v8 con contratti di lavoro espliciti, v9 con piani di acquisto delle famiglie, v10 con scambi autonomi delle imprese e v11 con imposte alla fonte e tesoreria separata. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
+Lo slot browser usa la versione v15; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate, v8 con contratti di lavoro espliciti, v9 con piani di acquisto delle famiglie, v10 con scambi autonomi delle imprese, v11 con imposte alla fonte e tesoreria separata e v12 con budget/forniture pubbliche. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
 
 ## Approvvigionamento primario
 
@@ -111,13 +113,13 @@ La sezione **Giacimenti** mostra riserva, estratto, input e consuntivi. Il miner
 
 Il pannello **Direttive** consente di sospendere/riprendere le linee e impostare priorità da 1 (alta) a 5 (bassa). Le impostazioni si applicano dal prossimo giorno e sono salvate nel checkpoint. Sono controlli diagnostici, non un sistema ministeriale o un costo politico già implementato.
 
-La fixture corrente `diagnostic-fiscal-treasury.json` mantiene una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
+La fixture corrente `diagnostic-ministerial-procurement.json` mantiene una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
 
-**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v14, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
+**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v15, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
 
 ## Primo mercato locale
 
-La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento gratuito del mercato o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente scenario v11 e stato v14; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
+La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento gratuito del mercato o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente scenario v12 e stato v15; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
 
 ### Come provare scarsità ed eccedenza
 
@@ -149,4 +151,8 @@ Il default del precedente incremento è `diagnostic-enterprise-trading.json`: ap
 
 ### Imposte alla fonte e tesoreria
 
-Il default è ora `diagnostic-fiscal-treasury.json`: aliquote dichiarate del 10% sui salari e 5% sugli incassi lordi delle imprese (non utili), con trattenute finanziate dai pagamenti reali e tesoreria inizialmente vuota. Nessuna imposta sui risparmi iniziali, moneta creata, credito o spesa pubblica implicita. Conto diagnostico di mercato e tesoreria sono distinti. Preventivi e anteprime mostrano lordo, imposte e netto; i cumulati conservano le frazioni di centesimo fra pagamenti e salvataggi. Stato/slot v14 senza migrazione; vecchie fixture disponibili senza nuove imposte. [Contratto fiscale e limiti](design/specs/FISCAL_TREASURY.md).
+Il default dell’incremento fiscale v11 è `diagnostic-fiscal-treasury.json`: aliquote dichiarate del 10% sui salari e 5% sugli incassi lordi delle imprese (non utili), con trattenute finanziate dai pagamenti reali e tesoreria inizialmente vuota. Nessuna imposta sui risparmi iniziali, moneta creata, credito o spesa pubblica implicita. Conto diagnostico di mercato e tesoreria sono distinti. Preventivi e anteprime mostrano lordo, imposte e netto; i cumulati conservano le frazioni di centesimo fra pagamenti e salvataggi. Stato/slot v14 senza migrazione; vecchie fixture disponibili senza nuove imposte. [Contratto fiscale e limiti](design/specs/FISCAL_TREASURY.md).
+
+### Budget ministeriali e forniture pubbliche
+
+Il nuovo default è `diagnostic-ministerial-procurement.json`: tetti giornalieri lordi, contratti con imprese locali, prezzi/lotti/riserve e obiettivi di magazzino espliciti. Si paga solo dalla tesoreria esistente, in cambio di merci reali; i ricavi dei fornitori sono tassati. I beni restano in riserve pubbliche separate, senza distribuzione o bonus automatici. Il primo giorno il dicastero alimentare compra 0,1 t per 0,35 SOL; dopo entrate e spesa, la tesoreria contiene 0,53 SOL. Budget di scenario, non nuove competenze politiche. Stato/slot v15, nessuna migrazione. [Contratto, priorità e limiti](design/specs/MINISTERIAL_PROCUREMENT.md).

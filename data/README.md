@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v11.schema.json`; `scenarios/diagnostic-fiscal-treasury.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v12.schema.json`; `scenarios/diagnostic-ministerial-procurement.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -67,6 +67,10 @@
 
 `scenarios/diagnostic-enterprise-trading.json`, `schema/scenario-v10.schema.json` e `schema/engine-state-v13.schema.json`: piani immutabili di approvvigionamento/vendita con budget, riserve, obiettivi, lotti e prezzi. Default del precedente incremento; scenari v2–v9 supportati senza piani impliciti, nessuna migrazione dei vecchi checkpoint. Le dotazioni e i contratti della fixture precedente sono preservati. [Contratto](../design/specs/ENTERPRISE_TRADING.md).
 
-## Fiscalità e tesoreria (incremento corrente)
+## Fiscalità e tesoreria (contratto precedente)
 
-`scenarios/diagnostic-fiscal-treasury.json`, `schema/scenario-v11.schema.json` e `schema/engine-state-v14.schema.json`: aliquote per paese sui salari e sugli incassi lordi, trattenute conservative e tesorerie separate inizialmente vuote. Default demo/pannello; scenari v2–v10 senza imposte implicite. Stesse dotazioni/contratti/piani della fixture v10, nessuna migrazione automatica dei checkpoint. [Contratto](../design/specs/FISCAL_TREASURY.md).
+`scenarios/diagnostic-fiscal-treasury.json`, `schema/scenario-v11.schema.json` e `schema/engine-state-v14.schema.json`: aliquote per paese sui salari e sugli incassi lordi, trattenute conservative e tesorerie separate inizialmente vuote. Default del precedente incremento; scenari v2–v10 senza imposte implicite. Stesse dotazioni/contratti/piani della fixture v10, nessuna migrazione automatica dei checkpoint. [Contratto](../design/specs/FISCAL_TREASURY.md).
+
+## Budget e forniture pubbliche (incremento corrente)
+
+`scenarios/diagnostic-ministerial-procurement.json`, `schema/scenario-v12.schema.json` e `schema/engine-state-v15.schema.json`: tetti ministeriali, contratti locali e riserve pubbliche, finanziati dalla tesoreria e riconciliati con le consegne private. Default demo/pannello; vecchi scenari v2–v11 senza ministeri impliciti, JSON precedenti intatti. Stesse dotazioni/aliquote/contratti/piani privati della fixture v11. Nessuna migrazione automatica. [Contratto](../design/specs/MINISTERIAL_PROCUREMENT.md).
