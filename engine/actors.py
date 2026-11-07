@@ -3,7 +3,10 @@
 EMPLOYMENT_FIELDS = ('wages_paid', 'wages_received', 'labor_supplied', 'labor_used',
                      'last_labor_supplied', 'last_labor_used')
 
-MAPS = ('stocks', 'bought', 'sold', 'paid', 'received', 'consumed', 'unmet', 'last_consumed',
+FIRM_MAPS = ('firm_bought', 'firm_paid', 'firm_sold', 'firm_received',
+             'last_firm_bought', 'last_firm_paid', 'last_firm_sold', 'last_firm_received')
+
+MAPS = FIRM_MAPS + ('stocks', 'bought', 'sold', 'paid', 'received', 'consumed', 'unmet', 'last_consumed',
         'production_consumed', 'production_produced', 'auto_bought', 'auto_paid',
         'last_auto_bought', 'last_auto_paid', 'last_auto_shortfall')
 

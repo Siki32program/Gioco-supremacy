@@ -78,6 +78,7 @@ def preview_day(state):
         'actors': {aid: {'consumed': record['last_consumed'],
                          'auto_bought': record['last_auto_bought'],
                          'auto_paid': record['last_auto_paid'],
+                         **{key: record['last_' + key] for key in ('firm_bought', 'firm_paid', 'firm_sold', 'firm_received')},
                          'auto_shortfall': record['last_auto_shortfall'],
                          'auto_status': record['last_auto_status'],
                          'unmet_delta': {rid: amount - state['actors'][aid]['unmet'][rid]

@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v3.schema.json`; `scenarios/diagnostic-directives.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v10.schema.json`; `scenarios/diagnostic-enterprise-trading.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -29,7 +29,7 @@
 
 ## Scenario sintetico e rete logistica corrente
 
-`scenarios/synthetic-v2.json` usa `schema/scenario-v2.schema.json`, aggiunge le tratte con modalità, risorse ammesse, capacità e durata. È la fixture corrente di motore/demo/pannello, non un dataset storico globale. La versione v1 resta invariata per compatibilità del validatore. Specifiche: [rete logistica](../design/specs/CONFIGURABLE_LOGISTICS.md).
+`scenarios/synthetic-v2.json` usa `schema/scenario-v2.schema.json`, aggiunge le tratte con modalità, risorse ammesse, capacità e durata. Era la fixture di motore/demo/pannello in quell’incremento, non un dataset storico globale. La versione v1 resta invariata per compatibilità del validatore. Specifiche: [rete logistica](../design/specs/CONFIGURABLE_LOGISTICS.md).
 
 ## Giacimenti finiti — fixture v3
 
@@ -37,7 +37,7 @@
 
 ## Fixture direttive (contratto scenario v3 invariato)
 
-`scenarios/diagnostic-directives.json` estende la fixture v3 in un nuovo file con una seconda macinazione concorrente per il mulino di Alba Nord. È la fixture attiva di pannello/demo; tutte le versioni precedenti sono conservate. L'attività/priorità è nello stato di partita, non modifica i dati dello scenario. Vedere [direttive produttive](../design/specs/PRODUCTION_DIRECTIVES.md).
+`scenarios/diagnostic-directives.json` estende la fixture v3 in un nuovo file con una seconda macinazione concorrente per il mulino di Alba Nord. Era la fixture di pannello/demo in quell’incremento; tutte le versioni precedenti sono conservate. L'attività/priorità è nello stato di partita, non modifica i dati dello scenario. Vedere [direttive produttive](../design/specs/PRODUCTION_DIRECTIVES.md).
 
 ## Primo mercato locale (contratto precedente)
 
@@ -59,6 +59,10 @@
 
 `scenarios/diagnostic-employment.json` usa `schema/scenario-v8.schema.json`: contratti salariali per linee manifatturiere già assegnate e capacità giornaliera delle famiglie. Stato di questo incremento `schema/engine-state-v11.schema.json`; payload precedenti non migrati automaticamente. Gli scenari v2–v7 non ricevono contratti impliciti e restano utilizzabili. Fixture e schemi precedenti intatti. [Contratto del lavoro finanziato](../design/specs/FUNDED_EMPLOYMENT.md).
 
-## Acquisti essenziali (incremento corrente)
+## Acquisti essenziali (contratto precedente)
 
-`scenarios/diagnostic-household-purchases.json` usa `schema/scenario-v9.schema.json`: budget giornalieri e panieri ordinati di famiglie, lotti e prezzi marginali massimi espliciti. Stato corrente `schema/engine-state-v12.schema.json`; payload precedenti non migrati automaticamente. Scenari v2–v8 supportati senza piani impliciti; dotazioni iniziali e contratti precedenti preservati. [Specifiche degli acquisti essenziali](../design/specs/HOUSEHOLD_PURCHASES.md).
+`scenarios/diagnostic-household-purchases.json` usa `schema/scenario-v9.schema.json`: budget giornalieri e panieri ordinati di famiglie, lotti e prezzi marginali massimi espliciti. Stato di questo incremento `schema/engine-state-v12.schema.json`; payload precedenti non migrati automaticamente. Scenari v2–v8 supportati senza piani impliciti; dotazioni iniziali e contratti precedenti preservati. [Specifiche degli acquisti essenziali](../design/specs/HOUSEHOLD_PURCHASES.md).
+
+## Scambi autonomi delle imprese (incremento corrente)
+
+`scenarios/diagnostic-enterprise-trading.json`, `schema/scenario-v10.schema.json` e `schema/engine-state-v13.schema.json`: piani immutabili di approvvigionamento/vendita con budget, riserve, obiettivi, lotti e prezzi. Default demo/pannello; scenari v2–v9 supportati senza piani impliciti, nessuna migrazione dei vecchi checkpoint. Le dotazioni e i contratti della fixture precedente sono preservati. [Contratto](../design/specs/ENTERPRISE_TRADING.md).

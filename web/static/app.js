@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v12';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v13';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -270,6 +270,16 @@ function renderActors(){
       const labels={inactive:'Non ancora eseguito',stock_sufficient:'Scorte proprie sufficienti',unavailable:'Mercato o risorsa non disponibili',filled:'Fabbisogno mancante coperto',limited:'Parziale o non eseguito: vincoli di fondi, budget, prezzo, scorte o lotto'};
       for(const item of policy.basket){const r=state.scenario.resources.find(r=>r.id===item.resource_id),rid=r.id;card.append(line(`${r.name} · piano automatico`,`Lotto ${fmt.format(item.lot_size/1000000)} ${r.unit} · prezzo massimo ${money(item.max_unit_price)}/${r.unit}`));card.append(line('Ultima giornata automatica',`${labels[record.last_auto_status[rid]]} · Mancavano ${fmt.format(record.last_auto_shortfall[rid]/1000000)} ${r.unit} · Acquistate ${fmt.format(record.last_auto_bought[rid]/1000000)} ${r.unit} per ${money(record.last_auto_paid[rid])}`));card.append(line('Acquisti automatici cumulati',`${fmt.format(record.auto_bought[rid]/1000000)} ${r.unit} · Spesa ${money(record.auto_paid[rid])}`));}
     }
+    const firmPolicy=state.scenario.enterprise_trading?.[aid];
+    if(firmPolicy){
+      card.append(line('Piano autonomo impresa',`Budget input ${money(firmPolicy.daily_budget)}/giorno · riserva di cassa per acquisti ${money(firmPolicy.cash_reserve)}`));
+      for(const side of ['purchases','sales'])for(const item of firmPolicy[side]){
+        const rid=item.resource_id,r=state.scenario.resources.find(r=>r.id===rid),buy=side==='purchases',qkey=buy?'firm_bought':'firm_sold',mkey=buy?'firm_paid':'firm_received';
+        card.append(line(`${r.name} · ${buy?'approvvigionamento':'vendita eccedenze'}`,buy?`Obiettivo scorte ${fmt.format(item.target_stock/1000000)} ${r.unit} · prezzo massimo ${money(item.max_unit_price)}/${r.unit}`:`Riserva ${fmt.format(item.reserve_stock/1000000)} ${r.unit} · limite ${fmt.format(item.daily_limit/1000000)} ${r.unit}/giorno · prezzo minimo ${money(item.min_unit_price)}/${r.unit}`));
+        card.append(line('Lotto / ultimo scambio autonomo',`${fmt.format(item.lot_size/1000000)} ${r.unit} / ${fmt.format(record['last_'+qkey][rid]/1000000)} ${r.unit} per ${money(record['last_'+mkey][rid])}`));
+        card.append(line('Cumulato autonomo impresa',`${fmt.format(record[qkey][rid]/1000000)} ${r.unit} per ${money(record[mkey][rid])}`));
+      }
+    }
     if(d.kind==='enterprise')card.append(line('Servizi operativi cumulati',`Pagati ${money(record.operating_paid)} · Ricevuti ${money(record.operating_received)}`));
     card.append(line('Salari cumulati',`Pagati ${money(record.wages_paid)} · Ricevuti ${money(record.wages_received)}`));
     if(d.kind==='households')card.append(line('Capacità lavorativa / giorno',`${d.labor_capacity_per_day||0} unità-lavoro · Ultimo impiego ${record.last_labor_supplied} · Capacità non usata ${Math.max(0,(d.labor_capacity_per_day||0)-record.last_labor_supplied)} · Fornite cumulativamente ${record.labor_supplied}`));
@@ -329,7 +339,7 @@ function renderActorForecast(){
     const province=state.scenario.provinces.find(v=>v.id===definition.province_id);
     const currency=state.scenario.countries.find(c=>c.id===province.sovereign_country_id).currency_id;
     const card=document.createElement('p');
-    card.textContent=`${definition.name} · variazione conto prevista: ${fmt.format(p.cash_delta/100)} ${currency} · consumo previsto: ${quantities(p.consumed)} · output previsto: ${quantities(p.production_produced)} · salari pagati ${fmt.format(p.wages_paid/100)} ${currency}, ricevuti ${fmt.format(p.wages_received/100)} ${currency} · lavoro usato ${p.labor_used}, fornito ${p.labor_supplied} unità-lavoro · acquisti automatici: ${quantities(p.auto_bought)} · spesa automatica ${fmt.format(Object.values(p.auto_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · fabbisogno non soddisfatto: ${quantities(p.unmet_delta)}`;
+    card.textContent=`${definition.name} · variazione conto prevista: ${fmt.format(p.cash_delta/100)} ${currency} · consumo previsto: ${quantities(p.consumed)} · output previsto: ${quantities(p.production_produced)} · salari pagati ${fmt.format(p.wages_paid/100)} ${currency}, ricevuti ${fmt.format(p.wages_received/100)} ${currency} · lavoro usato ${p.labor_used}, fornito ${p.labor_supplied} unità-lavoro · acquisti automatici: ${quantities(p.auto_bought)} · spesa automatica ${fmt.format(Object.values(p.auto_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · input acquistati impresa: ${quantities(p.firm_bought)} per ${fmt.format(Object.values(p.firm_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · vendite impresa: ${quantities(p.firm_sold)} per ${fmt.format(Object.values(p.firm_received).reduce((a,b)=>a+b,0)/100)} ${currency} · fabbisogno non soddisfatto: ${quantities(p.unmet_delta)}`;
     $('preview-deltas').append(card);
   }
 }

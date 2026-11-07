@@ -90,3 +90,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Acquisti essenziali autonomi implementati
 
 [Piani di spesa delle famiglie](specs/HOUSEHOLD_PURCHASES.md) con bisogno mancante, budget, prezzi marginali massimi e lotti; consumo finanziato da salari/riserve e scorte finite. Nessun controllo politico dei bilanci privati, anticipo del paese o credito implicito. Proposta successiva: vendite e rifornimenti autonomi delle imprese con limiti espliciti per collegare produzione, salari e domanda senza nuove emissioni.
+
+### Scambi autonomi delle imprese implementati
+
+[Piani industriali locali](specs/ENTERPRISE_TRADING.md): input entro obiettivi/budget/riserva di cassa, vendite sopra riserve di scorte e sotto limiti giornalieri, prezzi marginali e lotti espliciti. Stesse regole per IA e giocatore, fondi e merci finite; priorità diagnostica deterministica, non un’asta. Non attribuisce controllo politico sui privati. Proposta successiva: contabilità fiscale conservativa con imposte esplicite e tesoreria separata, prima dei budget ministeriali.
