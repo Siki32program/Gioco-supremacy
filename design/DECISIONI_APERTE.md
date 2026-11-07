@@ -106,3 +106,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Distribuzione locale delle riserve implementata
 
 [Aiuti in natura finanziati](specs/PUBLIC_DISTRIBUTION.md) solo per fabbisogni residui dopo il mercato, con destinatari locali, riserve, lotti, limiti, priorità dichiarata e prestatori di distribuzione espliciti. Nessuna merce creata, credito o nuova competenza politica; tariffe zero solo se dichiarate. La priorità per ID non è equo razionamento. Proposta successiva: trasferimenti delle scorte pubbliche fra province su tratte con capacità/tempi espliciti, senza teletrasporto.
+
+### Trasporto delle riserve pubbliche implementato
+
+[Piani di trasporto finanziati](specs/PUBLIC_FREIGHT.md) fra depositi domestici, con carichi non disponibili durante il viaggio, capacità condivise col trasporto provinciale e costi/fornitori espliciti. Prenotazioni inbound, consegne prima delle attività locali e supporto a distribuzione del deposito destinatario senza procurement fittizio. Nessuna nuova competenza politica, tratta internazionale o instradamento multi-tratta. Proposta successiva: controlli operativi di budget/priorità con anteprima, mantenendo distinta la configurazione diagnostica dai poteri istituzionali e costi politici ancora da definire.

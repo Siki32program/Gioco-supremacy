@@ -25,6 +25,11 @@ def route_capacity(route, resource):
                  if item['resource_id'] == resource), 0)
 
 
+def capacity_used(state, route_id, resource, day):
+    return sum(o['quantity'] for o in state['transport']['orders'] + state['public_freight']['orders']
+               if o['route_id'] == route_id and o['resource_id'] == resource and o['departure_day'] == day)
+
+
 def dispatch(state, origin, destination, resource, amount, route_id=None):
     from engine.core import _require
     _require(state)
@@ -53,10 +58,9 @@ def dispatch(state, origin, destination, resource, amount, route_id=None):
     duration = route['duration_days']
     day = result['clock']['days_elapsed']
     orders = result['transport']['orders']
-    if len(orders) >= MAX_ORDERS:
+    if len(orders) + len(state['public_freight']['orders']) >= MAX_ORDERS:
         raise ValueError('Limite diagnostico di 1000 spedizioni raggiunto.')
-    used = sum(o['quantity'] for o in orders if o['departure_day'] == day
-               and o['resource_id'] == resource and o['route_id'] == route['id'])
+    used = capacity_used(result, route['id'], resource, day)
     if used + quantity > capacity:
         raise ValueError('Capacità giornaliera della tratta superata per questa risorsa (condivisa nei due sensi).')
     if stocks[origin][resource] < quantity:

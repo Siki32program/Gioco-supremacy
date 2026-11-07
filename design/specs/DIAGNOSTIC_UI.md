@@ -121,3 +121,7 @@ Il [contratto corrente](MINISTERIAL_PROCUREMENT.md) introduce scenario v12, stat
 ## Aggiornamento: distribuzione locale delle riserve
 
 Il [contratto corrente](PUBLIC_DISTRIBUTION.md) introduce scenario v13, stato/slot v16 e aiuti in natura con costi espliciti. Le scorte ministeriali ora sottraggono le quantità distribuite; il target limita lo stock corrente e permette rifornimenti finanziati, non fissa un tetto agli acquisti di tutta la partita. Si aggiungono costi di distribuzione alla tesoreria e incassi tassati ai prestatori. Le assenze di distribuzione descritte sopra riguardano quegli incrementi precedenti. Nessuna migrazione dei checkpoint.
+
+## Aggiornamento: trasporto pubblico interprovinciale
+
+Il [contratto corrente](PUBLIC_FREIGHT.md) introduce scenario v14, stato/slot v17, viaggi domestici finanziati e capacità condivise. I depositi destinatari possono distribuire risorse previste da piani inbound senza contratti di procurement fittizi, ma solo dopo l’arrivo. I limiti alle sole risorse di acquisto nelle sezioni precedenti descrivono l’incremento v13. Nessuna migrazione dei checkpoint.

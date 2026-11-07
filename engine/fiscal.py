@@ -7,7 +7,7 @@ RATE_SCALE = 10000
 
 
 def initialize_treasury(scenario):
-    return {c['id']: {'cash': 0, 'wage_tax_received': 0, 'receipts_tax_received': 0, 'procurement_paid': 0, 'distribution_paid': 0}
+    return {c['id']: {'cash': 0, 'wage_tax_received': 0, 'receipts_tax_received': 0, 'procurement_paid': 0, 'distribution_paid': 0, 'freight_paid': 0}
             for c in scenario['countries']}
 
 
@@ -23,7 +23,7 @@ def tax_liability(state, actor_id):
     return {
         'wage_tax_paid': (record['wages_received'] * rates.get('wage_rate_bps', 0) // RATE_SCALE
                           if definition['kind'] == 'households' else 0),
-        'receipts_tax_paid': ((sum(record['received'].values()) + record['operating_received'] + record.get('public_received', 0) + record.get('distribution_received', 0))
+        'receipts_tax_paid': ((sum(record['received'].values()) + record['operating_received'] + record.get('public_received', 0) + record.get('distribution_received', 0) + record.get('freight_received', 0))
                               * rates.get('enterprise_receipts_rate_bps', 0) // RATE_SCALE
                               if definition['kind'] == 'enterprise' else 0),
     }
@@ -35,7 +35,7 @@ def quote_receipts_tax(state, actor_id, gross_increment):
         return 0
     rate = state['scenario'].get('fiscal_policy', {}).get(jurisdiction(state, actor_id), {}).get('enterprise_receipts_rate_bps', 0)
     record = state['actors'][actor_id]
-    base = sum(record['received'].values()) + record['operating_received'] + record.get('public_received', 0) + record.get('distribution_received', 0)
+    base = sum(record['received'].values()) + record['operating_received'] + record.get('public_received', 0) + record.get('distribution_received', 0) + record.get('freight_received', 0)
     return (base + gross_increment) * rate // RATE_SCALE - base * rate // RATE_SCALE
 
 
@@ -95,6 +95,10 @@ def validate_fiscal(state):
         cid = state['scenario']['ministries'][mid]['country_id']
         expected[cid]['distribution_paid'] += distribution['spent']
         expected[cid]['cash'] -= distribution['spent']
+    for order in state['public_freight']['orders']:
+        cid = state['scenario']['ministries'][order['origin_ministry_id']]['country_id']
+        expected[cid]['freight_paid'] += order['fee']
+        expected[cid]['cash'] -= order['fee']
     if actual != expected:
         errors.append('treasury: source-tax cash/receipt ledger mismatch')
     return errors

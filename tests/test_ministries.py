@@ -27,7 +27,7 @@ class MinistryTests(unittest.TestCase):
     def test_first_day_delivery_gross_net_and_no_created_money(self):
         before=self.create();state=step_days(before);m=state['ministries'][self.mid]
         self.assertEqual((m['stocks']['FLOUR'],m['spent'],m['last_spent']),(100000,35,35))
-        self.assertEqual(state['treasury']['ALBA'],{'cash':53,'wage_tax_received':50,'receipts_tax_received':38,'procurement_paid':35,'distribution_paid':0})
+        self.assertEqual(state['treasury']['ALBA'],{'cash':53,'wage_tax_received':50,'receipts_tax_received':38,'procurement_paid':35,'distribution_paid':0,'freight_paid':0})
         self.assertEqual(state['actors'][self.firm]['public_received'],35)
         self.assertEqual(state['actors'][self.firm]['public_sold']['FLOUR'],100000)
         self.assertEqual(state['actors'][self.firm]['cash'],20149)

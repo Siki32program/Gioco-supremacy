@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v16';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v17';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -139,13 +139,14 @@ function freightPolicy(){
   const button=$('dispatch-form').querySelector('button');
   if(!route||!limit){button.disabled=true;$('freight-policy').textContent='Nessuna tratta domestica disponibile per questa selezione.';return;}
   const resource=state.scenario.resources.find(r=>r.id===limit.resource_id);
-  const used=state.transport.orders.filter(o=>o.route_id===route.id&&o.resource_id===resource.id&&o.departure_day===state.clock.days_elapsed).reduce((sum,o)=>sum+o.quantity,0);
+  const used=[...state.transport.orders,...state.public_freight.orders].filter(o=>o.route_id===route.id&&o.resource_id===resource.id&&o.departure_day===state.clock.days_elapsed).reduce((sum,o)=>sum+o.quantity,0);
   const remaining=Math.max(0,Math.round(limit.daily_capacity*state.production.scale)-used)/state.production.scale;
   const stocks=state.production.stocks[$('freight-origin').value][resource.id]/state.production.scale;
   $('freight-amount').max=String(Math.min(remaining,stocks));button.disabled=remaining<=0||stocks<=0;
   $('freight-policy').textContent=`${modeLabels[route.mode]} · viaggio: ${route.duration_days} giorni · capacità: ${fmt.format(limit.daily_capacity)} ${resource.unit}/giorno · residua oggi (due sensi): ${fmt.format(remaining)} · scorte alla partenza: ${fmt.format(stocks)} ${resource.unit}.`;
 }
 function renderFreight() {
+  renderPublicFreight();
   if($('freight-origin').dataset.player!==state.control.player_country_id){
     $('freight-origin').dataset.player=state.control.player_country_id;
     const ids=new Set(domesticRoutes().flatMap(r=>[r.origin,r.destination]));
@@ -171,6 +172,24 @@ $('freight-route').addEventListener('change',freightResources);
 $('freight-resource').addEventListener('change',freightPolicy);
 $('dispatch-form').addEventListener('submit',event=>{event.preventDefault();enqueue(()=>command({action:'dispatch',origin:$('freight-origin').value,destination:$('freight-destination').value,resource:$('freight-resource').value,amount:$('freight-amount').value,route_id:$('freight-route').value},'Spedizione partita: carico addebitato. La data di consegna è riportata nello storico.')).catch(()=>{});});
 
+function renderPublicFreight(){
+  $('public-freight-plans').replaceChildren();$('public-freight-orders').replaceChildren();
+  for(const [pid,p] of Object.entries(state.scenario.public_freight||{}).sort()){
+    const origin=state.scenario.ministries[p.origin_ministry_id],dest=state.scenario.ministries[p.destination_ministry_id],route=state.scenario.transport_routes.find(r=>r.id===p.route_id),r=state.scenario.resources.find(r=>r.id===p.resource_id),c=state.scenario.countries.find(c=>c.id===origin.country_id);
+    const card=document.createElement('article');card.className='market-good';card.dataset.publicFreight=pid;
+    const title=document.createElement('h3');title.textContent=`${origin.name} → ${dest.name}`;card.append(title);
+    card.append(line('Tratta / durata',`${route.id} · ${route.duration_days} giorni · ${r.name}`));
+    card.append(line('Riserva partenza / obiettivo arrivo',`${fmt.format(p.origin_reserve/1000000)} / ${fmt.format(p.target_stock/1000000)} ${r.unit}`));
+    card.append(line('Limite / lotto',`${fmt.format(p.daily_limit/1000000)} / ${fmt.format(p.lot_size/1000000)} ${r.unit}`));
+    card.append(line('Tetto / costo per lotto',`${money(p.daily_budget,c.currency_id)} / ${money(p.fee_per_lot,c.currency_id)}`));
+    card.append(line('Prestatore',state.scenario.economic_actors[p.provider_id].name));$('public-freight-plans').append(card);
+  }
+  for(const o of state.public_freight.orders.slice(-10).reverse()){
+    const row=document.createElement('tr'),d=state.scenario.ministries,origin=d[o.origin_ministry_id],c=state.scenario.countries.find(c=>c.id===origin.country_id),r=state.scenario.resources.find(r=>r.id===o.resource_id);
+    cell(row,`#${o.id} · ${o.plan_id}`);cell(row,`${origin.name} → ${d[o.destination_ministry_id].name}`);cell(row,`${fmt.format(o.quantity/1000000)} ${r.unit}`);cell(row,`Giorno ${o.departure_day} → ${o.arrival_day}`);cell(row,money(o.fee,c.currency_id));cell(row,o.status==='delivered'?'Consegnata':'In viaggio');$('public-freight-orders').append(row);
+  }
+  if(!state.public_freight.orders.length){const row=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='Nessuna spedizione pubblica.';row.append(td);$('public-freight-orders').append(row);}
+}
 function renderSupply(){
   $('supply-cards').replaceChildren();
   const sources=state.scenario.primary_sources||[];
@@ -297,7 +316,7 @@ function renderTreasury(){
     const card=document.createElement('article');card.className='market-good';card.dataset.treasury=country.id;
     const title=document.createElement('h3');title.textContent=country.name;card.append(title);
     const m=value=>money(value,country.currency_id);
-    card.append(line('Tesoreria pubblica',m(t.cash)),line('Entrate da salari',m(t.wage_tax_received)),line('Entrate da incassi lordi',m(t.receipts_tax_received)),line('Acquisti pubblici cumulati',m(t.procurement_paid)),line('Distribuzione · costi cumulati',m(t.distribution_paid)));
+    card.append(line('Tesoreria pubblica',m(t.cash)),line('Entrate da salari',m(t.wage_tax_received)),line('Entrate da incassi lordi',m(t.receipts_tax_received)),line('Acquisti pubblici cumulati',m(t.procurement_paid)),line('Distribuzione · costi cumulati',m(t.distribution_paid)),line('Trasporti pubblici cumulati',m(t.freight_paid)));
     card.append(line('Aliquote di scenario',policy?`Salari ${fmt.format(policy.wage_rate_bps/100)}% · incassi imprese ${fmt.format(policy.enterprise_receipts_rate_bps/100)}%`:'Nessun piano fiscale: aliquote zero'));
     card.append(line('Conto mercato diagnostico · distinto',m(state.market.cash[country.id])));
     $('treasury-cards').append(card);
@@ -317,6 +336,7 @@ function renderActors(){
     card.append(line('Imposte cumulative trattenute',`Salari ${money(record.wage_tax_paid)} · incassi lordi ${money(record.receipts_tax_paid)}`));
     card.append(line('Forniture pubbliche · incassi lordi cumulati',money(record.public_received)));
     card.append(line('Aiuti pubblici ricevuti / servizi distribuzione',`${state.scenario.resources.filter(r=>record.public_aid[r.id]).map(r=>`${fmt.format(record.public_aid[r.id]/1000000)} ${r.unit} ${r.name}`).join(', ')||'nessuno'} / ${money(record.distribution_received)} lordi`));
+    card.append(line('Trasporti pubblici · incassi lordi cumulati',money(record.freight_received)));
     const policy=state.scenario.household_purchases?.[aid];
     if(policy){
       card.append(line('Piano acquisti essenziali',`Budget massimo ${money(policy.daily_budget)}/giorno · solo fabbisogno mancante`));
@@ -389,7 +409,12 @@ function renderActorForecast(){
   if(!projection)return;
   for(const country of state.scenario.countries){
     const t=projection.treasury_delta[country.id],card=document.createElement('p');
-    card.textContent=`${country.name} · variazione tesoreria prevista ${money(t.cash,country.currency_id)} · acquisti pubblici ${money(t.procurement_paid,country.currency_id)} · distribuzione ${money(t.distribution_paid,country.currency_id)} · da salari ${money(t.wage_tax_received,country.currency_id)} · da incassi lordi ${money(t.receipts_tax_received,country.currency_id)}`;
+    card.textContent=`${country.name} · variazione tesoreria prevista ${money(t.cash,country.currency_id)} · acquisti pubblici ${money(t.procurement_paid,country.currency_id)} · distribuzione ${money(t.distribution_paid,country.currency_id)} · trasporti ${money(t.freight_paid,country.currency_id)} · da salari ${money(t.wage_tax_received,country.currency_id)} · da incassi lordi ${money(t.receipts_tax_received,country.currency_id)}`;
+    $('preview-deltas').append(card);
+  }
+  for(const [kind,orders] of Object.entries(projection.public_freight))for(const o of orders){
+    const card=document.createElement('p'),d=state.scenario.ministries,c=state.scenario.countries.find(c=>c.id===d[o.origin_ministry_id].country_id);
+    card.textContent=`Trasporto pubblico · ${kind==='departures'?'partenza prevista':'arrivo previsto'}: ${fmt.format(o.quantity/1000000)} ${o.resource_id} · ${d[o.origin_ministry_id].name} → ${d[o.destination_ministry_id].name} · giorno arrivo ${o.arrival_day} · costo alla partenza ${money(o.fee,c.currency_id)}`;
     $('preview-deltas').append(card);
   }
   for(const [mid,p] of Object.entries(projection.distributions)){
@@ -410,7 +435,7 @@ function renderActorForecast(){
     const province=state.scenario.provinces.find(v=>v.id===definition.province_id);
     const currency=state.scenario.countries.find(c=>c.id===province.sovereign_country_id).currency_id;
     const card=document.createElement('p');
-    card.textContent=`${definition.name} · variazione conto prevista: ${fmt.format(p.cash_delta/100)} ${currency} · consumo previsto: ${quantities(p.consumed)} · output previsto: ${quantities(p.production_produced)} · salari pagati ${fmt.format(p.wages_paid/100)} ${currency}, ricevuti ${fmt.format(p.wages_received/100)} ${currency} · imposte salari ${fmt.format(p.wage_tax_paid/100)} ${currency}, incassi ${fmt.format(p.receipts_tax_paid/100)} ${currency} · forniture pubbliche lorde ${fmt.format(p.public_received/100)} ${currency} · aiuti pubblici ${quantities(p.public_aid)} · servizi distribuzione ${fmt.format(p.distribution_received/100)} ${currency} · lavoro usato ${p.labor_used}, fornito ${p.labor_supplied} unità-lavoro · acquisti automatici: ${quantities(p.auto_bought)} · spesa automatica ${fmt.format(Object.values(p.auto_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · input acquistati impresa: ${quantities(p.firm_bought)} per ${fmt.format(Object.values(p.firm_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · vendite impresa: ${quantities(p.firm_sold)} per ${fmt.format(Object.values(p.firm_received).reduce((a,b)=>a+b,0)/100)} ${currency} · fabbisogno non soddisfatto: ${quantities(p.unmet_delta)}`;
+    card.textContent=`${definition.name} · variazione conto prevista: ${fmt.format(p.cash_delta/100)} ${currency} · consumo previsto: ${quantities(p.consumed)} · output previsto: ${quantities(p.production_produced)} · salari pagati ${fmt.format(p.wages_paid/100)} ${currency}, ricevuti ${fmt.format(p.wages_received/100)} ${currency} · imposte salari ${fmt.format(p.wage_tax_paid/100)} ${currency}, incassi ${fmt.format(p.receipts_tax_paid/100)} ${currency} · forniture pubbliche lorde ${fmt.format(p.public_received/100)} ${currency} · aiuti pubblici ${quantities(p.public_aid)} · servizi distribuzione ${fmt.format(p.distribution_received/100)} ${currency} · servizi trasporto ${fmt.format(p.freight_received/100)} ${currency} · lavoro usato ${p.labor_used}, fornito ${p.labor_supplied} unità-lavoro · acquisti automatici: ${quantities(p.auto_bought)} · spesa automatica ${fmt.format(Object.values(p.auto_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · input acquistati impresa: ${quantities(p.firm_bought)} per ${fmt.format(Object.values(p.firm_paid).reduce((a,b)=>a+b,0)/100)} ${currency} · vendite impresa: ${quantities(p.firm_sold)} per ${fmt.format(Object.values(p.firm_received).reduce((a,b)=>a+b,0)/100)} ${currency} · fabbisogno non soddisfatto: ${quantities(p.unmet_delta)}`;
     $('preview-deltas').append(card);
   }
 }
