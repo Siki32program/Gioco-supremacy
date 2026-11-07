@@ -206,6 +206,35 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(status,200)
         self.assertEqual(json.loads(restored),state)
 
+    def test_directive_commands_and_preview_are_consistent(self):
+        before=self.state()
+        status,raw,_=self.call('/api/preview')
+        self.assertEqual(status,200)
+        result=json.loads(raw)
+        self.assertEqual(result['state'],before)
+        self.assertEqual(self.state(),before)
+        self.assertEqual(result['preview']['manufacturing']['ALBA_NORD']['MILLING'],5)
+        state=self.command(action='directive',province_id='ALBA_NORD',kind='manufacturing',line_id='SECOND_MILLING',enabled=True,priority=1)
+        status,raw,_=self.call('/api/preview')
+        self.assertEqual(status,200)
+        projected=json.loads(raw)['preview']
+        self.assertEqual(self.state(),state)
+        self.assertEqual(projected['manufacturing']['ALBA_NORD']['SECOND_MILLING'],5)
+        actual=self.command(action='step',days=1)
+        self.assertEqual(actual['production']['last_day_batches'],projected['manufacturing'])
+        exported=self.call('/api/export')[1]
+        self.command(action='reset')
+        self.assertEqual(self.call('/api/import',exported)[0],200)
+        self.assertEqual(self.state(),actual)
+
+    def test_invalid_directive_commands_are_atomic(self):
+        before=self.state()
+        base={'action':'directive','province_id':'ALBA_NORD','kind':'manufacturing','line_id':'MILLING','enabled':True,'priority':3}
+        for field,value in [('priority',0),('priority',True),('province_id','BRUMA_CENTRO'),('kind','unknown'),('enabled',1)]:
+            command=base.copy();command[field]=value
+            self.assertEqual(self.call('/api/command',command)[0],400)
+            self.assertEqual(self.state(),before)
+
     def test_unknown_endpoint(self):
         self.assertEqual(self.call('/api/unknown', {})[0], 404)
 

@@ -1,5 +1,7 @@
 # Approvvigionamento primario finito — incremento 1
 
+> Riferimento dell’incremento supply-1. Il motore corrente usa stato v6 e pianificazione unificata per priorità, che sostituisce la precedenza fissa dell’estrazione: vedere [PRODUCTION_DIRECTIVES.md](PRODUCTION_DIRECTIVES.md). La contabilità dei giacimenti qui descritta resta in uso.
+
 7 novembre 2026. Scenario v3, stato v5, motore `supply-1`. Implementato in `engine/supply.py` e nel pianificatore giornaliero di `engine/production.py`.
 
 ## Obiettivo e limiti di design

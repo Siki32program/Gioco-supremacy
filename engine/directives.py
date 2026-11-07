@@ -1,0 +1,79 @@
+"""Diagnostic production controls. Not ministerial directives or political actions."""
+from copy import deepcopy
+
+
+def initialize_directives(scenario):
+    result = {}
+    for province in scenario['provinces']:
+        result[province['id']] = {
+            'manufacturing': {line['recipe_id']: {'enabled': True, 'priority': 3}
+                              for line in province['production']},
+            'primary': {source['id']: {'enabled': True, 'priority': 2}
+                        for source in scenario.get('primary_sources', [])
+                        if source['province_id'] == province['id']},
+        }
+    return result
+
+
+def validate_directives(state):
+    expected = initialize_directives(state['scenario'])
+    actual = state['directives']
+    if set(actual) != set(expected):
+        return ['directives: province IDs mismatch']
+    errors = []
+    provinces = {p['id']: p for p in state['scenario']['provinces']}
+    player = state['control']['player_country_id']
+    for pid, kinds in expected.items():
+        for kind, entries in kinds.items():
+            if set(actual[pid][kind]) != set(entries):
+                errors.append(f'directives.{pid}.{kind}: line IDs mismatch')
+            for entry in actual[pid][kind].values():
+                if (type(entry['enabled']) is not bool or type(entry['priority']) is not int
+                        or not 1 <= entry['priority'] <= 5):
+                    errors.append(f'directives.{pid}.{kind}: invalid setting')
+        if (provinces[pid]['sovereign_country_id'] != player
+                or provinces[pid]['controller_country_id'] != player):
+            if actual[pid] != kinds:
+                errors.append(f'directives.{pid}: foreign diagnostic controls must remain default')
+    return errors
+
+
+def set_directive(state, province_id, kind, line_id, enabled, priority):
+    from engine.core import _require
+    _require(state)
+    if (not all(isinstance(value, str) for value in (province_id, kind, line_id))
+            or province_id not in state['directives'] or kind not in ('primary', 'manufacturing')
+            or line_id not in state['directives'][province_id][kind]):
+        raise ValueError('Provincia, tipo o linea produttiva non validi.')
+    if type(enabled) is not bool or type(priority) is not int or not 1 <= priority <= 5:
+        raise ValueError('Attività booleana e priorità intera da 1 (alta) a 5 (bassa) richieste.')
+    province = next(p for p in state['scenario']['provinces'] if p['id'] == province_id)
+    player = state['control']['player_country_id']
+    if province['sovereign_country_id'] != player or province['controller_country_id'] != player:
+        raise ValueError('Puoi modificare soltanto impianti nelle province interne controllate.')
+    result = deepcopy(state)
+    result['directives'][province_id][kind][line_id] = {'enabled': enabled, 'priority': priority}
+    _require(result)
+    return result
+
+
+def preview_day(state):
+    """Exact conditional projection: same current state, no additional future commands."""
+    from engine.core import step_days
+    projected = step_days(state, 1)
+    scale = state['production']['scale']
+    stocks_delta = {
+        pid: {rid: projected['production']['stocks'][pid][rid] - quantity
+              for rid, quantity in stocks.items()}
+        for pid, stocks in state['production']['stocks'].items()
+    }
+    return {
+        'base_days_elapsed': state['clock']['days_elapsed'],
+        'base_date': state['clock']['date'],
+        'date': projected['clock']['date'],
+        'scale': scale,
+        'manufacturing': projected['production']['last_day_batches'],
+        'primary': {sid: record['last_day_batches'] for sid, record in projected['supply'].items()},
+        'stocks_delta': stocks_delta,
+        'note': 'Proiezione condizionata a stato e direttive attuali, incluse consegne previste; non è una garanzia dopo ulteriori comandi.',
+    }

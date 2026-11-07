@@ -1,6 +1,6 @@
 # Dati preparatori – Fase 2 (anno 2000)
 
-> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v3.schema.json`; `scenarios/synthetic-v3.json` è soltanto una fixture tecnica inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
+> Questo dataset è precedente al GDD v0.3 e non è ancora uno scenario completo per il motore. Il contratto corrente è in `schema/scenario-v3.schema.json`; `scenarios/diagnostic-directives.json` è la fixture tecnica corrente, completamente inventata. La versione v1 è conservata per validazione e riferimenti storici. Vedere `design/specs/SCENARIO_DATA.md` per validazione e audit.
 
 ## File
 - `raw/worldbank_1998_2002.json` – dati grezzi scaricati dalla Banca Mondiale (audit).
@@ -34,3 +34,7 @@
 ## Giacimenti finiti — fixture v3
 
 `scenarios/synthetic-v3.json` aggiunge il minerale di ferro, un giacimento e un impianto estrattivo con energia iniziale esplicita. Il contratto `schema/scenario-v3.schema.json` richiede `primary_sources`; non esistono riserve implicite o rinnovabili. Le fixture v1/v2 restano inalterate. Specifiche: [approvvigionamento primario](../design/specs/PRIMARY_SUPPLY.md).
+
+## Fixture direttive (contratto scenario v3 invariato)
+
+`scenarios/diagnostic-directives.json` estende la fixture v3 in un nuovo file con una seconda macinazione concorrente per il mulino di Alba Nord. È la fixture attiva di pannello/demo; tutte le versioni precedenti sono conservate. L'attività/priorità è nello stato di partita, non modifica i dati dello scenario. Vedere [direttive produttive](../design/specs/PRODUCTION_DIRECTIVES.md).

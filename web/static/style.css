@@ -3,3 +3,9 @@
 .transport-panel{margin-top:22px}.freight-form{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:20px 0}.freight-form label{flex:1;min-width:145px;font-size:10px;color:var(--muted)}.freight-form input{width:100%;padding:10px;border:1px solid var(--line);border-radius:4px;color:var(--ink);background:var(--white);font:inherit;font-size:14px}.freight-form select,.freight-form input{margin-top:6px}.freight-form button{margin-bottom:1px}
 
 .supply-panel{margin-top:22px}.supply-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;margin-top:20px}.deposit-card{padding:20px;background:#f3f2ec;border:1px solid var(--line);border-radius:5px}.deposit-card h3{font:21px Georgia,serif;margin:0 0 8px}.deposit-card progress{width:100%;height:9px;accent-color:var(--green)}.deposit-card .muted{margin-top:12px}.deposit-card p{font-size:12px}
+
+.directives-panel{margin-top:22px}.directive-lines{display:grid;gap:12px;margin:20px 0}.directive-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:#f3f2ec;border:1px solid var(--line);border-radius:5px;padding:16px}.directive-row .line-title{flex:1;min-width:180px}.directive-row strong{display:block}.directive-row small{color:var(--muted);font-size:10px}.directive-row label{font-size:11px;color:var(--muted)}.directive-row input[type=checkbox]{accent-color:var(--green);margin-right:7px}.directive-row select{width:90px;margin-left:8px}.directive-row .forecast{min-width:130px;font-size:11px;color:var(--green)}.preview-controls{display:flex;align-items:center;flex-wrap:wrap;gap:15px}.preview-province{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.preview-province h3{font:18px Georgia,serif;margin:0 0 6px}.preview-province p{font-size:11px;color:var(--muted)}
+
+.line-formula{display:block;max-width:410px;line-height:1.6;margin-top:5px}
+
+.directive-row .draft-status{display:block;color:#8d653c;margin-top:5px}

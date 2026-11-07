@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
+from engine.directives import set_directive, preview_day
 from engine.transport import dispatch
 from engine.persistence import decode_save, encode_save
 from tools.validate_scenario import ROOT, load_json, parse_json
@@ -25,7 +26,7 @@ class DiagnosticServer(ThreadingHTTPServer):
     def __init__(self, address):
         self.sessions = {}
         self.lock = threading.RLock()
-        self.scenario = load_json(ROOT / 'data/scenarios/synthetic-v3.json')
+        self.scenario = load_json(ROOT / 'data/scenarios/diagnostic-directives.json')
         super().__init__(address, Handler)
 
     def session(self, cookie, explicit_token=None):
@@ -68,10 +69,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in ('/api/state', '/api/export'):
+        if path in ('/api/state', '/api/export', '/api/preview'):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
-                if path == '/api/export':
+                if path == '/api/preview':
+                    try:
+                        self.json_reply(200, {'state': session['state'], 'preview': preview_day(session['state'])}, token)
+                    except ValueError as error:
+                        self.json_reply(400, {'error': str(error)[:1000]}, token)
+                elif path == '/api/export':
                     self.reply(200, encode_save(session['state']), token=token)
                 else:
                     self.json_reply(200, session['state'], token)
@@ -131,6 +137,8 @@ class Handler(BaseHTTPRequestHandler):
                         result = step_days(state, value)
                     elif action == 'dispatch' and set(command) in ({'action', 'origin', 'destination', 'resource', 'amount'}, {'action', 'origin', 'destination', 'resource', 'amount', 'route_id'}):
                         result = dispatch(state, command['origin'], command['destination'], command['resource'], command['amount'], command.get('route_id'))
+                    elif action == 'directive' and set(command) == {'action', 'province_id', 'kind', 'line_id', 'enabled', 'priority'}:
+                        result = set_directive(state, command['province_id'], command['kind'], command['line_id'], command['enabled'], command['priority'])
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:
