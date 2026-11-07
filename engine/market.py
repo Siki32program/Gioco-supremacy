@@ -8,6 +8,37 @@ from copy import deepcopy
 from engine.production import SCALE
 
 
+def inventory_value_numerator(good, stock):
+    """Integral of the marginal price curve, before division by SCALE.
+
+    A stock-only potential makes settlement path-independent: splitting an order
+    or returning to the same inventory cannot generate money. No per-band rounding.
+    """
+    pricing = good.get('pricing')
+    if pricing is None:
+        return stock * good['price']
+    low, high = pricing['scarcity_below'], pricing['surplus_above']
+    return (min(stock, low) * pricing['scarcity_price']
+            + max(0, min(stock, high) - low) * good['price']
+            + max(0, stock - high) * pricing['surplus_price'])
+
+
+def marginal_prices(good, stock):
+    """One-sided marginal prices at boundaries: buy ask >= sell bid."""
+    pricing = good.get('pricing')
+    if pricing is None:
+        return {'buy': good['price'], 'sell': good['price'], 'pressure': 'fixed',
+                'shortage': 0, 'surplus': 0}
+    low, high = pricing['scarcity_below'], pricing['surplus_above']
+    buy = (pricing['scarcity_price'] if stock <= low else
+           good['price'] if stock <= high else pricing['surplus_price'])
+    sell = (pricing['scarcity_price'] if stock < low else
+            good['price'] if stock < high else pricing['surplus_price'])
+    return {'buy': buy, 'sell': sell,
+            'pressure': 'scarcity' if stock < low else 'surplus' if stock > high else 'balanced',
+            'shortage': max(0, low - stock), 'surplus': max(0, stock - high)}
+
+
 def initialize_market(scenario):
     definition = scenario.get('local_market', {})
     return {
@@ -44,10 +75,11 @@ def validate_market(state):
         cash_delta = 0
         for rid, opening in initial['venues'][pid]['stock'].items():
             bought, sold = venue['bought'][rid], venue['sold'][rid]
-            price = state['scenario']['local_market']['venues'][pid]['goods'][rid]['price']
-            if bought * price % SCALE or sold * price % SCALE:
+            good = state['scenario']['local_market']['venues'][pid]['goods'][rid]
+            value = inventory_value_numerator(good, opening) - inventory_value_numerator(good, venue['stock'][rid])
+            if value % SCALE:
                 errors.append('market: cumulative amounts must settle exactly')
-            cash_delta += (bought - sold) * price // SCALE
+            cash_delta += value // SCALE
             if venue['stock'][rid] != opening - bought + sold:
                 errors.append(f'market.{pid}.{rid}: inventory ledger mismatch')
         expected_cash[provinces[pid]['sovereign_country_id']] -= cash_delta
@@ -58,8 +90,8 @@ def validate_market(state):
     return errors
 
 
-def trade(state, province_id, resource_id, side, quantity):
-    """Atomic all-or-nothing spot trade; quantity is an integer of micro-units."""
+def quote_trade(state, province_id, resource_id, side, quantity):
+    """Pure conditional quote, including inventory impact across all price bands."""
     from engine.core import _require
     _require(state)
     if (not all(isinstance(v, str) for v in (province_id, resource_id, side))
@@ -73,16 +105,42 @@ def trade(state, province_id, resource_id, side, quantity):
     player = state['control']['player_country_id']
     if province['sovereign_country_id'] != player or province['controller_country_id'] != player:
         raise ValueError('Puoi scambiare solo nelle province interne controllate.')
-    price = state['scenario']['local_market']['venues'][province_id]['goods'][resource_id]['price']
-    cost, remainder = divmod(quantity * price, SCALE)
+    good = state['scenario']['local_market']['venues'][province_id]['goods'][resource_id]
+    venue = state['market']['venues'][province_id]
+    stock_before = venue['stock'][resource_id]
+    stock_after = stock_before + (-quantity if side == 'buy' else quantity)
+    if stock_after < 0:
+        raise ValueError('Scorte del mercato insufficienti: nessuna esecuzione parziale.')
+    numerator = abs(inventory_value_numerator(good, stock_after) - inventory_value_numerator(good, stock_before))
+    cost, remainder = divmod(numerator, SCALE)
     if remainder:
         raise ValueError('Importo non rappresentabile nella minima unità monetaria: modifica la quantità.')
-    venue = state['market']['venues'][province_id]
-    stock = state['production']['stocks'][province_id][resource_id]
-    if side == 'buy' and (venue['stock'][resource_id] < quantity or state['market']['cash'][player] < cost):
-        raise ValueError('Scorte del mercato o liquidità del paese insufficienti.')
-    if side == 'sell' and (stock < quantity or venue['cash'] < cost):
-        raise ValueError('Scorte locali o liquidità del mercato insufficienti.')
+    reasons = []
+    if side == 'buy' and state['market']['cash'][player] < cost:
+        reasons.append('Liquidità del paese insufficiente.')
+    if side == 'sell':
+        if state['production']['stocks'][province_id][resource_id] < quantity:
+            reasons.append('Scorte locali insufficienti.')
+        if venue['cash'] < cost:
+            reasons.append('Liquidità del mercato insufficiente.')
+    return {'province_id': province_id, 'resource_id': resource_id, 'side': side,
+            'quantity': quantity, 'cost': cost, 'stock_before': stock_before,
+            'stock_after': stock_after, 'prices_before': marginal_prices(good, stock_before),
+            'prices_after': marginal_prices(good, stock_after),
+            'executable': not reasons, 'reasons': reasons}
+
+
+def trade(state, province_id, resource_id, side, quantity, expected_cost=None):
+    """Atomic all-or-nothing settlement. Optional quote guard prevents repricing."""
+    from engine.core import _require
+    quote = quote_trade(state, province_id, resource_id, side, quantity)
+    if expected_cost is not None:
+        if type(expected_cost) is not int or expected_cost < 0 or expected_cost != quote['cost']:
+            raise ValueError('Preventivo cambiato o non valido: ricalcolalo prima di confermare.')
+    if not quote['executable']:
+        raise ValueError(' '.join(quote['reasons']))
+    cost = quote['cost']
+    player = state['control']['player_country_id']
     result = deepcopy(state)
     venue = result['market']['venues'][province_id]
     sign = 1 if side == 'buy' else -1

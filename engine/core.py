@@ -18,7 +18,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v7.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v8.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -42,8 +42,8 @@ def validate_state(state):
     errors.extend(validate_scenario(state['scenario']))
     if errors:
         return errors
-    if state['scenario']['schema_version'] not in (2, 3, 4):
-        return ['Engine requires scenario v2, v3 or v4 with explicit domains']
+    if state['scenario']['schema_version'] not in (2, 3, 4, 5):
+        return ['Engine requires scenario v2, v3, v4 or v5 with explicit domains']
     try:
         expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
     except ValueError as error:
@@ -78,11 +78,11 @@ def _require(state):
 def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
-    if scenario['schema_version'] not in (2, 3, 4):
-        raise ValueError('Engine requires scenario v2, v3 or v4 with explicit domains')
+    if scenario['schema_version'] not in (2, 3, 4, 5):
+        raise ValueError('Engine requires scenario v2, v3, v4 or v5 with explicit domains')
     state = {
-        'schema_version': 7,
-        'engine_version': 'market-1',
+        'schema_version': 8,
+        'engine_version': 'market-curves-1',
         'market': initialize_market(scenario),
         'directives': initialize_directives(scenario),
         'supply': initialize_supply(scenario),

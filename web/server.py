@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
-from engine.market import trade
+from engine.market import trade, quote_trade
 from engine.directives import set_directive, preview_day
 from engine.transport import dispatch
 from engine.persistence import decode_save, encode_save
@@ -27,7 +27,7 @@ class DiagnosticServer(ThreadingHTTPServer):
     def __init__(self, address):
         self.sessions = {}
         self.lock = threading.RLock()
-        self.scenario = load_json(ROOT / 'data/scenarios/diagnostic-market.json')
+        self.scenario = load_json(ROOT / 'data/scenarios/diagnostic-market-curves.json')
         super().__init__(address, Handler)
 
     def session(self, cookie, explicit_token=None):
@@ -120,6 +120,12 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 state = session['state']
+                if path == '/api/quote':
+                    if set(command) != {'province_id', 'resource_id', 'side', 'quantity'}:
+                        raise ValueError('Campi del preventivo non validi.')
+                    quote = quote_trade(state, command['province_id'], command['resource_id'], command['side'], command['quantity'])
+                    self.json_reply(200, {'state': state, 'quote': quote}, token)
+                    return
                 if path == '/api/command':
                     action = command.get('action')
                     if action == 'pause' and set(command) == {'action', 'paused'}:
@@ -140,8 +146,10 @@ class Handler(BaseHTTPRequestHandler):
                         result = dispatch(state, command['origin'], command['destination'], command['resource'], command['amount'], command.get('route_id'))
                     elif action == 'directive' and set(command) == {'action', 'province_id', 'kind', 'line_id', 'enabled', 'priority'}:
                         result = set_directive(state, command['province_id'], command['kind'], command['line_id'], command['enabled'], command['priority'])
-                    elif action == 'trade' and set(command) == {'action', 'province_id', 'resource_id', 'side', 'quantity'}:
-                        result = trade(state, command['province_id'], command['resource_id'], command['side'], command['quantity'])
+                    elif action == 'trade' and set(command) in ({'action', 'province_id', 'resource_id', 'side', 'quantity'}, {'action', 'province_id', 'resource_id', 'side', 'quantity', 'expected_cost'}):
+                        if 'expected_cost' in command and type(command['expected_cost']) is not int:
+                            raise ValueError('Importo del preventivo intero richiesto.')
+                        result = trade(state, command['province_id'], command['resource_id'], command['side'], command['quantity'], command.get('expected_cost'))
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:

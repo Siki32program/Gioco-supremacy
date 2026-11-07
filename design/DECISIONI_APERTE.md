@@ -70,3 +70,7 @@ Implementati attività/priorità persistenti per impianti interni, pianificazion
 ### Mercato locale diagnostico implementato
 
 Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, riserve e saldi espliciti, conservazione di merci e moneta. Non risolve ancora proprietà delle imprese, competenze ministeriali, soggetti economici, tassazione o bilancio pubblico. Nessun automatismo AI o cambio valuta introdotto. Proposta successiva: domanda/offerta e prezzi locali con contabilità conservativa.
+
+### Curve di domanda/offerta locali implementate
+
+[Prezzi locali dipendenti dalle scorte](specs/LOCAL_PRICE_CURVES.md): soglie di scarsità/eccedenza esplicite, totale integrato sulle fasce, preventivo puro e guardia contro il cambio del totale. La domanda rappresenta il rientro verso una fascia di inventario, non ancora bisogni della popolazione o ordini autonomi. Il prossimo incremento proposto separa conti e magazzini di soggetti economici aggregati prima di consumi/salari/tasse; non definisce implicitamente competenze ministeriali o proprietà privata.

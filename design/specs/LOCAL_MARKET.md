@@ -48,3 +48,7 @@ La sezione Mercato segue la provincia selezionata, mostra prezzi, disponibilità
 ## Prossimo incremento proposto
 
 Prima estensione: domanda/offerta locale e prezzi con regole esplicite e verificabili, usando soltanto inventari e liquidità esistenti; niente creazione automatica di denaro o merci. Successivamente sarà necessario modellare soggetti economici e separare bilancio pubblico, famiglie e imprese prima di aggiungere tasse e budget ministeriali. Questo laboratorio non anticipa le competenze politiche ancora aperte.
+
+## Aggiornamento: prezzi dipendenti dalle scorte
+
+Il contratto corrente è descritto in [Domanda, offerta e prezzi locali](LOCAL_PRICE_CURVES.md): fixture scenario v5, stato/slot v8, preventivo puro del motore e prezzi marginali a tre fasce. Le versioni precedenti sopra documentate restano disponibili come contratti storici, senza migrazione automatica. Nessun consumo autonomo o nuovo soggetto economico introdotto.

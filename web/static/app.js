@@ -1,11 +1,12 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v7';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v8';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
 const directiveDrafts=new Map();
+let marketQuoteRecord=null, marketQuoteBasis='', marketQuoteBusy=false;
 let sessionToken;
 try { sessionToken = sessionStorage.getItem('regno.diagnostic.session'); } catch {}
 function message(text, error = false) { $('message').textContent = text; $('message').classList.toggle('error', error); }
@@ -95,11 +96,11 @@ action('step', () => command({action:'step',days:1}, 'Una giornata risolta: scor
 action('step30', () => command({action:'step',days:30}, 'Trenta giornate risolte in sequenza.'));
 function slotInfo() { try { $('save-info').textContent = localStorage.getItem(SLOT) ? 'Checkpoint presente in questo browser. Ripristino manuale.' : 'Nessun salvataggio locale rilevato.'; } catch { $('save-info').textContent = 'Archiviazione locale non disponibile: usa Esporta JSON.'; } }
 action('save', async () => { const raw = await request('/api/export', undefined, true); localStorage.setItem(SLOT,raw); slotInfo(); message('Checkpoint salvato nel browser.'); });
-action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear(); directiveBasis=''; last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
+action('restore', async () => { const raw = localStorage.getItem(SLOT); if (!raw) throw new Error('Nessun checkpoint locale. Salva prima oppure importa un file.'); if (!confirm('Ripristinare lo slot e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear(); directiveBasis=''; clearMarketQuote(); last = performance.now(); render(); message('Checkpoint ripristinato, inclusi scorte e progresso temporale.'); });
 action('export', async () => { const raw = await request('/api/export', undefined, true); const url = URL.createObjectURL(new Blob([raw],{type:'application/json'})); const link = document.createElement('a'); link.href=url; link.download=`regno-mondiale-${state.clock.date}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); message('Esportazione completata. Conserva il file come backup.'); });
 $('import').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear(); directiveBasis=''; last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
-action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();directiveBasis='';await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
+$('file').addEventListener('change', () => { const file = $('file').files[0]; $('file').value=''; if (!file) return; enqueue(async () => { if (file.size > 1000000) throw new Error('Il file supera il limite di 1 MB.'); const raw = await file.text(); if (!confirm('Importare il checkpoint e sostituire lo stato corrente?')) return; state = await request('/api/import',raw); directiveDrafts.clear(); directiveBasis=''; clearMarketQuote(); last=performance.now(); render(); message('File validato e importato.'); }).catch(() => {}); });
+action('reset', async () => { if (confirm('Ricominciare? Le modifiche non salvate andranno perse. Lo slot locale non verrà cancellato.')) { directiveDrafts.clear();directiveBasis='';clearMarketQuote();await command({action:'reset'}, 'Scenario ricominciato in pausa.'); } });
 document.addEventListener('visibilitychange', () => { last=performance.now(); if (document.hidden && connected) enqueue(() => command({action:'pause',paused:true}, 'Tempo messo in pausa perché la pagina non era visibile.')).catch(() => {}); });
 setInterval(() => { const now=performance.now(), elapsed=Math.min(2000,Math.floor(now-last)); if (!connected || document.hidden || tickBusy || state.clock.paused) { last=now; return; } last=now; tickBusy=true; enqueue(async () => { state=await request('/api/command',{action:'tick',elapsed_ms:elapsed}); render(); }).catch(() => {}).finally(() => {tickBusy=false;}); },250);
 slotInfo();
@@ -240,29 +241,54 @@ function marketQuantity(){
   if(q<=0n||q>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Quantità fuori intervallo.');
   return Number(q);
 }
-function marketQuote(){
-  try{
-    const venue=state.scenario.local_market?.venues[selected];if(!venue)return;
-    const good=venue.goods[$('market-resource').value];const value=BigInt(marketQuantity())*BigInt(good.price);
-    if(value%1000000n)throw Error('Importo non rappresentabile al centesimo: modifica la quantità.');
-    const cost=value/1000000n;
-    $('market-quote').textContent=`Totale: ${cost/100n},${String(cost%100n).padStart(2,'0')} ${marketCurrency()} · prezzo fisso, nessuna commissione`;
-  }catch(e){$('market-quote').textContent=e.message;}
-}
+function marketRequest(){return {province_id:selected,resource_id:$('market-resource').value,side:$('market-side').value,quantity:marketQuantity()};}
+function marketBasis(){return JSON.stringify({selected,market:state.market,stocks:state.production.stocks,control:state.control,resource:$('market-resource').value,side:$('market-side').value,amount:$('market-amount').value});}
+function money(value){if(!Number.isSafeInteger(value))return 'Importo fuori intervallo interfaccia';const n=BigInt(value);return `${n/100n},${String(n%100n).padStart(2,'0')} ${marketCurrency()}`;}
+function clearMarketQuote(){marketQuoteRecord=null;marketQuoteBasis='';$('market-submit').disabled=true;$('market-quote').textContent='Calcola un preventivo prima di confermare. Il totale include tutte le fasce attraversate.';}
 function marketCurrency(){const p=state.scenario.provinces.find(p=>p.id===selected);return state.scenario.countries.find(c=>c.id===p.sovereign_country_id).currency_id;}
+function currentPrices(good,stock){
+  const c=good.pricing;if(!c)return {buy:good.price,sell:good.price,label:'Prezzo fisso'};
+  return {buy:stock<=c.scarcity_below?c.scarcity_price:stock<=c.surplus_above?good.price:c.surplus_price,
+    sell:stock<c.scarcity_below?c.scarcity_price:stock<c.surplus_above?good.price:c.surplus_price,
+    label:stock<c.scarcity_below?'Scarsità':stock>c.surplus_above?'Eccedenza':'Fascia di equilibrio'};
+}
 function renderMarket(){
+  if(marketQuoteRecord&&marketQuoteBasis!==marketBasis())clearMarketQuote();
   const venue=state.market.venues[selected];const province=state.scenario.provinces.find(p=>p.id===selected);
   const allowed=venue&&province.sovereign_country_id===state.control.player_country_id&&province.controller_country_id===state.control.player_country_id;
   $('market-form').style.display=allowed?'':'none';$('market-goods').replaceChildren();
   if(!venue){$('market-cash').textContent='Nessun mercato configurato in questa provincia.';$('market-quote').textContent='';return;}
-  const currency=marketCurrency();
-  $('market-cash').textContent=`Conto paese: ${fmt.format(state.market.cash[province.sovereign_country_id]/100)} ${currency} · Liquidità controparte: ${fmt.format(venue.cash/100)} ${currency}`;
+  $('market-cash').textContent=`Conto paese: ${money(state.market.cash[province.sovereign_country_id])} · Liquidità controparte: ${money(venue.cash)}`;
   const goods=state.scenario.local_market.venues[selected].goods;
   const previous=$('market-resource').value;
   if($('market-resource').dataset.province!==selected){$('market-resource').replaceChildren();for(const rid of Object.keys(goods)){const o=document.createElement('option');o.value=rid;o.textContent=state.scenario.resources.find(r=>r.id===rid).name;$('market-resource').append(o);}$('market-resource').dataset.province=selected;if(goods[previous])$('market-resource').value=previous;}
-  for(const [rid,good] of Object.entries(goods)){const r=state.scenario.resources.find(r=>r.id===rid);$('market-goods').append(line(`${r.name} · ${fmt.format(good.price/100)} ${currency}/${r.unit}`,`Mercato: ${fmt.format(venue.stock[rid]/1000000)} · Magazzino: ${fmt.format(state.production.stocks[selected][rid]/1000000)}`));}
-  marketQuote();
+  for(const [rid,good] of Object.entries(goods)){
+    const r=state.scenario.resources.find(r=>r.id===rid),prices=currentPrices(good,venue.stock[rid]);
+    const card=document.createElement('div');card.className='market-good';
+    card.append(line(`${r.name} · ${prices.label}`,`Mercato: ${fmt.format(venue.stock[rid]/1000000)} ${r.unit} · Magazzino: ${fmt.format(state.production.stocks[selected][rid]/1000000)} ${r.unit}`));
+    const detail=document.createElement('p');detail.className='muted';detail.textContent=`Marginali: acquisti a ${money(prices.buy)}/${r.unit}, vendi a ${money(prices.sell)}/${r.unit}.`;
+    if(good.pricing){const c=good.pricing;detail.textContent+=` Scarsità sotto ${fmt.format(c.scarcity_below/1000000)}, eccedenza sopra ${fmt.format(c.surplus_above/1000000)} ${r.unit}. Il prezzo cambia lungo lo scambio. Mancano ${fmt.format(Math.max(0,c.scarcity_below-venue.stock[rid])/1000000)} ${r.unit} per uscire dalla scarsità; eccedenza ${fmt.format(Math.max(0,venue.stock[rid]-c.surplus_above)/1000000)} ${r.unit}.`;}
+    card.append(detail);$('market-goods').append(card);
+  }
+  $('market-calculate').disabled=marketQuoteBusy||!allowed;
+  $('market-submit').disabled=!allowed||!marketQuoteRecord?.executable;
+  if(!marketQuoteRecord&&!$('market-quote').textContent)clearMarketQuote();
 }
-$('market-amount').addEventListener('input',marketQuote);
-$('market-resource').addEventListener('change',marketQuote);
-$('market-form').addEventListener('submit',event=>{event.preventDefault();try{const data={action:'trade',province_id:selected,resource_id:$('market-resource').value,side:$('market-side').value,quantity:marketQuantity()};enqueue(()=>command(data,'Scambio completato.'));}catch(e){message(e.message,true);}});
+for(const id of ['market-amount','market-resource','market-side'])$(id).addEventListener(id==='market-amount'?'input':'change',clearMarketQuote);
+$('market-calculate').addEventListener('click',()=>{
+  let data;try{data=marketRequest();}catch(e){clearMarketQuote();message(e.message,true);return;}
+  clearMarketQuote();marketQuoteBusy=true;renderMarket();
+  enqueue(async()=>{try{
+    const result=await request('/api/quote',data);state=result.state;render();
+    if(JSON.stringify(marketRequest())!==JSON.stringify(data))return;
+    if(!Number.isSafeInteger(result.quote.cost))throw Error('Importo oltre l’intervallo sicuro dell’interfaccia.');
+    marketQuoteRecord=result.quote;marketQuoteBasis=marketBasis();
+    const q=result.quote,resource=state.scenario.resources.find(r=>r.id===data.resource_id);
+    $('market-quote').textContent=`${q.side==='buy'?'Paghi':'Ricevi'} ${money(q.cost)} · Scorte mercato dopo: ${fmt.format(q.stock_after/1000000)} ${resource.unit}. Marginali dopo: acquisto ${money(q.prices_after.buy)}, vendita ${money(q.prices_after.sell)} per ${resource.unit}. ${q.executable?'Preventivo condizionato alle scorte e alla liquidità attuali.':q.reasons.join(' ')}`;
+  }catch(e){clearMarketQuote();throw e;}finally{marketQuoteBusy=false;renderMarket();}});
+});
+$('market-form').addEventListener('submit',event=>{event.preventDefault();try{
+  if(!marketQuoteRecord?.executable||marketQuoteBasis!==marketBasis())throw Error('Ricalcola il preventivo prima di confermare.');
+  const data={action:'trade',...marketRequest(),expected_cost:marketQuoteRecord.cost};
+  clearMarketQuote();enqueue(()=>command(data,'Scambio completato.'));
+}catch(e){clearMarketQuote();message(e.message,true);}});
