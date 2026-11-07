@@ -55,6 +55,41 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(status, 200, raw)
         return json.loads(raw)
 
+    def test_market_quote_is_pure_and_matches_settlement(self):
+        self.state()
+        before = self.call('/api/export')[1]
+        body = {'province_id':'ALBA_NORD','resource_id':'GRAIN','side':'buy','quantity':15000000}
+        status, raw, _ = self.call('/api/quote', body)
+        self.assertEqual(status, 200, raw)
+        reply = json.loads(raw)
+        self.assertEqual(reply['quote']['cost'], 4000)
+        self.assertEqual(self.call('/api/export')[1], before)
+        state = self.command(action='trade', **body, expected_cost=reply['quote']['cost'])
+        self.assertEqual(state['market']['cash']['ALBA'], 96000)
+
+    def test_market_stale_quote_rejected_atomically(self):
+        self.state()
+        body = {'province_id':'ALBA_NORD','resource_id':'GRAIN','side':'buy','quantity':15000000}
+        quote = json.loads(self.call('/api/quote', body)[1])['quote']
+        self.command(action='trade', province_id='ALBA_NORD',resource_id='GRAIN',side='buy',quantity=1000000)
+        before = self.call('/api/export')[1]
+        status, _, _ = self.call('/api/command', {'action':'trade', **body, 'expected_cost':quote['cost']})
+        self.assertEqual(status, 400)
+        self.assertEqual(self.call('/api/export')[1], before)
+        for cost in (None, True, 4000.0):
+            status, _, _ = self.call('/api/command', {'action':'trade', **body, 'expected_cost':cost})
+            self.assertEqual(status, 400)
+
+    def test_market_quote_errors_and_permissions_are_pure(self):
+        before = self.state()
+        base = {'province_id':'ALBA_NORD','resource_id':'GRAIN','side':'buy','quantity':15000000}
+        for body in ({**base,'extra':True}, {**base,'province_id':'BRUMA_CENTRO'}, {**base,'quantity':1}, {**base,'quantity':21000000}, {**base,'quantity':True}):
+            status, _, _ = self.call('/api/quote', body)
+            self.assertEqual(status, 400)
+            self.assertEqual(self.state(), before)
+        status, _, _ = self.call('/api/quote', base, headers={'Origin':'https://untrusted.example'})
+        self.assertEqual(status, 403)
+
     def test_market_trade_atomic_and_persistent(self):
         before = self.state()
         status, _, _ = self.call('/api/command', {'action':'trade', 'province_id':'ALBA_NORD', 'resource_id':'GRAIN', 'side':'buy', 'quantity':1})

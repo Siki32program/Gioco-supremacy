@@ -39,6 +39,10 @@
 
 `scenarios/diagnostic-directives.json` estende la fixture v3 in un nuovo file con una seconda macinazione concorrente per il mulino di Alba Nord. È la fixture attiva di pannello/demo; tutte le versioni precedenti sono conservate. L'attività/priorità è nello stato di partita, non modifica i dati dello scenario. Vedere [direttive produttive](../design/specs/PRODUCTION_DIRECTIVES.md).
 
-## Mercato locale (incremento corrente)
+## Primo mercato locale (contratto precedente)
 
-`scenarios/diagnostic-market.json` usa il nuovo `schema/scenario-v4.schema.json`: fondi paese e controparti provinciali espliciti, inventari in micro-unità e prezzi nella minima unità monetaria. Il checkpoint corrente è `schema/engine-state-v7.schema.json`. Fixture e schemi precedenti restano invariati. [Specifiche](../design/specs/LOCAL_MARKET.md).
+`scenarios/diagnostic-market.json` usa il nuovo `schema/scenario-v4.schema.json`: fondi paese e controparti provinciali espliciti, inventari in micro-unità e prezzi nella minima unità monetaria. Il checkpoint di questo incremento è `schema/engine-state-v7.schema.json`. Fixture e schemi precedenti restano invariati. [Specifiche](../design/specs/LOCAL_MARKET.md).
+
+## Curve locali di prezzo (incremento corrente)
+
+`scenarios/diagnostic-market-curves.json` usa `schema/scenario-v5.schema.json`: prezzi marginali a tre fasce dipendenti dall’inventario, soglie di scarsità/eccedenza esplicite. Lo stato corrente è `schema/engine-state-v8.schema.json`; payload e slot precedenti non migrati automaticamente. Tutti gli schemi e le fixture precedenti restano invariati. Il motore accetta scenari v2–v5. [Specifiche, contabilità integrata ed esempi](../design/specs/LOCAL_PRICE_CURVES.md).

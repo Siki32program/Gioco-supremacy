@@ -85,3 +85,7 @@ La fixture corrente è `diagnostic-directives.json` (contratto scenario v3), con
 ## Aggiornamento: mercato locale
 
 L’incremento successivo introduce il [mercato locale](LOCAL_MARKET.md), con fixture scenario v4 e checkpoint/slot v7. Le indicazioni v6 sopra descrivono il contratto precedente; non è prevista migrazione automatica. Direttive e anteprima mantengono la propria semantica.
+
+## Aggiornamento: prezzi dipendenti dalle scorte
+
+Il contratto corrente è descritto in [Domanda, offerta e prezzi locali](LOCAL_PRICE_CURVES.md): fixture scenario v5, stato/slot v8, preventivo puro del motore e prezzi marginali a tre fasce. Le versioni precedenti sopra documentate restano disponibili come contratti storici, senza migrazione automatica. Nessun consumo autonomo o nuovo soggetto economico introdotto.

@@ -59,6 +59,13 @@ def validate_market_definition(scenario):
             if (type(good['stock']) is not int or good['stock'] < 0
                     or type(good['price']) is not int or good['price'] <= 0):
                 errors.append('local_market.goods: integer stock and positive integer price required')
+            if scenario['schema_version'] == 5:
+                pricing = good['pricing']
+                if (any(type(value) is not int or value <= 0 for value in pricing.values())
+                        or pricing['scarcity_below'] >= pricing['surplus_above']
+                        or not pricing['scarcity_price'] >= good['price'] >= pricing['surplus_price']):
+                    errors.append('local_market.pricing: positive integer thresholds must increase and prices must not increase with inventory')
+
     return errors
 
 
@@ -66,10 +73,10 @@ def validate_scenario(document):
     """Return all actionable errors. Empty list means valid contract, not historic truth."""
     version = document.get("schema_version") if isinstance(document, dict) else None
     schema_path = (ROOT / f"data/schema/scenario-v{version}.schema.json"
-                   if type(version) is int and version in (2, 3, 4) else SCHEMA_PATH)
+                   if type(version) is int and version in (2, 3, 4, 5) else SCHEMA_PATH)
     schema = load_json(schema_path)
-    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4) else ())
-                   + (("primary_sources",) if version in (3, 4) else ()))
+    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4, 5) else ())
+                   + (("primary_sources",) if version in (3, 4, 5) else ()))
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = []
 
@@ -222,7 +229,7 @@ def validate_scenario(document):
                 errors.append(f'{path}: primary extraction requires infrastructure unit lotti/giorno')
             if source['batches_per_day_capacity'] > 0 and installed.get(iid, 0) <= 0:
                 errors.append(f'{path}: missing active infrastructure {iid}')
-    if version == 4:
+    if version in (4, 5):
         errors.extend(validate_market_definition(document))
     return sorted(errors)
 
