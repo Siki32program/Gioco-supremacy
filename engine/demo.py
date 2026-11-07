@@ -12,7 +12,7 @@ from tools.validate_scenario import ROOT, load_json
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--scenario', type=Path, default=ROOT / 'data/scenarios/synthetic-v2.json')
+    parser.add_argument('--scenario', type=Path, default=ROOT / 'data/scenarios/synthetic-v3.json')
     parser.add_argument('--country', default='ALBA')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--days', type=int, default=365)
@@ -44,6 +44,7 @@ def main(argv=None):
             'resume_matches_continuous': True,
             'production_micro_units': resumed['production']['stocks'],
             'total_batches': resumed['production']['batches'],
+            'primary_supply': resumed['supply'],
             'note': 'Produzione su fixture sintetica; niente mercati, politica o campagna completa.',
         }, ensure_ascii=False, indent=2))
         return 0

@@ -78,3 +78,7 @@ Definire e implementare le fondazioni del motore: stato versionato, tempo determ
 ### Aggiornamento successivo
 
 Le fondazioni deterministiche e la persistenza locale sono ora implementate; vedere [ENGINE_FOUNDATION.md](ENGINE_FOUNDATION.md). Lo scenario mondiale non è ancora popolato e le convenzioni economico-geografiche rimangono aperte.
+
+### Approvvigionamento primario successivo
+
+Scenario v3 con giacimenti finiti e stato v5: [PRIMARY_SUPPLY.md](PRIMARY_SUPPLY.md). Il validatore supporta v1/v2/v3; il motore supporta v2 e v3. La fixture corrente è v3, le precedenti sono conservate.

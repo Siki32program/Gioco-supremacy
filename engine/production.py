@@ -51,6 +51,7 @@ def initialize_production(scenario):
 
 def run_production_day(state):
     """Internal dispatcher stage: mutate only the caller-owned copied state."""
+    from engine.supply import plan_primary
     scenario, economy = state['scenario'], state['production']
     recipes = {item['id']: item for item in scenario['recipes']}
     for province in sorted(scenario['provinces'], key=lambda item: item['id']):
@@ -59,6 +60,7 @@ def run_production_day(state):
         remaining = {item['infrastructure_id']: whole_capacity(item['capacity'])
                      for item in province['infrastructure']}
         incoming = {rid: 0 for rid in available}
+        plan_primary(state, province, available, remaining, incoming)
         for line in sorted(province['production'], key=lambda item: item['recipe_id']):
             rid = line['recipe_id']
             recipe = recipes[rid]
@@ -70,7 +72,7 @@ def run_production_day(state):
             economy['last_day_batches'][pid][rid] = count
             economy['batches'][pid][rid] += count
             for iid in recipe['required_infrastructure_ids']:
-                remaining[iid] -= count
+                remaining[iid] = remaining.get(iid, 0) - count
             for item in recipe['inputs']:
                 resource = item['resource_id']
                 quantity = units(item['amount']) * count
@@ -125,6 +127,16 @@ def validate_production(state):
             for direction, target in (('inputs', consumed), ('outputs', produced)):
                 for item in recipes[rid][direction]:
                     target[item['resource_id']] += units(item['amount']) * total
+        for source in state['scenario'].get('primary_sources', []):
+            if source['province_id'] != pid:
+                continue
+            record = state['supply'][source['id']]
+            for item in source['inputs']:
+                consumed[item['resource_id']] += units(item['amount']) * record['batches']
+            produced[source['resource_id']] += record['extracted']
+            for iid in source['required_infrastructure_ids']:
+                last_infra[iid] = last_infra.get(iid, 0) + record['last_day_batches']
+                total_infra[iid] = total_infra.get(iid, 0) + record['batches']
         for installation in province['infrastructure']:
             iid, capacity = installation['infrastructure_id'], whole_capacity(installation['capacity'])
             if last_infra[iid] > capacity or total_infra[iid] > capacity * days:

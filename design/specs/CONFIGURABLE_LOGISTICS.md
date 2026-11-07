@@ -1,5 +1,7 @@
 # Rete logistica configurabile — scenario v2, stato v4
 
+> Riferimento dell’incremento transport-2. Il motore corrente usa stato v5 e accetta scenari v2/v3; la fixture attiva è v3 con giacimenti. La rete data-driven qui descritta rimane in uso: vedere [PRIMARY_SUPPLY.md](PRIMARY_SUPPLY.md) per il successore.
+
 7 novembre 2026. Incremento successivo a [TRANSPORT.md](TRANSPORT.md). Nessuna nuova regola politica o economica viene implicitamente approvata: si trasferiscono i parametri del laboratorio dal codice ai dati, con modalità esplicite.
 
 ## Artefatti e compatibilità

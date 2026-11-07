@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v4';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v5';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let sessionToken;
@@ -23,7 +23,10 @@ async function request(path, body, raw = false) {
 function cell(row, value) { const el = document.createElement('td'); el.textContent = value; row.append(el); }
 function line(label, value) { const el = document.createElement('div'); el.className = 'line-row'; const a = document.createElement('span'); a.textContent = label; const b = document.createElement('strong'); b.textContent = value; el.append(a,b); return el; }
 function total(key, rid) { return Object.values(state.production[key]).reduce((sum, p) => sum + (p[rid] || 0), 0) / state.production.scale; }
-function batchSum(key) { return Object.values(state.production[key]).reduce((sum,p) => sum + Object.values(p).reduce((a,b) => a+b,0),0); }
+function batchSum(key) {
+  const manufacturing=Object.values(state.production[key]).reduce((sum,p)=>sum+Object.values(p).reduce((a,b)=>a+b,0),0);
+  return manufacturing+Object.values(state.supply||{}).reduce((sum,source)=>sum+source[key],0);
+}
 function render() {
   const {clock, scenario, production: p} = state;
   const date = new Date(clock.date + 'T12:00:00Z');
@@ -59,6 +62,7 @@ function render() {
     for (const key of ['stocks','consumed','produced']) cell(row, fmt.format(p[key][selected][resource.id] / p.scale));
     $('stocks').append(row);
   }
+  renderSupply();
   renderFreight();
   $('line-details').replaceChildren();
   if (province.production.length) {
@@ -72,9 +76,9 @@ function render() {
       $('line-details').append(line(infra.name + ' · capacità condivisa', `${fmt.format(installation.capacity)} ${infra.capacity_unit}`));
     }
   } else {
-    $('recipe').textContent = 'Nessuna linea installata nella provincia selezionata.';
-    $('production-badge').textContent = 'SOLO MAGAZZINO';
-    $('line-details').append(line('Produzione locale', 'Non presente'));
+    $('recipe').textContent = 'Nessuna linea manifatturiera installata nella provincia selezionata.';
+    $('production-badge').textContent = (state.scenario.primary_sources||[]).some(source=>source.province_id===selected) ? 'ESTRAZIONE PRIMARIA' : 'SOLO MAGAZZINO';
+    $('line-details').append(line('Manifattura locale', 'Non presente'));
   }
 }
 async function command(data, feedback) { state = await request('/api/command', data); last = performance.now(); render(); if (feedback) message(feedback); }
@@ -159,3 +163,27 @@ $('freight-destination').addEventListener('change',freightRoutes);
 $('freight-route').addEventListener('change',freightResources);
 $('freight-resource').addEventListener('change',freightPolicy);
 $('dispatch-form').addEventListener('submit',event=>{event.preventDefault();enqueue(()=>command({action:'dispatch',origin:$('freight-origin').value,destination:$('freight-destination').value,resource:$('freight-resource').value,amount:$('freight-amount').value,route_id:$('freight-route').value},'Spedizione partita: carico addebitato. La data di consegna è riportata nello storico.')).catch(()=>{});});
+
+function renderSupply(){
+  $('supply-cards').replaceChildren();
+  const sources=state.scenario.primary_sources||[];
+  for(const source of sources){
+    const record=state.supply[source.id], scale=state.production.scale;
+    const resource=state.scenario.resources.find(r=>r.id===source.resource_id);
+    const province=state.scenario.provinces.find(p=>p.id===source.province_id);
+    const card=document.createElement('article');card.className='deposit-card';card.dataset.source=source.id;
+    const title=document.createElement('h3');title.textContent=source.name;
+    const info=document.createElement('p');info.className='muted';info.textContent=`${province.name} · ${resource.name} · ${resource.unit}`;
+    const progress=document.createElement('progress');progress.max=Math.max(1,Math.round(source.reserve*scale));progress.value=record.remaining;progress.setAttribute('aria-label','Riserva naturale residua');
+    card.append(title,info,progress,line('Riserva residua',`${fmt.format(record.remaining/scale)} / ${fmt.format(source.reserve)} ${resource.unit}`),line('Estratto cumulativo',`${fmt.format(record.extracted/scale)} ${resource.unit}`),line('Capacità nominale',`${fmt.format(source.batches_per_day_capacity)} lotti/giorno`),line('Ultima giornata',`${record.last_day_batches} lotti · ${fmt.format(record.last_day_batches*source.output_per_batch)} ${resource.unit}`));
+    const inputs=document.createElement('p');inputs.className='muted';inputs.textContent='Per lotto: '+source.inputs.map(input=>{const r=state.scenario.resources.find(r=>r.id===input.resource_id);return `${fmt.format(input.amount)} ${r.unit} ${r.name.toLowerCase()}`;}).join(' + ')+` → ${fmt.format(source.output_per_batch)} ${resource.unit} ${resource.name.toLowerCase()}.`;
+    const status=document.createElement('p');status.className='deposit-status';
+    if(record.remaining===0)status.textContent='Giacimento esaurito: estrazione arrestata.';
+    else if(record.remaining<Math.round(source.output_per_batch*scale))status.textContent='Riserva insufficiente per un lotto intero.';
+    else if(state.clock.days_elapsed===0)status.textContent='In attesa della prima giornata.';
+    else if(record.last_day_batches>0)status.textContent='Estrazione registrata nell’ultima giornata.';
+    else status.textContent='Nessuna estrazione nell’ultima giornata: verificare input e capacità condivisa.';
+    card.append(inputs,status);$('supply-cards').append(card);
+  }
+  if(!sources.length){const text=document.createElement('p');text.className='muted';text.textContent='Nessun giacimento configurato nello scenario.';$('supply-cards').append(text);}
+}
