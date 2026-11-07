@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:regno-mondiale:engine-state:3",
+  "title": "Daily production and domestic transport state v3",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 3
+    },
+    "engine_version": {
+      "const": "transport-1"
+    },
+    "scenario": {
+      "type": "object"
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scenario_id": {
+          "type": "string"
+        },
+        "player_country_id": {
+          "type": "string"
+        },
+        "countries": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "scenario_id",
+        "player_country_id",
+        "countries"
+      ]
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "days_elapsed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "speed": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "progress_units": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 44999
+        }
+      },
+      "required": [
+        "date",
+        "days_elapsed",
+        "paused",
+        "speed",
+        "progress_units"
+      ]
+    },
+    "rng": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "xorshift32-v1"
+        },
+        "initial_seed": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "state": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "draws": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "algorithm",
+        "initial_seed",
+        "state",
+        "draws"
+      ]
+    },
+    "production": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "const": 1000000,
+          "type": "integer"
+        },
+        "stocks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "consumed": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "produced": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "batches": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "last_day_batches": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "required": [
+        "scale",
+        "stocks",
+        "consumed",
+        "produced",
+        "batches",
+        "last_day_batches"
+      ]
+    },
+    "transport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "next_id",
+        "orders"
+      ],
+      "properties": {
+        "next_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "orders": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "origin",
+              "destination",
+              "resource_id",
+              "quantity",
+              "departure_day",
+              "arrival_day",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "origin": {
+                "type": "string"
+              },
+              "destination": {
+                "type": "string"
+              },
+              "resource_id": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "departure_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "arrival_day": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "enum": [
+                  "in_transit",
+                  "delivered"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "engine_version",
+    "scenario",
+    "control",
+    "clock",
+    "rng",
+    "production",
+    "transport"
+  ]
+}

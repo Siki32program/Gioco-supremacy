@@ -43,8 +43,8 @@ Non è stato scelto un sistema definitivo di slot/salvataggi della campagna: que
 
 ## API e limiti
 
-- `GET /api/state`: snapshot stato v2.
-- `GET /api/export`: envelope checkpoint v1 con payload stato v2 e checksum.
+- `GET /api/state`: snapshot stato v3.
+- `GET /api/export`: envelope checkpoint v1 con payload stato v3 e checksum.
 - `POST /api/command`: `pause`, `speed`, `tick`, `step`, `reset` con campi esatti.
 - `POST /api/import`: checkpoint; validazione condivisa con la persistenza su file, checksum e controllo di corrispondenza con la fixture inclusa.
 
@@ -56,7 +56,7 @@ Questi accorgimenti **non sostituiscono autenticazione, HTTPS e hardening di pro
 
 ## Verifiche eseguite
 
-- Suite Python: 99 test, inclusi 17 di integrazione HTTP con server reale su porta temporanea.
+- Suite Python corrente: 118 test, inclusi 18 di integrazione HTTP con server reale su porta temporanea.
 - `node --check web/static/app.js` (controllo sintattico in CI; Node non serve per avviare il pannello).
 - Verifica locale Chromium: connessione, giorno manuale, produzione, slot, download/export, file import, velocità 3x, pausa e ripristino. Viewport desktop 1440 e mobile 390 px senza overflow orizzontale e senza errori JavaScript.
 
@@ -65,3 +65,7 @@ La verifica Chromium locale non è ancora una suite browser installata in CI. I 
 ## Prossimo incremento
 
 Trasferimenti provinciali conservativi con capacità e tempi di trasporto, iniziando da un contratto esplicito e testando nessuna duplicazione di risorse in viaggio o alla consegna. Non confondere trasporto con compravendita: prezzi, proprietà e pagamenti richiedono un modello successivo. Lo scenario globale e i dettagli istituzionali restano incompleti e non vengono sostituiti dalla fixture.
+
+### Aggiornamento trasporti
+
+Implementata la logistica interna: form di spedizione, carico, data prevista e stato delle ultime 10 spedizioni. Stato v3 e slot browser dedicato v3, senza migrazione automatica dello slot precedente. Il contratto e le verifiche aggiuntive sono in [TRANSPORT.md](TRANSPORT.md). Anche i controlli sulla quantità, sulla disponibilità e sui permessi sono eseguiti sul server.

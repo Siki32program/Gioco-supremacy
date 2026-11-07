@@ -1,5 +1,7 @@
 # Aggiornamento giornaliero e produzione — incremento 1
 
+> Riferimento storico dell’incremento production-1. Il motore corrente usa stato v3 e integra il trasporto: vedere [TRANSPORT.md](TRANSPORT.md). La contabilità delle scorte include ora partenze e consegne.
+
 6 novembre 2026. Implementato in `engine/core.py` e `engine/production.py`. Stato corrente: `schema_version=2`, `engine_version=production-1`. Lo scenario resta schema v1; non è stato modificato per fingere di avere dati storici aggiuntivi.
 
 ## Comportamento eseguibile
