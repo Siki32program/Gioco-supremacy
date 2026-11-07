@@ -68,6 +68,7 @@ def preview_day(state):
         for pid, stocks in state['production']['stocks'].items()
     }
     return {
+        'ministerial_decisions': [e for e in projected['politics']['history'] if e['id'] >= state['politics']['next_id']],
         'public_freight': {
             'departures': projected['public_freight']['orders'][len(state['public_freight']['orders']):],
             'arrivals': [o for o in projected['public_freight']['orders'][:len(state['public_freight']['orders'])]

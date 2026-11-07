@@ -114,3 +114,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Controlli operativi pubblici implementati
 
 [Budget entro massimali, attività e priorità](specs/PUBLIC_CONTROLS.md) con batch atomici, controlli territoriali, bozze/anteprime pure e salvataggio delle impostazioni applicate. I nuovi tetti non riscrivono i ledger passati e i carichi partiti arrivano anche dopo disattivazione. Non sono leggi di bilancio o decisioni politiche: nessun potere costituzionale o costo di annullamento è anticipato. Proposta successiva: primo ciclo autonomo dei ministri con motivazioni/rendiconti e collegamento esplicito alla richiesta di annullamento a costo di capitale politico, mantenendo intatte le competenze sovrane già confermate.
+
+### Primo ciclo autonomo dei ministri implementato
+
+[Riesami e decisioni ministeriali](specs/MINISTERIAL_DECISIONS.md): regole/profili/soglie di scenario, rendiconto prima/dopo, capitale politico finito distinto dalla moneta, annullamento prospettico con costo esplicito e anteprima pura. Nessun bypass diagnostico dei piani affidati, nessun rimborso delle spese o cancellazione di carichi. I ministri possono decidere di nuovo al riesame successivo. Non ancora nomine, premier, coalizioni o fiducia; nessun nuovo vincolo alle competenze sovrane. Proposta successiva: composizione del governo e nomine ministeriali con portafogli, senza introdurre fiducia preventiva o risolvere implicitamente la sfiducia ancora aperta.
