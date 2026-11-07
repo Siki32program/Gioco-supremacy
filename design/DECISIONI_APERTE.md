@@ -50,3 +50,7 @@ Implementati aggiornamento giornaliero, scorte provinciali, trasformazione input
 ## Avanzamento tecnico: osservatorio browser
 
 Disponibile il pannello diagnostico sullo scenario sintetico con controlli del tempo, scorte, consuntivi e salvataggio manuale locale/export/import. Vedere [DIAGNOSTIC_UI.md](specs/DIAGNOSTIC_UI.md). Non è una scelta definitiva dello stack browser per la campagna completa né del sistema di slot. Prossimo incremento proposto: trasporto provinciale conservativo.
+
+## Avanzamento tecnico: trasporto provinciale
+
+Implementati spedizioni interne adiacenti, capacità giornaliera condivisa per risorsa, merci in viaggio, consegne prima della produzione e riconciliazione delle scorte. Stato v3, senza migrazione automatica dei vecchi checkpoint. Capacità e durata fisse sono convenzioni esplicite della fixture, non il modello definitivo di commercio o logistica mondiale. Vedere [TRANSPORT.md](specs/TRANSPORT.md).

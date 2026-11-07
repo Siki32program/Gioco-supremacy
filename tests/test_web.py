@@ -174,6 +174,17 @@ class BrowserAdapterTests(unittest.TestCase):
         self.assertEqual(self.state()['clock']['days_elapsed'], 0)
         self.assertTrue(self.state()['clock']['paused'])
 
+    def test_dispatch_and_delivery_through_api(self):
+        state=self.command(action='dispatch',origin='ALBA_NORD',destination='ALBA_SUD',resource='GRAIN',amount='5')
+        self.assertEqual(state['transport']['orders'][0]['status'],'in_transit')
+        self.assertEqual(state['production']['stocks']['ALBA_NORD']['GRAIN'],95000000)
+        state=self.command(action='step',days=2)
+        self.assertEqual(state['transport']['orders'][0]['status'],'delivered')
+        self.assertEqual(state['production']['stocks']['ALBA_SUD']['GRAIN'],5000000)
+        before=self.state()
+        self.assertEqual(self.call('/api/command', {'action':'dispatch','origin':'ALBA_NORD','destination':'BRUMA_CENTRO','resource':'GRAIN','amount':'5'})[0],400)
+        self.assertEqual(self.state(),before)
+
     def test_unknown_endpoint(self):
         self.assertEqual(self.call('/api/unknown', {})[0], 404)
 

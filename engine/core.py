@@ -1,4 +1,4 @@
-"""Deterministic clock and daily production; no markets or political simulation."""
+"""Deterministic daily production and transport; no markets or political simulation."""
 from copy import deepcopy
 from datetime import date, timedelta
 
@@ -10,10 +10,12 @@ from tools.validate_scenario import (
 
 from engine.production import initialize_production, run_production_day, validate_production
 
+from engine.transport import initialize_transport, deliver_day, validate_transport
+
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v2.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v3.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -41,7 +43,7 @@ def validate_state(state):
         expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
     except ValueError as error:
         return [str(error)]
-    # Foundation v1 has no institutional mutations or throne transfer yet.
+    # This diagnostic engine has no institutional mutations or throne transfer yet.
     if state['control'] != expected_control:
         errors.append('control: inconsistent with scenario initialization')
     try:
@@ -53,7 +55,9 @@ def validate_state(state):
         errors.append('clock.days_elapsed: date outside supported calendar')
     if state['rng']['draws'] == 0 and state['rng']['state'] != state['rng']['initial_seed']:
         errors.append('rng.state: must equal seed before first draw')
-    errors.extend(validate_production(state))
+    errors.extend(validate_transport(state))
+    if not errors:
+        errors.extend(validate_production(state))
     return errors
 
 
@@ -67,8 +71,9 @@ def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
     state = {
-        'schema_version': 2,
-        'engine_version': 'production-1',
+        'schema_version': 3,
+        'engine_version': 'transport-1',
+        'transport': initialize_transport(),
         'production': initialize_production(scenario),
         'scenario': deepcopy(scenario),
         'control': control,
@@ -108,6 +113,7 @@ def _advance_days_in_place(state, days):
     for _ in range(days):
         state['clock']['date'] = (date.fromisoformat(state['clock']['date'])
                                   + timedelta(days=1)).isoformat()
+        deliver_day(state)
         run_production_day(state)
         state['clock']['days_elapsed'] += 1
     assert state['clock']['date'] == new_date.isoformat()

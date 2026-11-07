@@ -129,6 +129,12 @@ def validate_production(state):
             iid, capacity = installation['infrastructure_id'], whole_capacity(installation['capacity'])
             if last_infra[iid] > capacity or total_infra[iid] > capacity * days:
                 errors.append(f'production.{pid}.{iid}: shared infrastructure capacity exceeded')
+        for order in state.get('transport', {}).get('orders', []):
+            rid = order['resource_id']
+            if order['origin'] == pid:
+                initial['stocks'][pid][rid] -= order['quantity']
+            if order['destination'] == pid and order['status'] == 'delivered':
+                initial['stocks'][pid][rid] += order['quantity']
         for rid, opening in initial['stocks'][pid].items():
             if (actual['consumed'][pid][rid] != consumed[rid]
                     or actual['produced'][pid][rid] != produced[rid]

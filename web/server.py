@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
+from engine.transport import dispatch
 from engine.persistence import decode_save, encode_save
 from tools.validate_scenario import ROOT, load_json, parse_json
 
@@ -128,6 +129,8 @@ class Handler(BaseHTTPRequestHandler):
                         if type(value) is not int or not 1 <= value <= 30 or not state['clock']['paused']:
                             raise ValueError('Avanzamento manuale: 1–30 giorni, solo in pausa.')
                         result = step_days(state, value)
+                    elif action == 'dispatch' and set(command) == {'action', 'origin', 'destination', 'resource', 'amount'}:
+                        result = dispatch(state, command['origin'], command['destination'], command['resource'], command['amount'])
                     elif action == 'reset' and set(command) == {'action'}:
                         result = create_state(self.server.scenario, 'ALBA', 42)
                     else:
