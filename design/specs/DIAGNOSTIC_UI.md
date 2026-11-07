@@ -141,3 +141,7 @@ Il [contratto corrente](CABINET_APPOINTMENTS.md) introduce scenario v16 e stato/
 ## Aggiornamento: programmi dei candidati
 
 Il [contratto corrente](CANDIDATE_PROGRAMS.md) introduce scenario v17 e stato/slot v21, default CLI `diagnostic-candidate-programs.json`. Le persone hanno programmi espliciti diversi, applicati ai riesami senza bonus o cambiamenti immediati delle politiche. La nomina include due confronti condizionati con il titolare mantenuto. Negli scenari v16 e precedenti i profili restano condivisi; le precedenti affermazioni di assenza di programmi personali descrivono quel perimetro. Nessun nuovo vincolo alle competenze sovrane o fiducia preventiva.
+
+## Aggiornamento: primo incarico del Presidente del Consiglio
+
+Il [contratto corrente](PRIME_MINISTER.md) introduce scenario v18, stato/slot v22 e default CLI `diagnostic-prime-minister.json`. Nomina iniziale libera e gratuita senza fiducia preventiva, distinta dai portafogli, con quadro unitario del governo. Nessun effetto automatico sui programmi o sui conti; ruoli esteri e JSON precedenti preservati. Le precedenti affermazioni di assenza del ruolo del premier descrivono il vecchio incremento. Revoca, sostituzione, sfiducia e durata del governo restano aperte.

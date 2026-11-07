@@ -126,3 +126,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Programmi economici distinti dei candidati implementati
 
 [Programmi e confronto condizionato](specs/CANDIDATE_PROGRAMS.md): soglie, priorità e tetti personali espliciti entro i massimali, applicazione dal riesame senza costi di nomina o bonus di risorse. Doppio orizzonte con la stessa simulazione: cassa, spese, scorte, carenze, aiuti e trasporti. Storia validata contro il programma dell’autore, non del titolare attuale; annullamento politico ancora a costo esplicito e con snapshot precedenti anche di altri candidati. Proposta successiva: primo ruolo del Presidente del Consiglio liberamente nominato dal sovrano, senza fiducia preventiva e senza risolvere implicitamente sfiducia/durata del governo ancora aperte.
+
+### Primo incarico del Presidente del Consiglio implementato
+
+[Nomina iniziale e quadro del governo](specs/PRIME_MINISTER.md): scelta sovrana senza fiducia preventiva, maggioranza o costo politico, cumulo con portafogli ammesso. Incarico distinto dai ministri, nessun programma o bonus automaticamente trasferito, nessun reset di decisioni o conti. Il quadro è lettura del governo effettivo, non attribuzione di nuovi poteri al premier. Revoca/sostituzione, sfiducia, coalizioni e durata restano da definire prima del relativo ciclo successivo; l’assenza dei comandi non è una regola di irrevocabilità. Restano intatte le competenze sovrane già confermate.

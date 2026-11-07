@@ -61,7 +61,7 @@ def validate_market_definition(scenario):
             if (type(good['stock']) is not int or good['stock'] < 0
                     or type(good['price']) is not int or good['price'] <= 0):
                 errors.append('local_market.goods: integer stock and positive integer price required')
-            if scenario['schema_version'] in (5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
+            if scenario['schema_version'] in (5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
                 pricing = good['pricing']
                 if (any(type(value) is not int or value <= 0 for value in pricing.values())
                         or pricing['scarcity_below'] >= pricing['surplus_above']
@@ -75,10 +75,10 @@ def validate_scenario(document):
     """Return all actionable errors. Empty list means valid contract, not historic truth."""
     version = document.get("schema_version") if isinstance(document, dict) else None
     schema_path = (ROOT / f"data/schema/scenario-v{version}.schema.json"
-                   if type(version) is int and version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17) else SCHEMA_PATH)
+                   if type(version) is int and version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18) else SCHEMA_PATH)
     schema = load_json(schema_path)
-    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17) else ())
-                   + (("primary_sources",) if version in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17) else ()))
+    collections = (COLLECTIONS + (("transport_routes",) if version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18) else ())
+                   + (("primary_sources",) if version in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18) else ()))
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = []
 
@@ -231,9 +231,9 @@ def validate_scenario(document):
                 errors.append(f'{path}: primary extraction requires infrastructure unit lotti/giorno')
             if source['batches_per_day_capacity'] > 0 and installed.get(iid, 0) <= 0:
                 errors.append(f'{path}: missing active infrastructure {iid}')
-    if version in (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
+    if version in (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
         errors.extend(validate_market_definition(document))
-    if version in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
+    if version in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
         provinces = {p['id'] for p in document['provinces']}
         resources = {r['id'] for r in document['resources']}
         for aid, actor in document['economic_actors'].items():
@@ -246,7 +246,7 @@ def validate_scenario(document):
                     errors.append('economic_actors: unknown resource or noninteger quantity')
             if actor['kind'] == 'enterprise' and actor['daily_consumption']:
                 errors.append('economic_actors: enterprises cannot have household consumption')
-    if version in (7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
+    if version in (7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
         provinces_by_id = {p['id']: p for p in document['provinces']}
         actors = document['economic_actors']
         for pid, lines in document['enterprise_production'].items():
@@ -263,7 +263,7 @@ def validate_scenario(document):
                         errors.append('enterprise_production: owner and service recipient must be local enterprises')
                 if assignment['actor_id'] == assignment['fee_recipient_id']:
                     errors.append('enterprise_production: service recipient must differ from payer')
-    if version in (8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
+    if version in (8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
         actors = document['economic_actors']
         for actor in actors.values():
             capacity = actor['labor_capacity_per_day']
@@ -281,7 +281,7 @@ def validate_scenario(document):
                     errors.append('employment: household must exist in the same province')
                 if any(type(contract[key]) is not int for key in ('labor_per_batch', 'wage_per_batch')):
                     errors.append('employment: integer labor and wage required')
-    if version in (9, 10, 11, 12, 13, 14, 15, 16, 17):
+    if version in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
         for aid, policy in document['household_purchases'].items():
             actor = document['economic_actors'].get(aid)
             if actor is None or actor['kind'] != 'households':
@@ -297,7 +297,7 @@ def validate_scenario(document):
                 seen.add(rid)
                 if any(type(item[key]) is not int for key in ('lot_size', 'max_unit_price')):
                     errors.append('household_purchases: integer lot and price cap required')
-    if version in (10, 11, 12, 13, 14, 15, 16, 17):
+    if version in (10, 11, 12, 13, 14, 15, 16, 17, 18):
         recipes = {r['id']: r for r in document['recipes']}
         for aid, policy in document['enterprise_trading'].items():
             actor = document['economic_actors'].get(aid)
@@ -321,14 +321,14 @@ def validate_scenario(document):
                     seen.add(rid)
                     if any(type(v) is not int for k, v in item.items() if k != 'resource_id'):
                         errors.append('enterprise_trading: integer quantities and prices required')
-    if version in (11, 12, 13, 14, 15, 16, 17):
+    if version in (11, 12, 13, 14, 15, 16, 17, 18):
         policies = document['fiscal_policy']
         if set(policies) != {c['id'] for c in document['countries']}:
             errors.append('fiscal_policy: exact country IDs required')
         for policy in policies.values():
             if any(type(rate) is not int for rate in policy.values()):
                 errors.append('fiscal_policy: integer basis-point rates required')
-    if version in (12, 13, 14, 15, 16, 17):
+    if version in (12, 13, 14, 15, 16, 17, 18):
         provinces = {p['id']: p for p in document['provinces']}
         recipes = {r['id']: r for r in document['recipes']}
         resources = {r['id'] for r in document['resources']}
@@ -354,7 +354,7 @@ def validate_scenario(document):
                 seen.add(rid)
                 if any(type(v) is not int for k, v in order.items() if k not in ('supplier_id', 'resource_id')):
                     errors.append('ministries: integer contract quantities and prices required')
-    if version in (13, 14, 15, 16, 17):
+    if version in (13, 14, 15, 16, 17, 18):
         for mid, policy in document['public_distribution'].items():
             ministry = document['ministries'].get(mid)
             if ministry is None:
@@ -386,7 +386,7 @@ def validate_scenario(document):
                     errors.append('public_distribution: integer quantities and fees required')
             if set(policy['reserves']) != resources:
                 errors.append('public_distribution: exact delivered resource reserves required')
-    if version in (14, 15, 16, 17):
+    if version in (14, 15, 16, 17, 18):
         ministries = document['ministries']
         provinces = {p['id']: p for p in document['provinces']}
         routes = {r['id']: r for r in document['transport_routes']}
@@ -411,15 +411,18 @@ def validate_scenario(document):
                 errors.append('public_freight: local origin enterprise provider required')
             if any(type(plan[k]) is not int for k in ('daily_limit', 'origin_reserve', 'target_stock', 'daily_budget', 'fee_per_lot', 'lot_size')):
                 errors.append('public_freight: integer limits and fees required')
-    if version in (15, 16, 17) and not errors:
+    if version in (15, 16, 17, 18) and not errors:
         from engine.politics import validate_governance
         errors.extend(validate_governance(document))
-    if version in (16, 17) and not errors:
+    if version in (16, 17, 18) and not errors:
         from engine.cabinet import validate_cabinet_definition
         errors.extend(validate_cabinet_definition(document))
-    if version == 17 and not errors:
+    if version in (17, 18) and not errors:
         from engine.programs import validate_programs
         errors.extend(validate_programs(document))
+    if version == 18 and not errors:
+        from engine.premier import validate_premiership_definition
+        errors.extend(validate_premiership_definition(document))
     return sorted(errors)
 
 

@@ -108,3 +108,7 @@ La validazione verifica anche il caso opposto: ridurre l'assistenza conserva cas
 Test engine/HTTP su programmi completi e domestici, tipi e massimali, continuità predefinita, scelte diverse finanziate, effetti rinviati, autori e snapshot tra candidati, annullamento, trasporti/aiuti reali, target immutabili, simmetria con paesi AI, orizzonti 1–730, purezza e riproduzione del confronto, checkpoint/realtime/ripresa 3650 giorni, compattazione e compatibilità. Browser mobile/desktop su profili, doppio orizzonte, bozze pure, invalidazione per candidato e stato, conflitti remoti, nomina gratuita, numeri reali uguali alla previsione, scarto e slot v21.
 
 Prossimo incremento proposto: primo ruolo del **Presidente del Consiglio liberamente nominato dal sovrano**, mantenendo distinta la scelta del premier dalle regole di sfiducia e durata del governo ancora aperte, senza introdurre fiducia preventiva.
+
+## Aggiornamento: primo incarico del Presidente del Consiglio
+
+Il [contratto corrente](PRIME_MINISTER.md) introduce scenario v18, stato/slot v22 e default CLI `diagnostic-prime-minister.json`. Nomina iniziale libera e gratuita senza fiducia preventiva, distinta dai portafogli, con quadro unitario del governo. Nessun effetto automatico sui programmi o sui conti; ruoli esteri e JSON precedenti preservati. Le precedenti affermazioni di assenza del ruolo del premier descrivono il vecchio incremento. Revoca, sostituzione, sfiducia e durata del governo restano aperte.
