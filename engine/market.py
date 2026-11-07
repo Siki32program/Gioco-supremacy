@@ -153,21 +153,30 @@ def trade(state, province_id, resource_id, side, quantity, expected_cost=None, a
     if not quote['executable']:
         raise ValueError(' '.join(quote['reasons']))
     cost = quote['cost']
-    player = state['control']['player_country_id']
     result = deepcopy(state)
-    venue = result['market']['venues'][province_id]
+    _settle_trade_in_place(result, province_id, resource_id, side, quantity, cost, actor_id)
+    _require(result)
+    return result
+
+
+def _settle_trade_in_place(state, province_id, resource_id, side, quantity, cost, actor_id=None):
+    """Trusted internal commit, AFTER feasibility/price checks on caller-owned state.
+
+    Not an authorization boundary. Autonomous agents use their own accounts; the
+    public trade entry point retains validation and player territorial permissions.
+    """
+    player = state['control']['player_country_id']
+    venue = state['market']['venues'][province_id]
     sign = 1 if side == 'buy' else -1
     if actor_id is None:
-        result['production']['stocks'][province_id][resource_id] += sign * quantity
-        result['market']['cash'][player] -= sign * cost
+        state['production']['stocks'][province_id][resource_id] += sign * quantity
+        state['market']['cash'][player] -= sign * cost
         venue['bought' if side == 'buy' else 'sold'][resource_id] += quantity
     else:
-        participant = result['actors'][actor_id]
+        participant = state['actors'][actor_id]
         participant['stocks'][resource_id] += sign * quantity
         participant['cash'] -= sign * cost
         participant['bought' if side == 'buy' else 'sold'][resource_id] += quantity
         participant['paid' if side == 'buy' else 'received'][resource_id] += cost
     venue['stock'][resource_id] -= sign * quantity
     venue['cash'] += sign * cost
-    _require(result)
-    return result

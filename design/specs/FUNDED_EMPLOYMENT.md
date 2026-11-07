@@ -115,3 +115,7 @@ Esempio di vincolo: con 329 centesimi sul conto dell’impresa, servizi 10 e sal
 Chromium locale a 390px/1440px: contratto e lavoro visibili, anteprima salari/conto/output, pagamento effettivo, acquisto delle famiglie, conto diagnostico del paese invariato, salvataggio/ripristino del lavoro e dei salari, sospensione senza reddito artificiale, assenza di overflow/errori JS. Demo di 3650 giorni con ripresa deterministica, validazione di tutte le fixture, audit storico e controlli CI. Il browser smoke è locale, non dipendenza CI.
 
 **Prossimo incremento proposto:** acquisti autonomi delle famiglie per il fabbisogno essenziale, con regole di budget, prezzo e quantità esplicite e usando soltanto fondi esistenti. Ciò collegherà reddito, mercato e consumo senza acquisti gratuiti o credito implicito. Tasse, contributi e budget ministeriali restano un modello successivo distinto, non una conseguenza automatica di questi contratti diagnostici.
+
+## Aggiornamento: acquisti essenziali
+
+Il contratto corrente [Acquisti essenziali delle famiglie](HOUSEHOLD_PURCHASES.md) introduce scenario v9, stato/slot v12 e domanda autonoma entro fondi, budget, prezzi e lotti espliciti. I salari possono finanziare acquisti prima del consumo; niente credito, merci gratuite o piani impliciti negli scenari precedenti. L’anteprima mostra i flussi lordi e le carenze residue. Nessuna migrazione automatica dei checkpoint precedenti.

@@ -27,7 +27,7 @@ class DiagnosticServer(ThreadingHTTPServer):
     def __init__(self, address):
         self.sessions = {}
         self.lock = threading.RLock()
-        self.scenario = load_json(ROOT / 'data/scenarios/diagnostic-employment.json')
+        self.scenario = load_json(ROOT / 'data/scenarios/diagnostic-household-purchases.json')
         super().__init__(address, Handler)
 
     def session(self, cookie, explicit_token=None):

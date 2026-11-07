@@ -86,3 +86,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Lavoro e salari finanziati implementati
 
 [Contratti sintetici per lotto](specs/FUNDED_EMPLOYMENT.md) con capacità lavorativa delle famiglie, pagamenti dai fondi d’impresa e ledger riconciliati. Non sono contratti giuslavoristici o nuove competenze politiche del sovrano. Nessuna emissione di redditi, anticipo pubblico, imposta o acquisto autonomo. Proposta successiva: acquisti essenziali delle famiglie secondo fabbisogno e budget, usando redditi e riserve esistenti.
+
+### Acquisti essenziali autonomi implementati
+
+[Piani di spesa delle famiglie](specs/HOUSEHOLD_PURCHASES.md) con bisogno mancante, budget, prezzi marginali massimi e lotti; consumo finanziato da salari/riserve e scorte finite. Nessun controllo politico dei bilanci privati, anticipo del paese o credito implicito. Proposta successiva: vendite e rifornimenti autonomi delle imprese con limiti espliciti per collegare produzione, salari e domanda senza nuove emissioni.

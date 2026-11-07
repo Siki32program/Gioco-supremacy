@@ -10,6 +10,7 @@ from tools.validate_scenario import (
 
 from engine.production import initialize_production, run_production_day, validate_production
 
+from engine.households import purchase_essentials_day, validate_household_purchases
 from engine.actors import initialize_actors, validate_actors, consume_day
 from engine.market import initialize_market, validate_market
 from engine.directives import initialize_directives, validate_directives
@@ -19,7 +20,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v11.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v12.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -43,8 +44,8 @@ def validate_state(state):
     errors.extend(validate_scenario(state['scenario']))
     if errors:
         return errors
-    if state['scenario']['schema_version'] not in (2, 3, 4, 5, 6, 7, 8):
-        return ['Engine requires scenario v2 through v8 with explicit domains']
+    if state['scenario']['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9):
+        return ['Engine requires scenario v2 through v9 with explicit domains']
     try:
         expected_control = initialize_country_control(state['scenario'], state['control']['player_country_id'])
     except ValueError as error:
@@ -66,6 +67,8 @@ def validate_state(state):
     errors.extend(validate_directives(state))
     errors.extend(validate_actors(state))
     if not errors:
+        errors.extend(validate_household_purchases(state))
+    if not errors:
         errors.extend(validate_market(state))
     if not errors:
         errors.extend(validate_production(state))
@@ -81,11 +84,11 @@ def _require(state):
 def create_state(scenario, player_country_id, seed=1):
     _integer(seed, 'seed', 1, UINT32_MAX)
     control = initialize_country_control(scenario, player_country_id)
-    if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8):
-        raise ValueError('Engine requires scenario v2 through v8 with explicit domains')
+    if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9):
+        raise ValueError('Engine requires scenario v2 through v9 with explicit domains')
     state = {
-        'schema_version': 11,
-        'engine_version': 'employment-1',
+        'schema_version': 12,
+        'engine_version': 'household-purchases-1',
         'actors': initialize_actors(scenario),
         'market': initialize_market(scenario),
         'directives': initialize_directives(scenario),
@@ -132,6 +135,7 @@ def _advance_days_in_place(state, days):
                                   + timedelta(days=1)).isoformat()
         deliver_day(state)
         run_production_day(state)
+        purchase_essentials_day(state)
         consume_day(state)
         state['clock']['days_elapsed'] += 1
     assert state['clock']['date'] == new_date.isoformat()

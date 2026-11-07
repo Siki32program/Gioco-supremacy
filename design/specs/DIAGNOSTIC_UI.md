@@ -101,3 +101,7 @@ La [produzione delle imprese](ENTERPRISE_PRODUCTION.md) aggiunge assegnazioni es
 ## Aggiornamento: lavoro e salari
 
 Il contratto corrente [Lavoro e salari finanziati](FUNDED_EMPLOYMENT.md) aggiunge scenario v8, stato/slot v11, capacità lavorativa condivisa e paghe per lotto da imprese a famiglie. Il budget d’impresa copre insieme servizi e salari; il conto del paese non finanzia le retribuzioni. Nessuna migrazione automatica dei checkpoint precedenti o modifica politica dei contratti.
+
+## Aggiornamento: acquisti essenziali
+
+Il contratto corrente [Acquisti essenziali delle famiglie](HOUSEHOLD_PURCHASES.md) introduce scenario v9, stato/slot v12 e domanda autonoma entro fondi, budget, prezzi e lotti espliciti. I salari possono finanziare acquisti prima del consumo; niente credito, merci gratuite o piani impliciti negli scenari precedenti. L’anteprima mostra i flussi lordi e le carenze residue. Nessuna migrazione automatica dei checkpoint precedenti.

@@ -12,7 +12,7 @@ from tools.validate_scenario import ROOT, load_json
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--scenario', type=Path, default=ROOT / 'data/scenarios/diagnostic-employment.json')
+    parser.add_argument('--scenario', type=Path, default=ROOT / 'data/scenarios/diagnostic-household-purchases.json')
     parser.add_argument('--country', default='ALBA')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--days', type=int, default=365)
