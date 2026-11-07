@@ -70,16 +70,18 @@ def review_ministers_day(state):
         if (day - 1) % m['review_interval_days']:
             continue
         politics['reviews'][mid] = day
+        from engine.programs import rules_for
+        from engine.cabinet import current_holder
+        rules = rules_for(state['scenario'], mid, current_holder(state, mid))
         observed = state['ministries'][m['monitor_ministry_id']]['stocks'][m['resource_id']]
-        profile = 'urgent' if observed < m['low_stock'] else 'normal'
+        profile = 'urgent' if observed < rules['low_stock'] else 'normal'
         control = state['public_controls'][m['kind']][m['plan_id']]
-        after = m[profile]
+        after = rules[profile]
         if control == after:
             continue
         for event in politics['history']:
             if event['minister_id'] == mid and event['status'] == 'applied':
                 event['status'] = 'superseded'
-        from engine.cabinet import current_holder
         politics['history'].append({'officeholder_id': current_holder(state, mid), 'id': politics['next_id'], 'minister_id': mid, 'day': day,
                                    'observed_stock': observed, 'profile': profile,
                                    'before': deepcopy(control), 'after': deepcopy(after),
@@ -122,11 +124,13 @@ def validate_politics(state):
             continue
         from engine.cabinet import validate_decision_author
         errors.extend(validate_decision_author(state, e))
-        allowed = [defaults[m['kind']][m['plan_id']], m['normal'], m['urgent']]
-        expected_profile = 'urgent' if e['observed_stock'] < m['low_stock'] else 'normal'
+        from engine.programs import rules_for, historical_settings
+        rules = rules_for(state['scenario'], e['minister_id'], e['officeholder_id'])
+        allowed = [defaults[m['kind']][m['plan_id']], *historical_settings(state['scenario'], e['minister_id'])]
+        expected_profile = 'urgent' if e['observed_stock'] < rules['low_stock'] else 'normal'
         if (any(type(e[k]) is not int for k in ('id', 'day', 'observed_stock', 'cancel_day'))
                 or e['day'] > days or (e['day'] - 1) % m['review_interval_days']
-                or e['profile'] != expected_profile or e['after'] != m[e['profile']]
+                or e['profile'] != expected_profile or e['after'] != rules[e['profile']]
                 or e['before'] not in allowed or e['before'] == e['after']):
             errors.append('politics: inconsistent decision/rule/profile')
         for s in (e['before'], e['after']):

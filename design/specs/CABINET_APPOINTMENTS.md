@@ -96,3 +96,7 @@ I checkpoint conservano titolari, registri e autori delle decisioni, non bozze o
 Test di inizializzazione, nomine pure, capitale zero, cumulo, riferimenti/tipi, autorizzazioni, cronologia e attribuzione, assenza di bypass dell'annullamento, riesami non azzerati, anteprime pure, checkpoint, realtime, compattazione e ripresa di 3650 giorni. HTTP su previsione/conferma, conflitti e candidati diversi, duplice nomina, import/reset, campi stretti e same-origin. Browser mobile/desktop su bozze, autore previsto, conferme, costi zero, autore storico, conflitti locali/remoti, scarto, salvataggio/ripristino e costo di annullamento ancora applicato dopo sostituzione.
 
 Prossimo incremento proposto: **profili programmatici espliciti e distinti dei candidati**, per trasformare la scelta del titolare in una scelta di indirizzo economico prevedibile, senza bonus nascosti e senza anticipare regole parlamentari ancora aperte.
+
+## Aggiornamento: programmi dei candidati
+
+Il [contratto corrente](CANDIDATE_PROGRAMS.md) introduce scenario v17 e stato/slot v21, default CLI `diagnostic-candidate-programs.json`. Le persone hanno programmi espliciti diversi, applicati ai riesami senza bonus o cambiamenti immediati delle politiche. La nomina include due confronti condizionati con il titolare mantenuto. Negli scenari v16 e precedenti i profili restano condivisi; le precedenti affermazioni di assenza di programmi personali descrivono quel perimetro. Nessun nuovo vincolo alle competenze sovrane o fiducia preventiva.

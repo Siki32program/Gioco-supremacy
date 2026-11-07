@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v20';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v21';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -541,13 +541,15 @@ function renderMinisters(){
     const card=document.createElement('article');card.className='deposit-card';card.dataset.minister=mid;
     const title=document.createElement('h3');title.textContent=ministerName(mid);card.append(title);
     if(state.cabinet.holders[mid])card.append(line('Portafoglio',m.name));
+    const rules=programFor(mid,state.cabinet.holders[mid]);
     const review=state.politics.reviews[mid],next=review?review+m.review_interval_days:1;
-    card.append(line('Piano',`${m.kind} · ${m.plan_id}`),line('Riesame',`ultimo ${review||'nessuno'} · prossimo giorno ${next}`),line('Regola',`${m.monitor_ministry_id} · ${m.resource_id} < ${fmt.format(m.low_stock/1000000)} → urgenza; altrimenti ordinario`),line('Profilo urgenza',setting(m.urgent)),line('Profilo ordinario',setting(m.normal)),line('Applicato',setting(state.public_controls[m.kind][m.plan_id])));
+    card.append(line('Programma del titolare',rules.label||'Regole del portafoglio'));
+    card.append(line('Piano',`${m.kind} · ${m.plan_id}`),line('Riesame',`ultimo ${review||'nessuno'} · prossimo giorno ${next}`),line('Regola',`${m.monitor_ministry_id} · ${m.resource_id} < ${fmt.format(rules.low_stock/1000000)} → urgenza; altrimenti ordinario`),line('Profilo urgenza',setting(rules.urgent)),line('Profilo ordinario',setting(rules.normal)),line('Applicato',setting(state.public_controls[m.kind][m.plan_id])));
     const events=state.politics.history.filter(e=>e.minister_id===mid);
     const latest=events.at(-1);
     if(!latest){const p=document.createElement('p');p.textContent='Nessuna decisione emessa: prima revisione al giorno 1.';card.append(p);}
     for(const e of events.slice(-5).reverse()){
-      const p=document.createElement('p');p.className='minister-event';p.textContent=`#${e.id} · ${decisionAuthor(e)} · giorno ${e.day} · ${statuses[e.status]}${e.status==='cancelled'?` al giorno ${e.cancel_day}`:''}: scorte rilevate ${fmt.format(e.observed_stock/1000000)} ${m.resource_id}, soglia ${fmt.format(m.low_stock/1000000)}; profilo ${e.profile==='urgent'?'urgenza':'ordinario'}. Prima: ${setting(e.before)}. Dopo: ${setting(e.after)}.`;card.append(p);
+      const p=document.createElement('p');p.className='minister-event';p.textContent=`#${e.id} · ${decisionAuthor(e)} · giorno ${e.day} · ${statuses[e.status]}${e.status==='cancelled'?` al giorno ${e.cancel_day}`:''}: scorte rilevate ${fmt.format(e.observed_stock/1000000)} ${m.resource_id}, soglia del programma dell’autore ${fmt.format(programFor(mid,e.officeholder_id).low_stock/1000000)}; profilo ${e.profile==='urgent'?'urgenza':'ordinario'}. Prima: ${setting(e.before)}. Dopo: ${setting(e.after)}.`;card.append(p);
     }
     if(latest?.status==='applied'&&m.country_id===state.control.player_country_id){
       const cost=config.countries[m.country_id].cancellation_cost;
@@ -574,6 +576,7 @@ function renderMinisters(){
 }
 
 
+function programFor(mid,cid){return state.scenario.cabinet?.candidates[cid]?.programs?.[mid]||state.scenario.ministerial_governance.ministers[mid];}
 function ministerName(mid){const id=state.cabinet.holders[mid];return state.scenario.cabinet?.candidates[id]?.name||state.scenario.ministerial_governance.ministers[mid].name;}
 function decisionAuthor(e){return state.scenario.cabinet?.candidates[e.officeholder_id]?.name||state.scenario.ministerial_governance.ministers[e.minister_id].name;}
 function appointmentFresh(){return !!appointmentProjection&&appointmentProjection.stateBasis===JSON.stringify(state)&&(appointmentDrafts.get(appointmentProjection.mid)||state.cabinet.holders[appointmentProjection.mid])===appointmentProjection.cid;}
@@ -595,6 +598,8 @@ function renderAppointments(){
     select.value=appointmentDrafts.get(mid)||holder;
     select.addEventListener('change',()=>{if(select.value===holder)appointmentDrafts.delete(mid);else appointmentDrafts.set(mid,select.value);appointmentProjection=null;renderAppointments();});
     const label=document.createElement('label');label.textContent='Titolare proposto';label.append(select);card.append(label);
+    appendProgram(card,'Programma in carica',mid,holder);appendProgram(card,'Programma proposto',mid,select.value);
+    const nextReview=state.politics.reviews[mid]?state.politics.reviews[mid]+m.review_interval_days:1;card.append(line('Indirizzo al prossimo riesame',`giorno ${nextReview} · nessuna applicazione immediata`));
     const preview=document.createElement('button');preview.textContent='Prevedi nomina · costo politico 0';preview.dataset.previewAppointment=mid;preview.disabled=!own||select.value===holder;
     preview.addEventListener('click',()=>{const cid=select.value;enqueue(async()=>{
       const result=await request('/api/appointment-preview',{portfolio_id:mid,candidate_id:cid}).catch(refreshAppointmentError);state=result.state;
@@ -614,7 +619,43 @@ function renderAppointments(){
     box.append(card);
   }
   $('appointment-status').textContent=appointmentFresh()?'Anteprima di nomina valida: costo 0, nessun cambiamento immediato dei piani, nessun riavvio dei riesami.':'Le bozze non vengono salvate. Un cambiamento di stato o candidato invalida l’anteprima.';
-  if(appointmentFresh())renderOperationalForecast($('appointment-effects'),appointmentProjection.result.preview);else $('appointment-effects').replaceChildren();
+  if(appointmentFresh()){renderOperationalForecast($('appointment-effects'),appointmentProjection.result.preview);if(appointmentProjection.result.comparison)renderProgramComparison($('appointment-effects'),appointmentProjection.result.comparison);}else $('appointment-effects').replaceChildren();
   $('appointment-discard').disabled=appointmentDrafts.size===0;
 }
 action('appointment-discard',async()=>{appointmentDrafts.clear();appointmentProjection=null;renderAppointments();});
+
+
+function appendProgram(card,label,mid,cid){
+  const p=programFor(mid,cid),section=document.createElement('div');section.className='candidate-program';
+  section.append(line(label,p.label||'Profili condivisi del portafoglio'));
+  const text=document.createElement('p');text.textContent=p.description||'Nessun programma personale in questo scenario.';section.append(text);
+  section.append(line('Soglia di urgenza',`${fmt.format(p.low_stock/1000000)} ${state.scenario.ministerial_governance.ministers[mid].resource_id}`));
+  for(const key of ['urgent','normal'])section.append(line(key==='urgent'?'Urgenza':'Ordinario',`${p[key].enabled?'attivo':'sospeso'} · priorità ${p[key].priority} · tetto ${p[key].daily_budget} centesimi`));
+  card.append(section);
+}
+function renderProgramComparison(box,c){const group=document.createElement('div');group.append(programComparisonSection(c));if(c.follow_up)group.append(programComparisonSection(c.follow_up));box.prepend(group);}
+function programComparisonSection(c){
+  const section=document.createElement('section');section.className='program-comparison';section.dataset.throughDay=c.through_day;
+  const title=document.createElement('h3');title.textContent=`Confronto fino al riesame del giorno ${c.through_day} · ${c.days} giorni simulati`;
+  const note=document.createElement('p');note.textContent='Due simulazioni dallo stesso stato: mantenere il titolare oppure nominare il candidato. Comprendono anche la giornata del riesame. Nessun comando futuro aggiuntivo, bonus o effetto anticipato: non è una previsione oltre questo orizzonte.';
+  section.append(title,note);
+  const wrap=document.createElement('div');wrap.className='table-wrap';const table=document.createElement('table'),head=document.createElement('thead'),hr=document.createElement('tr');
+  for(const text of ['Indicatore',state.scenario.cabinet.candidates[c.baseline_holder].name,state.scenario.cabinet.candidates[c.proposed_holder].name]){const th=document.createElement('th');th.textContent=text;hr.append(th);}head.append(hr);table.append(head);
+  const body=document.createElement('tbody'),add=(label,a,b)=>{const row=document.createElement('tr');cell(row,label);cell(row,a);cell(row,b);body.append(row);};
+  for(const country of state.scenario.countries){
+    const a=c.baseline.treasury[country.id],b=c.proposed.treasury[country.id],m=q=>money(q,country.currency_id);
+    add(`${country.name} · cassa alla fine`,m(a.cash),m(b.cash));
+    for(const [key,label] of [['procurement_paid','Acquisti pubblici nel periodo'],['distribution_paid','Distribuzione nel periodo'],['freight_paid','Trasporti nel periodo']])add(`${country.name} · ${label}`,m(a[key]),m(b[key]));
+  }
+  for(const [mid,a] of Object.entries(c.baseline.ministries)){
+    const b=c.proposed.ministries[mid],d=state.scenario.ministries[mid];
+    for(const r of state.scenario.resources)if(a.stocks[r.id]||b.stocks[r.id])add(`${d.name} · scorta finale ${r.name}`,`${fmt.format(a.stocks[r.id]/1000000)} ${r.unit}`,`${fmt.format(b.stocks[r.id]/1000000)} ${r.unit}`);
+  }
+  for(const [aid,a] of Object.entries(c.baseline.households)){
+    const b=c.proposed.households[aid],name=state.scenario.economic_actors[aid].name;
+    for(const rid of Object.keys(a.unmet)){const r=state.scenario.resources.find(r=>r.id===rid);add(`${name} · carenze aggiunte ${r.name}`,`${fmt.format(a.unmet[rid]/1000000)} ${r.unit}`,`${fmt.format(b.unmet[rid]/1000000)} ${r.unit}`);}
+    for(const rid of Object.keys(a.public_aid)){const r=state.scenario.resources.find(r=>r.id===rid);add(`${name} · aiuti nel periodo ${r.name}`,`${fmt.format(a.public_aid[rid]/1000000)} ${r.unit}`,`${fmt.format(b.public_aid[rid]/1000000)} ${r.unit}`);}
+  }
+  add('Partenze pubbliche nel periodo',c.baseline.freight.departures,c.proposed.freight.departures);add('Arrivi pubblici nel periodo',c.baseline.freight.arrivals,c.proposed.freight.arrivals);
+  table.append(body);wrap.append(table);section.append(wrap);return section;
+}

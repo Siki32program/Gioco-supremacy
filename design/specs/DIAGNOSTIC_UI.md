@@ -137,3 +137,7 @@ Il [contratto corrente](MINISTERIAL_DECISIONS.md) introduce scenario v15 e stato
 ## Aggiornamento: composizione del governo e nomine
 
 Il [contratto corrente](CABINET_APPOINTMENTS.md) introduce scenario v16 e stato/slot v20. Il default CLI è `diagnostic-cabinet-appointments.json`: persone separate dai portafogli, nomine senza costo o fiducia preventiva, titolari e autori storici persistenti. I vecchi scenari mantengono ministri fissi senza roster. Nessuna politica è annullata dalla sostituzione e nessun riesame viene riavviato. Le precedenti affermazioni di assenza di nomine interattive descrivono l’incremento v19. Premier, coalizioni e sfiducia restano fuori dal perimetro.
+
+## Aggiornamento: programmi dei candidati
+
+Il [contratto corrente](CANDIDATE_PROGRAMS.md) introduce scenario v17 e stato/slot v21, default CLI `diagnostic-candidate-programs.json`. Le persone hanno programmi espliciti diversi, applicati ai riesami senza bonus o cambiamenti immediati delle politiche. La nomina include due confronti condizionati con il titolare mantenuto. Negli scenari v16 e precedenti i profili restano condivisi; le precedenti affermazioni di assenza di programmi personali descrivono quel perimetro. Nessun nuovo vincolo alle competenze sovrane o fiducia preventiva.

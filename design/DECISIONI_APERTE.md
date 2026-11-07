@@ -122,3 +122,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Composizione del governo e nomine ministeriali implementate
 
 [Nomine sovrane e titolari dei portafogli](specs/CABINET_APPOINTMENTS.md): roster di scenario, nessun costo o fiducia preventiva, cumulo ammesso, registro e autore storico delle decisioni. La sostituzione non cancella le politiche in vigore né il costo del loro annullamento. I programmi operativi sono ancora del portafoglio: nessun bonus o tratto personale inventato. Premier, coalizioni, revoca del premier e sfiducia restano fuori dal perimetro; nessun nuovo vincolo alle competenze sovrane. Proposta successiva: profili programmatici espliciti e distinti dei candidati, con effetti economici prevedibili delle nomine senza bonus nascosti.
+
+### Programmi economici distinti dei candidati implementati
+
+[Programmi e confronto condizionato](specs/CANDIDATE_PROGRAMS.md): soglie, priorità e tetti personali espliciti entro i massimali, applicazione dal riesame senza costi di nomina o bonus di risorse. Doppio orizzonte con la stessa simulazione: cassa, spese, scorte, carenze, aiuti e trasporti. Storia validata contro il programma dell’autore, non del titolare attuale; annullamento politico ancora a costo esplicito e con snapshot precedenti anche di altri candidati. Proposta successiva: primo ruolo del Presidente del Consiglio liberamente nominato dal sovrano, senza fiducia preventiva e senza risolvere implicitamente sfiducia/durata del governo ancora aperte.

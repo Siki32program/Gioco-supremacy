@@ -1,0 +1,1006 @@
+{
+  "schema_version": 17,
+  "id": "CANDIDATE_PROGRAMS_LAB",
+  "name": "Laboratorio programmi economici dei candidati",
+  "reference_date": "2000-01-01",
+  "scenario_kind": "synthetic_fixture",
+  "geography_convention": "Due Stati e tre province inventati. Adiacenze astratte terrestri, senza geometrie o confini reali. Non rappresenta il mondo completo.",
+  "sources": [
+    {
+      "id": "FIXTURE",
+      "title": "Fixture tecnica originale",
+      "reference": "design/specs/SCENARIO_DATA.md"
+    }
+  ],
+  "countries": [
+    {
+      "id": "ALBA",
+      "name": "Alba",
+      "playable": true,
+      "reference_government": {
+        "kind": "parliamentary_republic",
+        "label": "Repubblica parlamentare sintetica"
+      },
+      "currency_id": "SOL",
+      "capital_province_id": "ALBA_NORD",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "BRUMA",
+      "name": "Bruma",
+      "playable": true,
+      "reference_government": {
+        "kind": "presidential_republic",
+        "label": "Repubblica presidenziale sintetica"
+      },
+      "currency_id": "LUNA",
+      "capital_province_id": "BRUMA_CENTRO",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "central_banks": [
+    {
+      "id": "BANK_SOL",
+      "name": "Banca di Alba",
+      "member_country_ids": [
+        "ALBA"
+      ],
+      "mandate": "Mandato sintetico, non simula ancora politica monetaria.",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "BANK_LUNA",
+      "name": "Banca di Bruma",
+      "member_country_ids": [
+        "BRUMA"
+      ],
+      "mandate": "Mandato sintetico, non simula ancora politica monetaria.",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "currencies": [
+    {
+      "id": "SOL",
+      "name": "Sol",
+      "central_bank_id": "BANK_SOL",
+      "minor_unit_digits": 2,
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "LUNA",
+      "name": "Luna",
+      "central_bank_id": "BANK_LUNA",
+      "minor_unit_digits": 2,
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "resources": [
+    {
+      "id": "GRAIN",
+      "name": "Cereali",
+      "unit": "tonnellate",
+      "category": "food",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "ENERGY",
+      "name": "Energia",
+      "unit": "MWh",
+      "category": "energy",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "FLOUR",
+      "name": "Farina",
+      "unit": "tonnellate",
+      "category": "intermediate",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "IRON_ORE",
+      "name": "Minerale di ferro",
+      "unit": "tonnellate",
+      "category": "raw_material",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "infrastructure_types": [
+    {
+      "id": "MILL",
+      "name": "Mulino",
+      "capacity_unit": "lotti/giorno",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "MINE",
+      "name": "Impianto estrattivo",
+      "capacity_unit": "lotti/giorno",
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "id": "MILLING",
+      "name": "Macinazione",
+      "inputs": [
+        {
+          "resource_id": "GRAIN",
+          "amount": 1
+        },
+        {
+          "resource_id": "ENERGY",
+          "amount": 0.1
+        }
+      ],
+      "outputs": [
+        {
+          "resource_id": "FLOUR",
+          "amount": 0.8
+        }
+      ],
+      "required_infrastructure_ids": [
+        "MILL"
+      ],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "SECOND_MILLING",
+      "name": "Macinazione intensiva",
+      "inputs": [
+        {
+          "resource_id": "GRAIN",
+          "amount": 1
+        },
+        {
+          "resource_id": "ENERGY",
+          "amount": 0.15
+        }
+      ],
+      "outputs": [
+        {
+          "resource_id": "FLOUR",
+          "amount": 1
+        }
+      ],
+      "required_infrastructure_ids": [
+        "MILL"
+      ],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "provinces": [
+    {
+      "id": "ALBA_NORD",
+      "name": "Alba Nord",
+      "sovereign_country_id": "ALBA",
+      "controller_country_id": "ALBA",
+      "population": 100000,
+      "adjacent_province_ids": [
+        "ALBA_SUD"
+      ],
+      "stocks": [
+        {
+          "resource_id": "GRAIN",
+          "amount": 100
+        },
+        {
+          "resource_id": "ENERGY",
+          "amount": 50
+        }
+      ],
+      "infrastructure": [
+        {
+          "infrastructure_id": "MILL",
+          "capacity": 5
+        }
+      ],
+      "production": [
+        {
+          "recipe_id": "MILLING",
+          "batches_per_day_capacity": 5
+        },
+        {
+          "recipe_id": "SECOND_MILLING",
+          "batches_per_day_capacity": 5
+        }
+      ],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "ALBA_SUD",
+      "name": "Alba Sud",
+      "sovereign_country_id": "ALBA",
+      "controller_country_id": "ALBA",
+      "population": 50000,
+      "adjacent_province_ids": [
+        "ALBA_NORD",
+        "BRUMA_CENTRO"
+      ],
+      "stocks": [
+        {
+          "resource_id": "ENERGY",
+          "amount": 6
+        }
+      ],
+      "infrastructure": [
+        {
+          "infrastructure_id": "MINE",
+          "capacity": 2
+        }
+      ],
+      "production": [],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "BRUMA_CENTRO",
+      "name": "Bruma Centro",
+      "sovereign_country_id": "BRUMA",
+      "controller_country_id": "BRUMA",
+      "population": 80000,
+      "adjacent_province_ids": [
+        "ALBA_SUD"
+      ],
+      "stocks": [
+        {
+          "resource_id": "GRAIN",
+          "amount": 80
+        }
+      ],
+      "infrastructure": [],
+      "production": [],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "transport_routes": [
+    {
+      "id": "ALBA_ROAD",
+      "origin": "ALBA_NORD",
+      "destination": "ALBA_SUD",
+      "mode": "road",
+      "duration_days": 2,
+      "resource_limits": [
+        {
+          "resource_id": "GRAIN",
+          "daily_capacity": 10
+        },
+        {
+          "resource_id": "FLOUR",
+          "daily_capacity": 4
+        },
+        {
+          "resource_id": "IRON_ORE",
+          "daily_capacity": 5
+        }
+      ],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    },
+    {
+      "id": "ALBA_GRID",
+      "origin": "ALBA_NORD",
+      "destination": "ALBA_SUD",
+      "mode": "power_grid",
+      "duration_days": 1,
+      "resource_limits": [
+        {
+          "resource_id": "ENERGY",
+          "daily_capacity": 8
+        }
+      ],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "primary_sources": [
+    {
+      "id": "ALBA_IRON",
+      "name": "Giacimento di Alba Sud",
+      "province_id": "ALBA_SUD",
+      "resource_id": "IRON_ORE",
+      "reserve": 30,
+      "output_per_batch": 1,
+      "batches_per_day_capacity": 2,
+      "inputs": [
+        {
+          "resource_id": "ENERGY",
+          "amount": 0.2
+        }
+      ],
+      "required_infrastructure_ids": [
+        "MINE"
+      ],
+      "provenance": {
+        "source_ids": [
+          "FIXTURE"
+        ],
+        "quality": "synthetic",
+        "note": "Valori inventati per test tecnici; nessuna validità storica."
+      }
+    }
+  ],
+  "local_market": {
+    "country_cash": {
+      "ALBA": 100000,
+      "BRUMA": 100000
+    },
+    "venues": {
+      "ALBA_NORD": {
+        "cash": 50000,
+        "goods": {
+          "GRAIN": {
+            "stock": 20000000,
+            "price": 200,
+            "pricing": {
+              "scarcity_below": 10000000,
+              "surplus_above": 30000000,
+              "scarcity_price": 400,
+              "surplus_price": 100
+            }
+          },
+          "FLOUR": {
+            "stock": 10000000,
+            "price": 350,
+            "pricing": {
+              "scarcity_below": 5000000,
+              "surplus_above": 15000000,
+              "scarcity_price": 700,
+              "surplus_price": 175
+            }
+          },
+          "ENERGY": {
+            "stock": 10000000,
+            "price": 100,
+            "pricing": {
+              "scarcity_below": 5000000,
+              "surplus_above": 15000000,
+              "scarcity_price": 200,
+              "surplus_price": 50
+            }
+          }
+        }
+      }
+    }
+  },
+  "economic_actors": {
+    "ALBA_HOUSEHOLDS": {
+      "name": "Famiglie di Alba Nord",
+      "kind": "households",
+      "province_id": "ALBA_NORD",
+      "cash": 10000,
+      "stocks": {
+        "FLOUR": 2000000
+      },
+      "daily_consumption": {
+        "FLOUR": 1000000
+      },
+      "labor_capacity_per_day": 5
+    },
+    "ALBA_ENTERPRISE": {
+      "name": "Impresa molitoria di Alba Nord",
+      "kind": "enterprise",
+      "province_id": "ALBA_NORD",
+      "cash": 20000,
+      "stocks": {
+        "GRAIN": 10000000,
+        "ENERGY": 2000000
+      },
+      "daily_consumption": {},
+      "labor_capacity_per_day": 0
+    },
+    "BRUMA_HOUSEHOLDS": {
+      "name": "Famiglie di Bruma Centro",
+      "kind": "households",
+      "province_id": "BRUMA_CENTRO",
+      "cash": 10000,
+      "stocks": {
+        "FLOUR": 2000000
+      },
+      "daily_consumption": {
+        "FLOUR": 1000000
+      },
+      "labor_capacity_per_day": 5
+    },
+    "ALBA_SERVICES": {
+      "name": "Servizi produttivi di Alba Nord",
+      "kind": "enterprise",
+      "province_id": "ALBA_NORD",
+      "cash": 0,
+      "stocks": {},
+      "daily_consumption": {},
+      "labor_capacity_per_day": 0
+    }
+  },
+  "enterprise_production": {
+    "ALBA_NORD": {
+      "MILLING": {
+        "actor_id": "ALBA_ENTERPRISE",
+        "fee_per_batch": 10,
+        "fee_recipient_id": "ALBA_SERVICES"
+      }
+    }
+  },
+  "employment": {
+    "ALBA_NORD": {
+      "MILLING": {
+        "household_id": "ALBA_HOUSEHOLDS",
+        "labor_per_batch": 1,
+        "wage_per_batch": 100
+      }
+    }
+  },
+  "household_purchases": {
+    "ALBA_HOUSEHOLDS": {
+      "daily_budget": 700,
+      "basket": [
+        {
+          "resource_id": "FLOUR",
+          "lot_size": 100000,
+          "max_unit_price": 700
+        }
+      ]
+    },
+    "BRUMA_HOUSEHOLDS": {
+      "daily_budget": 700,
+      "basket": [
+        {
+          "resource_id": "FLOUR",
+          "lot_size": 100000,
+          "max_unit_price": 700
+        }
+      ]
+    }
+  },
+  "enterprise_trading": {
+    "ALBA_ENTERPRISE": {
+      "daily_budget": 1200,
+      "cash_reserve": 2000,
+      "purchases": [
+        {
+          "resource_id": "GRAIN",
+          "target_stock": 10000000,
+          "lot_size": 1000000,
+          "max_unit_price": 400
+        },
+        {
+          "resource_id": "ENERGY",
+          "target_stock": 2000000,
+          "lot_size": 1000000,
+          "max_unit_price": 200
+        }
+      ],
+      "sales": [
+        {
+          "resource_id": "FLOUR",
+          "reserve_stock": 1000000,
+          "daily_limit": 5000000,
+          "lot_size": 1000000,
+          "min_unit_price": 175
+        }
+      ]
+    }
+  },
+  "fiscal_policy": {
+    "ALBA": {
+      "wage_rate_bps": 1000,
+      "enterprise_receipts_rate_bps": 500
+    },
+    "BRUMA": {
+      "wage_rate_bps": 1000,
+      "enterprise_receipts_rate_bps": 500
+    }
+  },
+  "ministries": {
+    "ALBA_FOOD": {
+      "name": "Dicastero riserva alimentare di Alba",
+      "country_id": "ALBA",
+      "province_id": "ALBA_NORD",
+      "daily_budget": 50,
+      "orders": {
+        "FLOUR_RESERVE": {
+          "supplier_id": "ALBA_ENTERPRISE",
+          "resource_id": "FLOUR",
+          "target_stock": 1000000,
+          "daily_limit": 200000,
+          "supplier_reserve": 1000000,
+          "lot_size": 100000,
+          "unit_price": 350
+        }
+      }
+    },
+    "ALBA_SOUTH": {
+      "name": "Deposito pubblico di Alba Sud",
+      "country_id": "ALBA",
+      "province_id": "ALBA_SUD",
+      "daily_budget": 0,
+      "orders": {}
+    }
+  },
+  "public_distribution": {
+    "ALBA_FOOD": {
+      "daily_budget": 10,
+      "reserves": {
+        "FLOUR": 100000
+      },
+      "deliveries": {
+        "ALBA_FLOUR": {
+          "household_id": "ALBA_HOUSEHOLDS",
+          "resource_id": "FLOUR",
+          "provider_id": "ALBA_SERVICES",
+          "daily_limit": 500000,
+          "lot_size": 100000,
+          "fee_per_lot": 1
+        }
+      }
+    }
+  },
+  "public_freight": {
+    "ALBA_FLOUR_SOUTH": {
+      "origin_ministry_id": "ALBA_FOOD",
+      "destination_ministry_id": "ALBA_SOUTH",
+      "resource_id": "FLOUR",
+      "route_id": "ALBA_ROAD",
+      "provider_id": "ALBA_SERVICES",
+      "daily_limit": 100000,
+      "origin_reserve": 100000,
+      "target_stock": 200000,
+      "daily_budget": 10,
+      "fee_per_lot": 1,
+      "lot_size": 100000
+    }
+  },
+  "ministerial_governance": {
+    "countries": {
+      "ALBA": {
+        "initial_capital": 100,
+        "cancellation_cost": 10
+      },
+      "BRUMA": {
+        "initial_capital": 100,
+        "cancellation_cost": 10
+      }
+    },
+    "ministers": {
+      "ALBA_SUPPLY": {
+        "name": "Approvvigionamenti",
+        "country_id": "ALBA",
+        "kind": "procurement",
+        "plan_id": "ALBA_FOOD",
+        "monitor_ministry_id": "ALBA_FOOD",
+        "resource_id": "FLOUR",
+        "low_stock": 500000,
+        "review_interval_days": 7,
+        "normal": {
+          "enabled": false,
+          "priority": 3,
+          "daily_budget": 0
+        },
+        "urgent": {
+          "enabled": true,
+          "priority": 1,
+          "daily_budget": 50
+        }
+      },
+      "ALBA_RELIEF": {
+        "name": "Assistenza",
+        "country_id": "ALBA",
+        "kind": "distribution",
+        "plan_id": "ALBA_FOOD",
+        "monitor_ministry_id": "ALBA_FOOD",
+        "resource_id": "FLOUR",
+        "low_stock": 100000,
+        "review_interval_days": 7,
+        "normal": {
+          "enabled": true,
+          "priority": 3,
+          "daily_budget": 10
+        },
+        "urgent": {
+          "enabled": true,
+          "priority": 1,
+          "daily_budget": 10
+        }
+      },
+      "ALBA_LOGISTICS": {
+        "name": "Logistica",
+        "country_id": "ALBA",
+        "kind": "freight",
+        "plan_id": "ALBA_FLOUR_SOUTH",
+        "monitor_ministry_id": "ALBA_SOUTH",
+        "resource_id": "FLOUR",
+        "low_stock": 200000,
+        "review_interval_days": 7,
+        "normal": {
+          "enabled": false,
+          "priority": 3,
+          "daily_budget": 0
+        },
+        "urgent": {
+          "enabled": true,
+          "priority": 1,
+          "daily_budget": 10
+        }
+      }
+    }
+  },
+  "cabinet": {
+    "candidates": {
+      "ELENA_RIVA": {
+        "name": "Elena Riva",
+        "country_id": "ALBA",
+        "programs": {
+          "ALBA_SUPPLY": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 500000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 50
+            }
+          },
+          "ALBA_RELIEF": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 100000,
+            "normal": {
+              "enabled": true,
+              "priority": 3,
+              "daily_budget": 10
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 10
+            }
+          },
+          "ALBA_LOGISTICS": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 200000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 10
+            }
+          }
+        }
+      },
+      "MARCO_SERRA": {
+        "name": "Marco Serra",
+        "country_id": "ALBA",
+        "programs": {
+          "ALBA_SUPPLY": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 500000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 50
+            }
+          },
+          "ALBA_RELIEF": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 100000,
+            "normal": {
+              "enabled": true,
+              "priority": 3,
+              "daily_budget": 10
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 10
+            }
+          },
+          "ALBA_LOGISTICS": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 200000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 10
+            }
+          }
+        }
+      },
+      "NORA_COSTA": {
+        "name": "Nora Costa",
+        "country_id": "ALBA",
+        "programs": {
+          "ALBA_SUPPLY": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 500000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 50
+            }
+          },
+          "ALBA_RELIEF": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 100000,
+            "normal": {
+              "enabled": true,
+              "priority": 3,
+              "daily_budget": 10
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 10
+            }
+          },
+          "ALBA_LOGISTICS": {
+            "label": "Continuità operativa",
+            "description": "Conserva soglie e profili del portafoglio precedente.",
+            "low_stock": 200000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 10
+            }
+          }
+        }
+      },
+      "LUCIA_FERRI": {
+        "name": "Lucia Ferri",
+        "country_id": "ALBA",
+        "programs": {
+          "ALBA_SUPPLY": {
+            "label": "Riserva alimentare estesa",
+            "description": "Finanzia la riserva finché resta sotto una tonnellata, senza superare contratti e massimali.",
+            "low_stock": 1000000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 50
+            }
+          },
+          "ALBA_RELIEF": {
+            "label": "Priorità all’assistenza",
+            "description": "Mantiene il servizio, con priorità ordinaria più alta e soglia di urgenza di 0,2 tonnellate.",
+            "low_stock": 200000,
+            "normal": {
+              "enabled": true,
+              "priority": 2,
+              "daily_budget": 10
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 10
+            }
+          },
+          "ALBA_LOGISTICS": {
+            "label": "Continuità logistica",
+            "description": "Mantiene il piano attivo anche oltre la soglia; il target e la capacità della tratta restano vincolanti.",
+            "low_stock": 200000,
+            "normal": {
+              "enabled": true,
+              "priority": 2,
+              "daily_budget": 10
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 1,
+              "daily_budget": 10
+            }
+          }
+        }
+      },
+      "PAOLO_LAGO": {
+        "name": "Paolo Lago",
+        "country_id": "ALBA",
+        "programs": {
+          "ALBA_SUPPLY": {
+            "label": "Riserva contenuta",
+            "description": "Sospende gli acquisti già a 0,2 tonnellate; in urgenza finanzia al massimo il lotto da 35 centesimi.",
+            "low_stock": 200000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 4,
+              "daily_budget": 35
+            }
+          },
+          "ALBA_RELIEF": {
+            "label": "Assistenza contingentata",
+            "description": "Sospende il servizio ordinario; in urgenza autorizza un solo centesimo lordo al giorno.",
+            "low_stock": 300000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": true,
+              "priority": 3,
+              "daily_budget": 1
+            }
+          },
+          "ALBA_LOGISTICS": {
+            "label": "Sospensione dei nuovi trasporti",
+            "description": "Non finanzia nuove partenze in nessuno dei due profili; i carichi già partiti arrivano comunque.",
+            "low_stock": 200000,
+            "normal": {
+              "enabled": false,
+              "priority": 3,
+              "daily_budget": 0
+            },
+            "urgent": {
+              "enabled": false,
+              "priority": 4,
+              "daily_budget": 0
+            }
+          }
+        }
+      },
+      "IRIS_NEVE": {
+        "name": "Iris Neve",
+        "country_id": "BRUMA",
+        "programs": {}
+      }
+    },
+    "initial_holders": {
+      "ALBA_SUPPLY": "ELENA_RIVA",
+      "ALBA_RELIEF": "MARCO_SERRA",
+      "ALBA_LOGISTICS": "NORA_COSTA"
+    }
+  }
+}
