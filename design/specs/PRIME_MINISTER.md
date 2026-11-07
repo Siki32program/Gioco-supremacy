@@ -102,3 +102,7 @@ Checkpoint ed export salvano l'incarico e il suo record, non bozze o previsioni.
 Test engine/HTTP su inizializzazione e forme di governo, nomina pura/gratuita/capitale zero/cumulo, identità e tipi, primi incarichi propri vs riferimenti esteri, duplicati/sostituzioni non implementate, report senza alias, assenza di bonus o programmi automatici, autonomia dei ministeri, annullamento, checkpoint/realtime e ripresa 3650 giorni. UI mobile/desktop su bozze pure, cambio candidato, scarto, invalidazioni locali/remoto, conferma, cumulo, quadro aggiornato senza mutazioni e slot prima/dopo nomina.
 
 Prima del ciclo successivo restano da definire **revoca del premier, sfiducia parlamentare e durata del governo**. La nomina libera del sovrano è già confermata e non va riaperta come requisito di fiducia preventiva; le altre scelte non sono state dedotte dall'assenza dei relativi comandi.
+
+## Aggiornamento: ciclo sovrano del premier
+
+Il [contratto corrente](PREMIER_CYCLE.md) introduce stato/slot v23 sullo stesso scenario v18. L’utente ha confermato revoca libera e gratuita e rinvio della sfiducia al sistema parlamentare: sono ora disponibili revoca con vacanza, nuova nomina e sostituzione contestuale, senza effetti sui ministeri o sui conti. Il precedente limite al solo primo incarico e le indicazioni che la revoca fosse ancora aperta descrivono l’incremento v22 e sono superati. Sfiducia, coalizioni e durata non sono implementate qui.

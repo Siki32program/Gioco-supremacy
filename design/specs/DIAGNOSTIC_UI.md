@@ -145,3 +145,7 @@ Il [contratto corrente](CANDIDATE_PROGRAMS.md) introduce scenario v17 e stato/sl
 ## Aggiornamento: primo incarico del Presidente del Consiglio
 
 Il [contratto corrente](PRIME_MINISTER.md) introduce scenario v18, stato/slot v22 e default CLI `diagnostic-prime-minister.json`. Nomina iniziale libera e gratuita senza fiducia preventiva, distinta dai portafogli, con quadro unitario del governo. Nessun effetto automatico sui programmi o sui conti; ruoli esteri e JSON precedenti preservati. Le precedenti affermazioni di assenza del ruolo del premier descrivono il vecchio incremento. Revoca, sostituzione, sfiducia e durata del governo restano aperte.
+
+## Aggiornamento: ciclo sovrano del premier
+
+Il [contratto corrente](PREMIER_CYCLE.md) introduce stato/slot v23 sullo stesso scenario v18. L’utente ha confermato revoca libera e gratuita e rinvio della sfiducia al sistema parlamentare: sono ora disponibili revoca con vacanza, nuova nomina e sostituzione contestuale, senza effetti sui ministeri o sui conti. Il precedente limite al solo primo incarico e le indicazioni che la revoca fosse ancora aperta descrivono l’incremento v22 e sono superati. Sfiducia, coalizioni e durata non sono implementate qui.
