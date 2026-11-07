@@ -101,3 +101,7 @@ Slot v25/export conservano proposta, accordo e contatore, non bozze o verifiche.
 Chromium390/1440: bozze/scarto, motivazioni e65 seggi, invalidazione termini/tempo/remoto, conferma, rifiuto totale, sostituzione premier e sostegno0 con record preservato, slot25/ripristino, nessun errore JS/overflow. Fixture20 e demo3650 aggiunte in CI; dati precedenti intatti.
 
 Prossimo passo consigliato: concordare **attuazione degli impegni e reazione dei partiti**, distinguendo promessa, politiche effettive e disponibilità finanziaria. Eventuale ritiro del sostegno non deve diventare sfiducia o caduta automatica del premier senza una scelta esplicita sulle relative regole, ancora aperte.
+
+## Aggiornamento: attuazione e reazioni
+
+Il [contratto degli impegni](COMMITMENTS.md) introduce scenario21/stato e slot26. L’utente ha scelto criteri espliciti per impegno e avviso seguito da possibile ritiro: sono ora osservate impostazioni operative e distribuzioni reali, senza attuazione automatica delle politiche, sfiducia o caduta del premier. Le precedenti versioni/indicazioni che non esistessero reazioni descrivono il relativo incremento. Credibilità, penalità e regole costituzionali restano aperte.

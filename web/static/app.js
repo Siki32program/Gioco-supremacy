@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v25';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v26';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -761,6 +761,11 @@ function renderCoalition(){
   const box=$('coalition-cards');box.replaceChildren();const cid=state.control.player_country_id,rules=state.scenario.coalition_rules?.[cid];
   if(!rules){box.textContent='Condizioni di adesione non configurate per il tuo paese. Nessun sostegno dedotto dai seggi.';return;}
   const parties=state.scenario.parliaments[cid].parties,roster=state.scenario.cabinet.candidates;
+  const commitments=state.scenario.coalition_commitments?.[cid];
+  if(commitments){
+    box.append(line('Verifiche dichiarate',`Ogni ${commitments.review_interval_days} giorni dalla firma; ${commitments.grace_days} giorni dopo il primo avviso. Ritiro alla prima verifica negativa dopo il termine, senza caduta del premier.`));
+    for(const [tid,options] of Object.entries(commitments.criteria))for(const [oid,c] of Object.entries(options))box.append(line(`${rules.topics[tid].label} · ${rules.topics[tid].options[oid]}`,c.kind==='policy'?`Politica: ${c.domain}/${c.plan_id} deve essere ${c.enabled?'attivo':'disattivo'} alla verifica`:`Risultato: almeno ${fmt.format(c.minimum/state.production.scale)} ${state.scenario.resources.find(r=>r.id===c.resource_id).unit} di ${c.resource_id} effettivamente distribuite da ${c.plan_id} nel periodo, senza conteggiare aiuti precedenti alla firma`));
+  }
   const holder=state.prime_minister.holders[cid];box.append(line('Premier attuale',holder?roster[holder].name:'Incarico vacante: nomina prima un premier'));
   for(const [pid,party] of Object.entries(rules.parties)){
     const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.coalitionParty=pid;input.checked=coalitionDraft.parties.includes(pid);
@@ -792,6 +797,14 @@ function renderCoalition(){
     section.append(line('Seggi aderenti',`${result.accepted_seats} · ${result.over_half?'oltre metà':'non oltre metà'} (solo conteggio)`),line('Incarico di riferimento',result.current_premier?'Premier ancora in questo incarico':'Incarico terminato: nessun sostegno trasferito al successore'));box.append(section);
   }
   const actual=coalitionClientReport(cid);show(actual.proposal,'Ultima proposta confermata');show(actual.agreement,'Ultimo accordo accettato');box.append(line('Sostegno corrente',`${actual.current_support_seats} seggi · nessuna fiducia o sfiducia automatica`));
+  const monitor=state.coalition.monitoring[cid];
+  if(monitor){
+    box.append(line('Ultima verifica',`Giorno ${monitor.last_review_day}; prossimo controllo ${actual.agreement?.current_premier?monitor.last_review_day+commitments.review_interval_days:'sospeso: incarico terminato'}`));
+    for(const [pid,p] of Object.entries(monitor.parties)){
+      box.append(line(parties[pid].name,`${({supporting:'Sostiene',warned:'Avviso: sostiene ancora',withdrawn:'Sostegno ritirato'})[p.status]}${p.warning_day!==null?` · avviso al giorno ${p.warning_day}, termine ${p.warning_day+commitments.grace_days}`:''}${p.withdrawn_day!==null?` · ritiro al giorno ${p.withdrawn_day}`:''}`));
+      for(const [tid,c] of Object.entries(p.checks))box.append(line(rules.topics[tid].label,`${c.met?'Rispettato':'Non rispettato'} · osservato ${c.actual}, richiesto ${c.required} (${c.kind==='policy'?'impostazione alla verifica':'consegne effettive nel periodo'})`));
+    }
+  }
   if(coalitionFresh()){
     const proposed=coalitionProjection.result.coalition.countries[cid];show(proposed.proposal,'Anteprima non applicata');
     box.append(line('Sostegno dopo conferma',`${proposed.current_support_seats} seggi. Una proposta accettata sostituisce il precedente accordo; se tutti rifiutano, quello precedente resta.`));
@@ -812,6 +825,8 @@ function coalitionClientReport(cid){
     const event=state.prime_minister.history.filter(e=>e.country_id===cid).at(-1);
     return {record,decisions,accepted_seats,over_half:accepted_seats>state.scenario.parliaments[cid].total_seats/2,current_premier:state.prime_minister.holders[cid]===record.premier_id&&(event?.id||0)===record.premier_event_id};
   };
-  const agreement=describe(state.coalition.agreements[cid]);return {proposal:describe(state.coalition.proposals[cid]),agreement,current_support_seats:agreement?.current_premier?agreement.accepted_seats:0};
+  const agreement=describe(state.coalition.agreements[cid]),monitor=state.coalition.monitoring[cid];let current_support_seats=agreement?.current_premier?agreement.accepted_seats:0;
+  if(agreement?.current_premier&&monitor)current_support_seats=Object.entries(monitor.parties).filter(([pid,p])=>p.status!=='withdrawn').reduce((sum,[pid])=>sum+state.parliament.seats[cid][pid],0);
+  return {proposal:describe(state.coalition.proposals[cid]),agreement,current_support_seats};
 }
 action('coalition-discard',async()=>{coalitionDraft={parties:[],terms:{}};coalitionProjection=null;renderCoalition();});

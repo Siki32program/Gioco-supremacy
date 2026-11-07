@@ -30,7 +30,7 @@ class CoalitionWebTests(unittest.TestCase):
         status,raw,_=self.call('/api/coalition');self.assertEqual(status,200);self.assertEqual(json.loads(raw)['coalition'],p['coalition'])
         status,raw,_=self.call('/api/export');self.assertEqual(status,200);saved=json.loads(raw)
         self.command(action='reset');status,raw,_=self.call('/api/import',saved);self.assertEqual(status,200);self.assertEqual(json.loads(raw),after)
-        self.assertEqual(self.command(action='reset')['coalition'],{'next_id':1,'proposals':{},'agreements':{}})
+        self.assertEqual(self.command(action='reset')['coalition'],{'next_id':1,'proposals':{},'agreements':{},'monitoring':{}})
     def test_stale_changed_terms_invites_and_duplicate_confirmations_atomic(self):
         self.ready();p=self.preview();before=self.command(action='step',days=1)
         body={'action':'propose_coalition','parties':PARTIES,'terms':TERMS,'preview_basis':p['basis']}
