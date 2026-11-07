@@ -90,3 +90,7 @@ Vendita manuale di 1 t farina dopo il primo giorno: lordo 3,50 SOL, prelievo inc
 Suite precedente preservata sulle rispettive fixture esplicite. Test su 0%/100%, assenza di reddito, incassi in perdita, servizi e vendite nella stessa base, frazioni cumulative, ordine spezzato e checkpoint, ritenuta manuale al giorno zero, lordo/netto e guardia del preventivo, finanziamento dei consumi al netto, paesi e valute differenti, simmetria AI, conservazione, preview pura, realtime, replay deterministico 3650 giorni e alterazioni di aliquote/saldi/ledger. 600 confronti interi su basi grandi per i prelievi incrementali. HTTP sul nuovo default e rifiuto di comandi fiscali/spese non implementati.
 
 Prossimo incremento proposto: **budget ministeriali e prime spese pubbliche finanziate**, con limiti, destinatari e prestazioni espliciti, mantenendo distinta la configurazione diagnostica dalle competenze politiche ancora da definire. Nessun ministero o potere di spesa viene anticipato in questo incremento.
+
+## Aggiornamento: spesa pubblica finanziata
+
+Il [contratto corrente](MINISTERIAL_PROCUREMENT.md) introduce scenario v12, stato/slot v15, budget di scenario e acquisti pubblici con consegne reali. La tesoreria sottrae le uscite e i fornitori dichiarano incassi pubblici tassati. Nessuna migrazione dei vecchi checkpoint; fixture precedenti senza spese implicite. Le assenze di spesa descritte sopra riguardano il precedente incremento fiscale.

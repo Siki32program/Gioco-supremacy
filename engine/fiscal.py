@@ -1,4 +1,4 @@
-"""Source-based taxes in local currency; no spending, debt, FX or money creation.
+"""Source-based taxes in local currency; funded procurement reconciled separately.
 
 Rates are immutable scenario basis points. Cumulative bases retain fractional
 cents across payments and saves, without storing a rounding residue separately.
@@ -7,7 +7,7 @@ RATE_SCALE = 10000
 
 
 def initialize_treasury(scenario):
-    return {c['id']: {'cash': 0, 'wage_tax_received': 0, 'receipts_tax_received': 0}
+    return {c['id']: {'cash': 0, 'wage_tax_received': 0, 'receipts_tax_received': 0, 'procurement_paid': 0}
             for c in scenario['countries']}
 
 
@@ -23,7 +23,7 @@ def tax_liability(state, actor_id):
     return {
         'wage_tax_paid': (record['wages_received'] * rates.get('wage_rate_bps', 0) // RATE_SCALE
                           if definition['kind'] == 'households' else 0),
-        'receipts_tax_paid': ((sum(record['received'].values()) + record['operating_received'])
+        'receipts_tax_paid': ((sum(record['received'].values()) + record['operating_received'] + record.get('public_received', 0))
                               * rates.get('enterprise_receipts_rate_bps', 0) // RATE_SCALE
                               if definition['kind'] == 'enterprise' else 0),
     }
@@ -35,7 +35,7 @@ def quote_receipts_tax(state, actor_id, gross_increment):
         return 0
     rate = state['scenario'].get('fiscal_policy', {}).get(jurisdiction(state, actor_id), {}).get('enterprise_receipts_rate_bps', 0)
     record = state['actors'][actor_id]
-    base = sum(record['received'].values()) + record['operating_received']
+    base = sum(record['received'].values()) + record['operating_received'] + record.get('public_received', 0)
     return (base + gross_increment) * rate // RATE_SCALE - base * rate // RATE_SCALE
 
 
@@ -87,6 +87,10 @@ def validate_fiscal(state):
         treasury['wage_tax_received'] += liability['wage_tax_paid']
         treasury['receipts_tax_received'] += liability['receipts_tax_paid']
         treasury['cash'] += sum(liability.values())
+    for mid, ministry in state['ministries'].items():
+        cid = state['scenario']['ministries'][mid]['country_id']
+        expected[cid]['procurement_paid'] += ministry['spent']
+        expected[cid]['cash'] -= ministry['spent']
     if actual != expected:
         errors.append('treasury: source-tax cash/receipt ledger mismatch')
     return errors

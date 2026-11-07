@@ -30,7 +30,7 @@ class FiscalTests(unittest.TestCase):
         self.assertFalse(any(t['cash'] for t in initial['treasury'].values()))
         self.assertFalse(any(a['wage_tax_paid']+a['receipts_tax_paid'] for a in initial['actors'].values()))
         state = step_days(initial)
-        self.assertEqual(state['treasury']['ALBA'], {'cash':104,'wage_tax_received':50,'receipts_tax_received':54})
+        self.assertEqual(state['treasury']['ALBA'], {'procurement_paid':0,'cash':104,'wage_tax_received':50,'receipts_tax_received':54})
         self.assertEqual(state['actors'][self.house]['wages_received'],500)
         self.assertEqual(state['actors'][self.house]['cash'],10450)
         self.assertEqual(state['actors'][self.firm]['cash'],20448)
@@ -221,7 +221,7 @@ class FiscalTests(unittest.TestCase):
         self.scenario['fiscal_policy']['BRUMA']={'wage_rate_bps':2000,'enterprise_receipts_rate_bps':1000}
         initial=self.create();state=step_days(initial)
         self.assertEqual(state['treasury']['ALBA']['cash'],0)
-        self.assertEqual(state['treasury']['BRUMA'],{'cash':210,'wage_tax_received':100,'receipts_tax_received':110})
+        self.assertEqual(state['treasury']['BRUMA'],{'procurement_paid':0,'cash':210,'wage_tax_received':100,'receipts_tax_received':110})
         self.assertEqual(self.money_by_currency(initial),self.money_by_currency(state))
         self.assertEqual(validate_state(state),[])
         ai=step_days(self.create('BRUMA'))
