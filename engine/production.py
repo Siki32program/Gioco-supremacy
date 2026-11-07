@@ -155,6 +155,10 @@ def validate_production(state):
                 initial['stocks'][pid][rid] -= order['quantity']
             if order['destination'] == pid and order['status'] == 'delivered':
                 initial['stocks'][pid][rid] += order['quantity']
+        venue = state['market']['venues'].get(pid)
+        if venue:
+            for rid in venue['stock']:
+                initial['stocks'][pid][rid] += venue['bought'][rid] - venue['sold'][rid]
         for rid, opening in initial['stocks'][pid].items():
             if (actual['consumed'][pid][rid] != consumed[rid]
                     or actual['produced'][pid][rid] != produced[rid]

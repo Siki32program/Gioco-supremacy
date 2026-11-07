@@ -38,3 +38,7 @@
 ## Fixture direttive (contratto scenario v3 invariato)
 
 `scenarios/diagnostic-directives.json` estende la fixture v3 in un nuovo file con una seconda macinazione concorrente per il mulino di Alba Nord. È la fixture attiva di pannello/demo; tutte le versioni precedenti sono conservate. L'attività/priorità è nello stato di partita, non modifica i dati dello scenario. Vedere [direttive produttive](../design/specs/PRODUCTION_DIRECTIVES.md).
+
+## Mercato locale (incremento corrente)
+
+`scenarios/diagnostic-market.json` usa il nuovo `schema/scenario-v4.schema.json`: fondi paese e controparti provinciali espliciti, inventari in micro-unità e prezzi nella minima unità monetaria. Il checkpoint corrente è `schema/engine-state-v7.schema.json`. Fixture e schemi precedenti restano invariati. [Specifiche](../design/specs/LOCAL_MARKET.md).

@@ -81,3 +81,7 @@ La fixture corrente è `synthetic-v3.json`; il motore usa payload e slot browser
 ### Aggiornamento direttive e anteprima
 
 La fixture corrente è `diagnostic-directives.json` (contratto scenario v3), con payload e slot browser v6. Aggiunti controlli di attività/priorità e `GET /api/preview` per una proiezione su copia del prossimo giorno. Il server restituisce snapshot di base e anteprima coerenti sotto lock; la simulazione non viene modificata. Vedere [PRODUCTION_DIRECTIVES.md](PRODUCTION_DIRECTIVES.md). I paragrafi dei precedenti incrementi restano riferimenti storici.
+
+## Aggiornamento: mercato locale
+
+L’incremento successivo introduce il [mercato locale](LOCAL_MARKET.md), con fixture scenario v4 e checkpoint/slot v7. Le indicazioni v6 sopra descrivono il contratto precedente; non è prevista migrazione automatica. Direttive e anteprima mantengono la propria semantica.

@@ -66,3 +66,7 @@ Implementati scenario v3 con riserve finite e input estrattivi, stato v5 con led
 ## Avanzamento tecnico: direttive produttive diagnostiche
 
 Implementati attività/priorità persistenti per impianti interni, pianificazione unificata su risorse/capacità condivise, anteprima pura con lo stesso motore e fixture separata con due macinazioni concorrenti. Stato v6, scenari v2/v3 invariati. Vedere [PRODUCTION_DIRECTIVES.md](specs/PRODUCTION_DIRECTIVES.md). Non costituisce ancora una scelta sul potere del sovrano sulle imprese private o la delega ministeriale/costo politico. Prossimo incremento proposto: mercato locale e contabilità monetaria conservativa.
+
+### Mercato locale diagnostico implementato
+
+Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, riserve e saldi espliciti, conservazione di merci e moneta. Non risolve ancora proprietà delle imprese, competenze ministeriali, soggetti economici, tassazione o bilancio pubblico. Nessun automatismo AI o cambio valuta introdotto. Proposta successiva: domanda/offerta e prezzi locali con contabilità conservativa.
