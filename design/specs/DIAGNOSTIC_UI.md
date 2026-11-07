@@ -149,3 +149,7 @@ Il [contratto corrente](PRIME_MINISTER.md) introduce scenario v18, stato/slot v2
 ## Aggiornamento: ciclo sovrano del premier
 
 Il [contratto corrente](PREMIER_CYCLE.md) introduce stato/slot v23 sullo stesso scenario v18. L’utente ha confermato revoca libera e gratuita e rinvio della sfiducia al sistema parlamentare: sono ora disponibili revoca con vacanza, nuova nomina e sostituzione contestuale, senza effetti sui ministeri o sui conti. Il precedente limite al solo primo incarico e le indicazioni che la revoca fosse ancora aperta descrivono l’incremento v22 e sono superati. Sfiducia, coalizioni e durata non sono implementate qui.
+
+## Aggiornamento: prima rappresentanza parlamentare
+
+Il [contratto del Parlamento](PARLIAMENT.md) porta la fixture corrente a scenario19 e lo stato/slot a24, con partiti e seggi espliciti e report puro. Le regole del ciclo sovrano restano invariate: nomina/revoca libere e gratuite, nessun requisito di maggioranza. Le precedenti indicazioni di versione in questo documento descrivono il relativo incremento. Il Parlamento non deduce coalizioni, fiducia o sfiducia dalla rappresentanza; non cambia risorse o regimi esteri.

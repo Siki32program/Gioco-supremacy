@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
 from engine.market import trade, quote_trade
+from engine.parliament import parliament_report
 from engine.premier import appoint_prime_minister, preview_prime_minister, government_report, change_prime_minister, preview_premier_change
 from engine.cabinet import appoint_minister, preview_appointment
 from engine.politics import cancel_minister_decision, preview_minister_cancellation
@@ -74,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in ('/api/state', '/api/export', '/api/preview', '/api/government'):
+        if path in ('/api/state', '/api/export', '/api/preview', '/api/government', '/api/parliament'):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 if path == '/api/preview':
@@ -82,6 +83,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.json_reply(200, {'state': session['state'], 'preview': preview_day(session['state'])}, token)
                     except ValueError as error:
                         self.json_reply(400, {'error': str(error)[:1000]}, token)
+                elif path == '/api/parliament':
+                    self.json_reply(200, {'state': session['state'], 'parliament': parliament_report(session['state'])}, token)
                 elif path == '/api/government':
                     self.json_reply(200, {'state': session['state'], 'government': government_report(session['state'])}, token)
                 elif path == '/api/export':
@@ -232,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8000)
-    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json', 'diagnostic-fiscal-treasury.json', 'diagnostic-ministerial-procurement.json', 'diagnostic-public-distribution.json', 'diagnostic-public-freight.json', 'diagnostic-ministerial-decisions.json', 'diagnostic-cabinet-appointments.json', 'diagnostic-candidate-programs.json', 'diagnostic-prime-minister.json'), default='diagnostic-prime-minister.json')
+    parser.add_argument('--scenario', choices=('diagnostic-household-purchases.json', 'diagnostic-enterprise-trading.json', 'diagnostic-fiscal-treasury.json', 'diagnostic-ministerial-procurement.json', 'diagnostic-public-distribution.json', 'diagnostic-public-freight.json', 'diagnostic-ministerial-decisions.json', 'diagnostic-cabinet-appointments.json', 'diagnostic-candidate-programs.json', 'diagnostic-prime-minister.json', 'diagnostic-parliament.json'), default='diagnostic-parliament.json')
     args = parser.parse_args()
     server = DiagnosticServer(('0.0.0.0', args.port), args.scenario)
     print(f'Pannello diagnostico disponibile sulla porta {server.server_port}', flush=True)

@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v23';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v24';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -73,6 +73,7 @@ function render() {
     $('stocks').append(row);
   }
   renderPremier();
+  renderParliament();
   renderAppointments();
   renderMinisters();
   renderPublicControls();
@@ -723,3 +724,30 @@ function renderPremier(){
 }
 action('premier-discard',async()=>{premierDraft='';premierProjection=null;renderPremier();});
 action('government-refresh',async()=>{const result=await request('/api/government');state=result.state;render();message('Quadro del governo aggiornato senza avanzare il tempo o applicare decisioni.');});
+
+
+function renderParliament(){
+  const box=$('parliament-cards');box.replaceChildren();
+  const config=state.scenario.parliaments||{};
+  for(const [cid,chamber] of Object.entries(config)){
+    const country=state.scenario.countries.find(c=>c.id===cid),seats=state.parliament.seats[cid],half=Math.floor(chamber.total_seats/2)+1;
+    const card=document.createElement('article');card.className='deposit-card';card.dataset.parliamentCountry=cid;
+    const heading=document.createElement('h3');heading.textContent=`${country.name} · ${chamber.title}`;
+    card.append(heading,line('Seggi totali',String(chamber.total_seats)),line('Oltre metà dei seggi',String(half)),line('Contesto',cid===state.control.player_country_id?'Il tuo paese':'Paese estero · rappresentanza di scenario'));
+    const wrap=document.createElement('div');wrap.className='table-wrap';const table=document.createElement('table');
+    const caption=document.createElement('caption');caption.textContent='Rappresentanza dichiarata · non è una votazione di fiducia';table.append(caption);
+    const thead=document.createElement('thead'),tr=document.createElement('tr');
+    for(const title of ['Partito','Seggi','Mancanti per superare metà']){const th=document.createElement('th');th.scope='col';th.textContent=title;tr.append(th);}thead.append(tr);table.append(thead);
+    const tbody=document.createElement('tbody');
+    for(const [pid,party] of Object.entries(chamber.parties).sort((a,b)=>seats[b[0]]-seats[a[0]]||a[0].localeCompare(b[0]))){
+      const row=document.createElement('tr');row.dataset.partyId=pid;
+      for(const value of [party.name,String(seats[pid]),String(Math.max(0,half-seats[pid]))]){const cell=document.createElement('td');cell.textContent=value;row.append(cell);}tbody.append(row);
+    }table.append(tbody);wrap.append(table);card.append(wrap);
+    const over=Object.keys(seats).filter(pid=>seats[pid]>=half),note=document.createElement('p');
+    note.textContent=over.length?`${chamber.parties[over[0]].name} supera metà dei seggi. Questo non attribuisce il diritto di nominare il premier né dichiara sostegno al governo.`:'Nessun partito supera metà dei seggi. Non significa sfiducia, obbligo di coalizione o blocco delle nomine sovrane.';
+    card.append(note);box.append(card);
+  }
+  if(!Object.keys(config).length)box.textContent='Rappresentanza parlamentare non configurata in questo scenario. Non significa che il paese non abbia un parlamento: manca il dato nel laboratorio. Usa diagnostic-parliament.json.';
+  $('parliament-status').textContent=`Giorno ${state.clock.days_elapsed} · lettura effettiva, nessun voto, sostegno al governo o coalizione dedotto dai seggi.`;
+}
+action('parliament-refresh',async()=>{const result=await request('/api/parliament');state=result.state;render();message('Rappresentanza aggiornata senza avanzare il tempo, spendere risorse o cambiare incarichi.');});
