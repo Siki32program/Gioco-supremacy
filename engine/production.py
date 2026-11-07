@@ -60,6 +60,13 @@ def run_production_day(state):
         remaining = {item['infrastructure_id']: whole_capacity(item['capacity'])
                      for item in province['infrastructure']}
         incoming = {rid: 0 for rid in available}
+        assignments = scenario.get('enterprise_production', {}).get(pid, {})
+        local_actors = {aid: state['actors'][aid] for aid, definition in scenario.get('economic_actors', {}).items()
+                        if definition['province_id'] == pid}
+        private_available = {aid: record['stocks'].copy() for aid, record in local_actors.items()}
+        private_incoming = {aid: {rid: 0 for rid in available} for aid in local_actors}
+        cash_available = {aid: record['cash'] for aid, record in local_actors.items()}
+        cash_incoming = {aid: 0 for aid in local_actors}
         directives = state['directives'][pid]
         jobs = [('primary', source['id'], source) for source in scenario.get('primary_sources', [])
                 if source['province_id'] == pid]
@@ -72,25 +79,45 @@ def run_production_day(state):
                 plan_primary_source(state, line, available, remaining, incoming, directive['enabled'])
                 continue
             recipe = recipes[rid]
+            assignment = assignments.get(rid)
+            aid = assignment['actor_id'] if assignment else None
+            inputs = private_available[aid] if assignment else available
+            outputs = private_incoming[aid] if assignment else incoming
             count = whole_capacity(line['batches_per_day_capacity']) if directive['enabled'] else 0
+            if assignment and assignment['fee_per_batch']:
+                count = min(count, cash_available[aid] // assignment['fee_per_batch'])
             for iid in recipe['required_infrastructure_ids']:
                 count = min(count, remaining.get(iid, 0))
             for item in recipe['inputs']:
-                count = min(count, available[item['resource_id']] // units(item['amount']))
+                count = min(count, inputs[item['resource_id']] // units(item['amount']))
             economy['last_day_batches'][pid][rid] = count
             economy['batches'][pid][rid] += count
+            if assignment:
+                cost = count * assignment['fee_per_batch']
+                recipient = assignment['fee_recipient_id']
+                cash_available[aid] -= cost
+                cash_incoming[recipient] += cost
+                local_actors[aid]['operating_paid'] += cost
+                local_actors[recipient]['operating_received'] += cost
             for iid in recipe['required_infrastructure_ids']:
                 remaining[iid] = remaining.get(iid, 0) - count
             for item in recipe['inputs']:
                 resource = item['resource_id']
                 quantity = units(item['amount']) * count
-                available[resource] -= quantity
+                inputs[resource] -= quantity
+                if assignment:
+                    local_actors[aid]['production_consumed'][resource] += quantity
                 economy['consumed'][pid][resource] += quantity
             for item in recipe['outputs']:
                 resource = item['resource_id']
                 quantity = units(item['amount']) * count
-                incoming[resource] += quantity
+                outputs[resource] += quantity
+                if assignment:
+                    local_actors[aid]['production_produced'][resource] += quantity
                 economy['produced'][pid][resource] += quantity
+        for aid, record in local_actors.items():
+            record['stocks'] = {rid: private_available[aid][rid] + private_incoming[aid][rid] for rid in available}
+            record['cash'] = cash_available[aid] + cash_incoming[aid]
         economy['stocks'][pid] = {rid: available[rid] + incoming[rid] for rid in available}
 
 
@@ -121,6 +148,8 @@ def validate_production(state):
         pid = province['id']
         consumed = {rid: 0 for rid in initial['stocks'][pid]}
         produced = consumed.copy()
+        owned_consumed, owned_produced = consumed.copy(), consumed.copy()
+        assignments = state['scenario'].get('enterprise_production', {}).get(pid, {})
         last_infra = {item['infrastructure_id']: 0 for item in province['infrastructure']}
         total_infra = last_infra.copy()
         for line in province['production']:
@@ -134,7 +163,10 @@ def validate_production(state):
                 total_infra[iid] = total_infra.get(iid, 0) + total
             for direction, target in (('inputs', consumed), ('outputs', produced)):
                 for item in recipes[rid][direction]:
-                    target[item['resource_id']] += units(item['amount']) * total
+                    quantity = units(item['amount']) * total
+                    target[item['resource_id']] += quantity
+                    if rid in assignments:
+                        (owned_consumed if direction == 'inputs' else owned_produced)[item['resource_id']] += quantity
         for source in state['scenario'].get('primary_sources', []):
             if source['province_id'] != pid:
                 continue
@@ -162,6 +194,6 @@ def validate_production(state):
         for rid, opening in initial['stocks'][pid].items():
             if (actual['consumed'][pid][rid] != consumed[rid]
                     or actual['produced'][pid][rid] != produced[rid]
-                    or actual['stocks'][pid][rid] != opening - consumed[rid] + produced[rid]):
+                    or actual['stocks'][pid][rid] != opening - consumed[rid] + produced[rid] + owned_consumed[rid] - owned_produced[rid]):
                 errors.append(f'production.{pid}.{rid}: stock/recipe ledger mismatch')
     return errors

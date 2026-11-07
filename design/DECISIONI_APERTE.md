@@ -78,3 +78,7 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Soggetti economici aggregati implementati
 
 [Conti e magazzini di famiglie/imprese](specs/ECONOMIC_ACTORS.md), scambi finanziati dal partecipante e consumi/carenze delle famiglie sono disponibili nel laboratorio. Nessuna attribuzione implicita degli impianti alle imprese, né salario, sussidio, tassa o potere politico sui privati. Proposta successiva: produzione d’impresa esplicitamente configurata con propri input/output e conti, prima dei flussi salariali e dei bilanci pubblici.
+
+### Produzione delle imprese implementata
+
+[Linee assegnate nello scenario](specs/ENTERPRISE_PRODUCTION.md), input/output nel magazzino proprio, corrispettivi operativi finanziati dal conto dell’impresa e ricevuti da un soggetto locale esplicito. Nessuna assegnazione politica di proprietà o estensione dei poteri sui privati. Proposta successiva: salari finanziati con rapporti di lavoro e fabbisogni espliciti, prima di tasse e budget ministeriali.

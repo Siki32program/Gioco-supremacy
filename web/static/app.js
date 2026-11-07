@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v9';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v10';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -210,7 +210,7 @@ function renderDirectives(){
         const title=document.createElement('div');title.className='line-title';const name=document.createElement('strong');name.textContent=line.name;const context=document.createElement('small');context.textContent=`${province.name} · ${line.kind==='primary'?'Estrazione':'Manifattura'}${owned?'':' · AI, sola lettura'}`;title.append(name,context);
         const model=line.kind==='primary'?state.scenario.primary_sources.find(s=>s.id===line.id):state.scenario.recipes.find(r=>r.id===line.id);
         const quantityLabel=item=>{const r=state.scenario.resources.find(r=>r.id===item.resource_id);return `${fmt.format(item.amount)} ${r.unit} ${r.name.toLowerCase()}`;};
-        const formula=document.createElement('small');formula.className='line-formula';formula.textContent='Per lotto: '+model.inputs.map(quantityLabel).join(' + ')+' → '+(line.kind==='primary'?quantityLabel({resource_id:model.resource_id,amount:model.output_per_batch}):model.outputs.map(quantityLabel).join(' + '));title.append(formula);const dirty=document.createElement('small');dirty.className='draft-status';title.append(dirty);
+        const formula=document.createElement('small');formula.className='line-formula';formula.textContent='Per lotto: '+model.inputs.map(quantityLabel).join(' + ')+' → '+(line.kind==='primary'?quantityLabel({resource_id:model.resource_id,amount:model.output_per_batch}):model.outputs.map(quantityLabel).join(' + '));title.append(formula);const assignment=state.scenario.enterprise_production?.[province.id]?.[line.id];if(line.kind==='manufacturing'&&assignment){const owner=document.createElement('small');owner.textContent=`Impresa: ${state.scenario.economic_actors[assignment.actor_id].name} · servizi: ${fmt.format(assignment.fee_per_batch/100)} ${state.scenario.countries.find(c=>c.id===province.sovereign_country_id).currency_id} per lotto → ${state.scenario.economic_actors[assignment.fee_recipient_id].name}`;title.append(owner);}const dirty=document.createElement('small');dirty.className='draft-status';title.append(dirty);
         const enabledLabel=document.createElement('label'),enabled=document.createElement('input');enabled.type='checkbox';enabled.checked=setting.enabled;enabled.disabled=!owned;enabled.setAttribute('aria-label',`Attività ${line.name}`);enabledLabel.append(enabled,document.createTextNode('Attivo'));
         const priorityLabel=document.createElement('label');priorityLabel.textContent='Priorità';const priority=document.createElement('select');priority.setAttribute('aria-label',`Priorità ${line.name}`);priority.disabled=!owned;
         for(let n=1;n<=5;n++){const option=document.createElement('option');option.value=String(n);option.textContent=String(n);priority.append(option);}priority.value=String(setting.priority);priorityLabel.append(priority);
@@ -263,8 +263,9 @@ function renderActors(){
   $('actor-cards').replaceChildren();
   for(const [aid,d] of Object.entries(definitions)){
     if(d.province_id!==selected)continue;const record=state.actors[aid],card=document.createElement('article');card.className='market-good';
-    const title=document.createElement('h3');title.textContent=d.name;card.append(title,line(d.kind==='households'?'Famiglie aggregate':'Impresa commerciale',`Conto separato: ${money(record.cash)}`));
-    for(const r of state.scenario.resources){const rid=r.id;if(!record.stocks[rid]&&!d.daily_consumption[rid]&&!record.bought[rid]&&!record.sold[rid])continue;card.append(line(r.name,`Scorte ${fmt.format(record.stocks[rid]/1000000)} ${r.unit} · Consumo cumulato ${fmt.format(record.consumed[rid]/1000000)} · Carenza cumulata ${fmt.format(record.unmet[rid]/1000000)}`));if(d.daily_consumption[rid])card.append(line('Fabbisogno / giorno',`${fmt.format(d.daily_consumption[rid]/1000000)} ${r.unit} · Ultimo consumo ${fmt.format(record.last_consumed[rid]/1000000)}`));}
+    const title=document.createElement('h3');title.textContent=d.name;card.append(title,line(d.kind==='households'?'Famiglie aggregate':'Impresa',`Conto separato: ${money(record.cash)}`));
+    if(d.kind==='enterprise')card.append(line('Servizi operativi cumulati',`Pagati ${money(record.operating_paid)} · Ricevuti ${money(record.operating_received)}`));
+    for(const r of state.scenario.resources){const rid=r.id;if(!record.production_produced[rid]&&!record.production_consumed[rid]&&!record.stocks[rid]&&!d.daily_consumption[rid]&&!record.bought[rid]&&!record.sold[rid])continue;card.append(line(r.name,`Scorte ${fmt.format(record.stocks[rid]/1000000)} ${r.unit} · Consumo cumulato ${fmt.format(record.consumed[rid]/1000000)} · Carenza cumulata ${fmt.format(record.unmet[rid]/1000000)} · Produzione ${fmt.format(record.production_produced[rid]/1000000)} · Input produttivi ${fmt.format(record.production_consumed[rid]/1000000)}`));if(d.daily_consumption[rid])card.append(line('Fabbisogno / giorno',`${fmt.format(d.daily_consumption[rid]/1000000)} ${r.unit} · Ultimo consumo ${fmt.format(record.last_consumed[rid]/1000000)}`));}
     $('actor-cards').append(card);
   }
 }
@@ -311,4 +312,15 @@ $('market-form').addEventListener('submit',event=>{event.preventDefault();try{
   clearMarketQuote();enqueue(()=>command(data,'Scambio completato.'));
 }catch(e){clearMarketQuote();message(e.message,true);}});
 
-function renderActorForecast(){if(!projection)return;for(const [aid,p] of Object.entries(projection.actors||{})){const card=document.createElement('p');card.textContent=state.scenario.economic_actors[aid].name+' · consumo previsto: '+state.scenario.resources.filter(r=>p.consumed[r.id]).map(r=>`${fmt.format(p.consumed[r.id]/1000000)} ${r.unit} ${r.name}`).join(', ');$('preview-deltas').append(card);}}
+function renderActorForecast(){
+  if(!projection)return;
+  const quantities=map=>state.scenario.resources.filter(r=>map[r.id]).map(r=>`${fmt.format(map[r.id]/1000000)} ${r.unit} ${r.name}`).join(', ')||'nessuno';
+  for(const [aid,p] of Object.entries(projection.actors||{})){
+    const definition=state.scenario.economic_actors[aid];
+    const province=state.scenario.provinces.find(v=>v.id===definition.province_id);
+    const currency=state.scenario.countries.find(c=>c.id===province.sovereign_country_id).currency_id;
+    const card=document.createElement('p');
+    card.textContent=`${definition.name} · variazione conto prevista: ${fmt.format(p.cash_delta/100)} ${currency} · consumo previsto: ${quantities(p.consumed)} · output previsto: ${quantities(p.production_produced)}`;
+    $('preview-deltas').append(card);
+  }
+}

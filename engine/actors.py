@@ -1,6 +1,7 @@
 """Separate diagnostic agents; no implied state authority over private firms."""
 
-MAPS = ('stocks', 'bought', 'sold', 'paid', 'received', 'consumed', 'unmet', 'last_consumed')
+MAPS = ('stocks', 'bought', 'sold', 'paid', 'received', 'consumed', 'unmet', 'last_consumed',
+        'production_consumed', 'production_produced')
 
 
 def initialize_actors(scenario):
@@ -10,8 +11,28 @@ def initialize_actors(scenario):
         record = {key: resources.copy() for key in MAPS}
         record['stocks'].update(definition['stocks'])
         record['cash'] = definition['cash']
+        record['operating_paid'] = record['operating_received'] = 0
         result[aid] = record
     return result
+
+
+def expected_enterprise_ledger(state):
+    """Reconstruct manufacturing resources and service transfers from batch totals."""
+    from engine.production import units
+    expected = initialize_actors(state['scenario'])
+    recipes = {r['id']: r for r in state['scenario']['recipes']}
+    for pid, lines in state['scenario'].get('enterprise_production', {}).items():
+        for rid, assignment in lines.items():
+            count = state['production']['batches'].get(pid, {}).get(rid, 0)
+            owner = expected[assignment['actor_id']]
+            recipient = expected[assignment['fee_recipient_id']]
+            for direction, field in (('inputs', 'production_consumed'), ('outputs', 'production_produced')):
+                for item in recipes[rid][direction]:
+                    owner[field][item['resource_id']] += count * units(item['amount'])
+            cost = count * assignment['fee_per_batch']
+            owner['operating_paid'] += cost
+            recipient['operating_received'] += cost
+    return expected
 
 
 def consume_day(state):
@@ -37,23 +58,28 @@ def validate_actors(state):
         for key in MAPS:
             if set(record[key]) != set(initial[aid][key]):
                 errors.append(f'actors.{aid}.{key}: resource IDs mismatch')
-        values = [record['cash']] + [v for key in MAPS for v in record[key].values()]
+        values = [record['cash'], record['operating_paid'], record['operating_received']] + [v for key in MAPS for v in record[key].values()]
         if any(type(v) is not int or v < 0 for v in values):
             errors.append(f'actors.{aid}: nonnegative integer balances required')
     if errors:
         return errors
+    enterprise = expected_enterprise_ledger(state)
     days = state['clock']['days_elapsed']
     for aid, record in actual.items():
         definition = state['scenario']['economic_actors'][aid]
         goods = state['scenario'].get('local_market', {}).get('venues', {}).get(definition['province_id'], {}).get('goods', {})
-        if record['cash'] != initial[aid]['cash'] - sum(record['paid'].values()) + sum(record['received'].values()):
+        for field in ('production_consumed', 'production_produced', 'operating_paid', 'operating_received'):
+            if record[field] != enterprise[aid][field]:
+                errors.append(f'actors.{aid}.{field}: manufacturing ledger mismatch')
+        if record['cash'] != (initial[aid]['cash'] - sum(record['paid'].values()) + sum(record['received'].values())
+                              - record['operating_paid'] + record['operating_received']):
             errors.append(f'actors.{aid}: cash ledger mismatch')
         for rid, opening in initial[aid]['stocks'].items():
             bought, sold = record['bought'][rid], record['sold'][rid]
             paid, received = record['paid'][rid], record['received'][rid]
             consumed, unmet, last = record['consumed'][rid], record['unmet'][rid], record['last_consumed'][rid]
             need = definition['daily_consumption'].get(rid, 0)
-            if (record['stocks'][rid] != opening + bought - sold - consumed
+            if (record['stocks'][rid] != opening + bought - sold - consumed + record['production_produced'][rid] - record['production_consumed'][rid]
                     or consumed + unmet != days * need or last > min(need, consumed)
                     or (days == 0 and last)):
                 errors.append(f'actors.{aid}.{rid}: stock/consumption ledger mismatch')
