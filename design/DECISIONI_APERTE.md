@@ -134,3 +134,9 @@ Disponibile il [primo mercato locale](specs/LOCAL_MARKET.md): prezzi fissi, rise
 ### Revoca del premier confermata e implementata
 
 Decisione esplicita dell’utente: **revoca libera e gratuita del sovrano**, con **sfiducia rimandata al sistema parlamentare**. [Ciclo sovrano](specs/PREMIER_CYCLE.md) con revoca/vacanza, nuova nomina e sostituzione contestuale, nessun costo o voto. Registro degli atti e previsioni pure; niente rollback dei ministeri o delle loro decisioni e nessun bypass del costo di annullamento economico. Il precedente limite funzionale al primo incarico è superato. Restano aperte coalizioni, durata e procedura/soglie di sfiducia: nessuna è dedotta dalla libertà di revoca. Prossimo passo: primo Parlamento sintetico con partiti e seggi espliciti, senza fiducia preventiva sulla nomina del premier.
+
+### Prima rappresentanza parlamentare implementata
+
+[Parlamento sintetico](specs/PARLIAMENT.md): dati espliciti di camere/partiti/seggi, report puro e pannello, stato24/scenario19. La fixture ha tre partiti fittizi45/35/20 su100: contenuto di prova, non numero/tipo di partiti costituzionalmente imposto. Conteggi aritmetici non definiscono quorum, sostegno, fiducia o obbligo di coalizione. Nessun effetto su nomine/revoca gratuite, competenze sovrane, economia o regimi esteri.
+
+Restano aperti **numero/tipo dei partiti nel mondo di gioco, affiliazioni, elezioni/legislatura, attori e regole degli accordi di coalizione, procedura e conseguenze della sfiducia**. La nomina iniziale non richiede fiducia preventiva e la revoca sovrana resta libera/gratuita. Prossimo passo consigliato: definire e implementare sostegno politico e coalizioni esplicite, senza scambiarli per autorizzazioni parlamentari alla nomina o introdurre sfiducia automatica.

@@ -97,3 +97,7 @@ Checkpoint/export conservano composizione e atti, non le bozze. Importazione/rip
 Test engine/HTTP di revoca, vacanza, nuova nomina, rinomina, sostituzione atomica, capitale zero e cumulo, autorità propria/estera, candidati/tipi/transizioni/date invalidi, duplicati, fingerprint cambiati o superati, assenza di effetti economici e di bypass del costo di annullamento, report, compattazione, checkpoint/realtime e ripresa 3650 giorni. Browser 390/1440 su verifica pura, scarto, invalidazione locale/remota, conferme, storico, conservazione dei conti e slot v23.
 
 Prossimo passo consigliato: primo **Parlamento sintetico con partiti e seggi espliciti**, distinguendo rappresentanza e coalizioni dalla nomina libera del premier. La sfiducia potrà essere integrata nel relativo sistema dopo averne definite soglie e procedura; non è introdotta automaticamente da maggioranze o perdite di seggi.
+
+## Aggiornamento: prima rappresentanza parlamentare
+
+Il [contratto del Parlamento](PARLIAMENT.md) porta la fixture corrente a scenario19 e lo stato/slot a24, con partiti e seggi espliciti e report puro. Le regole del ciclo sovrano restano invariate: nomina/revoca libere e gratuite, nessun requisito di maggioranza. Le precedenti indicazioni di versione in questo documento descrivono il relativo incremento. Il Parlamento non deduce coalizioni, fiducia o sfiducia dalla rappresentanza; non cambia risorse o regimi esteri.
