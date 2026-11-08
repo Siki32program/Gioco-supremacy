@@ -119,6 +119,10 @@ Scenario v20 `diagnostic-coalition.json`, stato/slot v25, motore `coalition-1`: 
 
 Il sovrano propone, i partiti rispondono deterministicamente con motivazioni, ultima proposta/ultimo accordo sono persistiti. Nessun voto di fiducia, politica applicata o bonus economico. Il sostegno riguarda lo specifico incarico, non passa automaticamente al successore. Vecchi JSON intatti e nessuna migrazione implicita dei vecchi stati. [Contratto](../design/specs/COALITIONS.md).
 
-## Criteri di attuazione (corrente)
+## Criteri di attuazione (incremento v26)
 
 Scenario v21 `diagnostic-commitments.json`, stato/slot v26 `commitments-1`: aggiunge a v20 solo `coalition_commitments`, preservando dati economici, persone, incarichi, seggi e condizioni di adesione. Per ogni topic/opzione un criterio di impostazione operativa o distribuzione reale, con intervallo/grace espliciti. Nessun automatismo economico o sfiducia. Avviso, possibile recupero, poi ritiro alla verifica negativa dopo il termine. Baseline e reazioni persistite; vecchi JSON intatti, nessuna migrazione implicita dei vecchi stati. [Contratto](../design/specs/COMMITMENTS.md).
+
+## Rendiconto osservato (corrente)
+
+Nessuna nuova versione di scenario o dato economico: `diagnostic-commitments.json` resta v21. Stato/slot v27 `delivery-audit-1` aggiunge osservazioni delle distribuzioni, contatori per contratto e finestre diagnostiche per gli impegni. Nessun parametro, politica o risposta dei partiti viene cambiato. Snapshot al punto di servizio e riconciliazione con ledger reali, non attribuzione retroattiva di colpe. Vecchi JSON intatti, nessuna migrazione implicita dei payload precedenti. [Contratto](../design/specs/DELIVERY_AUDIT.md).

@@ -1,5 +1,6 @@
 """Observed commitments, warnings and withdrawal; never a confidence vote."""
 from copy import deepcopy
+from engine.delivery_audit import outcome_baseline, outcome_explanation, validate_window, validate_outcome_baseline
 
 
 def definition(scenario):
@@ -57,6 +58,7 @@ def initialize_monitoring(state, cid):
     state['coalition']['monitoring'][cid] = {
         'agreement_id': agreement['id'], 'start_day': agreement['day'], 'last_review_day': agreement['day'],
         'baselines': {tid: _quantity(state, c) for tid, c in criteria.items() if c['kind'] == 'distribution'},
+        'diagnostic_baselines': {tid: outcome_baseline(state, c) for tid, c in criteria.items() if c['kind'] == 'distribution'},
         'parties': {pid: {'status': 'supporting', 'warning_day': None, 'withdrawn_day': None, 'checks': {}}
                     for pid, d in decisions.items() if d['accepted']}}
 
@@ -78,6 +80,7 @@ def review_commitments_day(state):
         criteria = _criteria(state, cid, agreement)
         checks = {}
         for tid, c in criteria.items():
+            explanation = None
             if c['kind'] == 'policy':
                 actual = state['public_controls'][c['domain']][c['plan_id']]['enabled']
                 required = c['enabled']
@@ -86,8 +89,10 @@ def review_commitments_day(state):
                 actual = _quantity(state, c) - monitor['baselines'][tid]
                 required = c['minimum']
                 met = actual >= required
+                explanation = outcome_explanation(state, c, monitor['diagnostic_baselines'][tid], monitor['last_review_day']+1, day)
                 monitor['baselines'][tid] = _quantity(state, c)
-            checks[tid] = {'kind': c['kind'], 'actual': actual, 'required': required, 'met': met}
+                monitor['diagnostic_baselines'][tid] = outcome_baseline(state, c)
+            checks[tid] = {'kind': c['kind'], 'actual': actual, 'required': required, 'met': met, 'explanation': explanation}
         for pid, party in monitor['parties'].items():
             topics = state['scenario']['coalition_rules'][cid]['parties'][pid]['requirements']
             party['checks'] = {tid: deepcopy(checks[tid]) for tid in topics}
@@ -146,6 +151,14 @@ def validate_commitments(state):
         for tid, value in monitor['baselines'].items():
             if tid in outcomes and (type(value) is not int or value > _quantity(state, criteria[tid])):
                 errors.append('commitments: invalid cumulative baseline')
+        if set(monitor['diagnostic_baselines']) != outcomes:
+            errors.append('commitments: exact diagnostic baselines required')
+        for tid, baseline in monitor['diagnostic_baselines'].items():
+            if tid not in outcomes:
+                continue
+            errors.extend(validate_outcome_baseline(state, criteria[tid], baseline, monitor['last_review_day']))
+            if sum(values['delivered'] for values in baseline.values()) != monitor['baselines'].get(tid):
+                errors.append('commitments: diagnostics baseline not reconciled')
         observed_topics = {}
         for pid, party in monitor['parties'].items():
             if pid not in accepted:
@@ -159,6 +172,10 @@ def validate_commitments(state):
                     errors.append('commitments: unknown check topic')
                     continue
                 c = criteria[tid]
+                if c['kind'] == 'distribution':
+                    errors.extend(validate_window(state, c, check['explanation'], monitor['last_review_day']-rules['review_interval_days']+1, monitor['last_review_day'], check['actual']))
+                elif check['explanation'] is not None:
+                    errors.append('commitments: outcome explanation attached to policy check')
                 if tid in observed_topics and observed_topics[tid] != check:
                     errors.append('commitments: conflicting observations of same topic')
                 observed_topics[tid] = check

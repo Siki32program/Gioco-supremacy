@@ -161,3 +161,7 @@ Il [contratto degli accordi](COALITIONS.md) introduce scenario20/stato e slot25:
 ## Aggiornamento: attuazione e reazioni
 
 Il [contratto degli impegni](COMMITMENTS.md) introduce scenario21/stato e slot26. L’utente ha scelto criteri espliciti per impegno e avviso seguito da possibile ritiro: sono ora osservate impostazioni operative e distribuzioni reali, senza attuazione automatica delle politiche, sfiducia o caduta del premier. Le precedenti versioni/indicazioni che non esistessero reazioni descrivono il relativo incremento. Credibilità, penalità e regole costituzionali restano aperte.
+
+## Aggiornamento: rendiconto osservato
+
+Il [contratto del rendiconto](DELIVERY_AUDIT.md) porta stato/slot a27 senza cambiare lo scenario21. Osservazioni al punto di servizio e finestre congelate spiegano gli scostamenti degli impegni di distribuzione, senza ricostruzioni dal saldo finale, attribuzioni automatiche di responsabilità o cambi alle reazioni già concordate. Le indicazioni di versione precedenti descrivono il relativo incremento.

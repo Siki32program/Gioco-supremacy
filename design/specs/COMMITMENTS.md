@@ -81,3 +81,7 @@ L'interfaccia mostra criteri/soglie/tempi prima della firma, esiti osservato/ric
 11 test engine e4 HTTP nuovi sui571 precedenti (aggiornata una sola aspettativa di reset per il nuovo campo). Avviso→ritiro, tolleranza non multipla dell'intervallo, recupero, risultati successivi alla firma, conservazione di tutti i campi economici/istituzionali, patto nuovo/rifiuto, premier sostituito, realtime/checkpoint/ripresa3650, riferimenti/tipi/soglie/calendari/esiti fabbricati e comandi abusivi. Chromium390/1440 su criteri prima della firma, verifica pura, avviso7giorni, ritiro14giorni senza caduta/costi, slot26/ripristino e sospensione dopo cambio premier.
 
 Prossimo passo consigliato: **rendiconto dell'attuazione con cause degli scostamenti**, distinguendo scelte ministeriali, carenza di fondi/scorte e assenza di bisogno. Prima di reputazione, penalità di rottura o sfiducia, chiarire separatamente le loro regole: non dedurle dal semplice ritiro del sostegno.
+
+## Aggiornamento: rendiconto osservato
+
+Il [contratto del rendiconto](DELIVERY_AUDIT.md) porta stato/slot a27 senza cambiare lo scenario21. Osservazioni al punto di servizio e finestre congelate spiegano gli scostamenti degli impegni di distribuzione, senza ricostruzioni dal saldo finale, attribuzioni automatiche di responsabilità o cambi alle reazioni già concordate. Le indicazioni di versione precedenti descrivono il relativo incremento.

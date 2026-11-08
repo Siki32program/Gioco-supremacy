@@ -18,6 +18,7 @@ from engine.cabinet import initialize_cabinet, validate_cabinet
 from engine.politics import initialize_politics, validate_politics, review_ministers_day
 from engine.public_controls import initialize_public_controls, validate_public_controls
 from engine.public_freight import initialize_public_freight, dispatch_public_day, deliver_public_day, validate_public_freight
+from engine.delivery_audit import initialize_delivery_audit, validate_delivery_audit
 from engine.distribution import initialize_distributions, distribute_day, validate_distributions
 from engine.ministries import initialize_ministries, procure_day, validate_ministries
 from engine.fiscal import initialize_treasury, collect_production_taxes, validate_fiscal
@@ -32,7 +33,7 @@ from engine.transport import initialize_transport, deliver_day, validate_transpo
 DAY_UNITS = 45000
 UNITS_PER_MS = {1: 10, 2: 18, 3: 45}  # 4500, 2500, 1000 ms per game day
 UINT32_MAX = 2**32 - 1
-STATE_SCHEMA = ROOT / 'data/schema/engine-state-v26.schema.json'
+STATE_SCHEMA = ROOT / 'data/schema/engine-state-v27.schema.json'
 
 
 def _integer(value, name, minimum=0, maximum=None):
@@ -74,6 +75,9 @@ def validate_state(state):
         errors.append('clock.days_elapsed: date outside supported calendar')
     if state['rng']['draws'] == 0 and state['rng']['state'] != state['rng']['initial_seed']:
         errors.append('rng.state: must equal seed before first draw')
+    audit_errors = validate_delivery_audit(state)
+    if audit_errors:
+        return errors + audit_errors
     errors.extend(validate_prime_minister(state))
     errors.extend(validate_parliament(state))
     errors.extend(validate_coalition(state))
@@ -116,13 +120,14 @@ def create_state(scenario, player_country_id, seed=1):
     if scenario['schema_version'] not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21):
         raise ValueError('Engine requires scenario v2 through v21 with explicit domains')
     state = {
-        'schema_version': 26,
-        'engine_version': 'commitments-1',
+        'schema_version': 27,
+        'engine_version': 'delivery-audit-1',
         'actors': initialize_actors(scenario),
         'market': initialize_market(scenario),
         'treasury': initialize_treasury(scenario),
         'ministries': initialize_ministries(scenario),
         'distributions': initialize_distributions(scenario),
+        'delivery_audit': initialize_delivery_audit(scenario),
         'public_freight': initialize_public_freight(),
         'public_controls': initialize_public_controls(scenario),
         'politics': initialize_politics(scenario),
