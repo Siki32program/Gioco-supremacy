@@ -10,7 +10,8 @@ Il progetto contiene documentazione di design, contratti dati validati e un moto
 
 - [Design corrente v0.3](design/GDD.md): decisioni, proposte, questioni aperte e roadmap.
 - [Specifiche di governo e campagna](design/specs/GOVERNO_E_CAMPAGNA.md): poteri, flussi, contratti di stato e casi di accettazione (non implementati).
-- [Verifica degli impegni e ritiro del sostegno](design/specs/COMMITMENTS.md): criteri operativi/risultati, avvisi e tempo per correggere; scenario corrente v21 e stato/slot v26.
+- [Rendiconto osservato delle consegne](design/specs/DELIVERY_AUDIT.md): bisogno, scorte, lotti, attività, budget e liquidità; scenario corrente invariato v21 e stato/slot v27.
+- [Verifica degli impegni e ritiro del sostegno](design/specs/COMMITMENTS.md): criteri operativi/risultati, avvisi e tempo per correggere; scenario del relativo incremento v21 e stato/slot v26.
 - [Proposte e accordi di coalizione](design/specs/COALITIONS.md): il sovrano propone, i partiti rispondono secondo condizioni esplicite; scenario del relativo incremento v20 e stato/slot v25.
 - [Prima rappresentanza parlamentare](design/specs/PARLIAMENT.md): partiti e seggi espliciti, conteggi senza fiducia o coalizioni automatiche; scenario del relativo incremento v19 e stato/slot v24.
 - [Ciclo sovrano del premier](design/specs/PREMIER_CYCLE.md): nomina, revoca libera e sostituzione gratuita; scenario del relativo incremento v18 e stato v23, sfiducia rimandata al Parlamento.
@@ -96,7 +97,7 @@ Dopo aver installato `requirements-dev.txt`:
 .venv/bin/python -m engine.demo --days 3650 --seed 42
 ```
 
-La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; include un primo ciclo politico ministeriale nella fixture v15, ma non un governo parlamentare completo o la guerra.** Lo stato è ora v26: i checkpoint v1–v25 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
+La demo avanza ogni giornata, trasforma gli input disponibili in output e verifica che salvare/caricare conservi scorte, contabilità, progresso temporale e sequenza casuale. Usa un file temporaneo e non lascia salvataggi nella repository. **Include un mercato locale diagnostico a prezzi legati alle scorte; include un primo ciclo politico ministeriale nella fixture v15, ma non un governo parlamentare completo o la guerra.** Lo stato è ora v27: i checkpoint v1–v26 vengono rifiutati esplicitamente, senza conversioni silenziose. La persistenza headless è locale su file; il pannello offre uno slot manuale nel browser. Autosalvataggio e migrazioni non sono ancora implementati. I default tecnici 1x/2x/3x sono 4500/2500/1000 ms per giorno, all'interno degli intervalli di design.
 
 ## Osservatorio nel browser
 
@@ -114,7 +115,7 @@ La sezione **Logistica interna** legge le tratte da `data/scenarios/diagnostic-p
 
 Il motore non assegna più automaticamente una capacità o una durata alle adiacenze: una tratta deve essere configurata e ammettere la risorsa. Non è ancora commercio internazionale e non comporta prezzi o pagamenti. Le merci vengono addebitate subito e accreditate una sola volta, prima della produzione nel giorno di arrivo.
 
-Lo slot browser usa la versione v26; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate, v8 con contratti di lavoro espliciti, v9 con piani di acquisto delle famiglie, v10 con scambi autonomi delle imprese, v11 con imposte alla fonte e tesoreria separata, v12 con budget/forniture pubbliche, v13 con distribuzione locale delle riserve v14 con trasporti pubblici finanziati v15 con decisioni autonome dei ministri e capitale politico v16 con nomine sovrane e titolari dei portafogli v17 con programmi economici distinti dei candidati v18 con il primo incarico del Presidente del Consiglio v19 con partiti e rappresentanza parlamentare espliciti v20 con condizioni di adesione agli accordi e v21 con criteri di attuazione e reazioni dei partiti. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
+Lo slot browser usa la versione v27; checkpoint precedenti non migrati automaticamente. La fixture v1 resta invariata per la validazione storica dei contratti, ma il motore accetta scenari v2 senza fonti, v3 con giacimenti espliciti, v4 con mercati locali a prezzi fissi, v5 con curve di prezzo sulle scorte, v6 con soggetti economici espliciti, v7 con linee manifatturiere assegnate, v8 con contratti di lavoro espliciti, v9 con piani di acquisto delle famiglie, v10 con scambi autonomi delle imprese, v11 con imposte alla fonte e tesoreria separata, v12 con budget/forniture pubbliche, v13 con distribuzione locale delle riserve v14 con trasporti pubblici finanziati v15 con decisioni autonome dei ministri e capitale politico v16 con nomine sovrane e titolari dei portafogli v17 con programmi economici distinti dei candidati v18 con il primo incarico del Presidente del Consiglio v19 con partiti e rappresentanza parlamentare espliciti v20 con condizioni di adesione agli accordi e v21 con criteri di attuazione e reazioni dei partiti. Dettagli nel [contratto aggiornato](design/specs/CONFIGURABLE_LOGISTICS.md).
 
 ## Approvvigionamento primario
 
@@ -128,11 +129,11 @@ Il pannello **Direttive** consente di sospendere/riprendere le linee e impostare
 
 La fixture corrente del pannello `diagnostic-commitments.json` mantiene una macinazione intensiva che compete con quella ordinaria per i cinque lotti/giorno del mulino: più farina per lotto, ma più energia consumata. Le fixture precedenti restano immutate.
 
-**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v26, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
+**Calcola prossima giornata** mostra lotti e variazioni di scorte, incluse le consegne, senza modificare tempo, risorse o RNG. Usa solo le impostazioni già applicate; cambiamenti successivi invalidano l'anteprima. Stato e slot browser v27, senza migrazione automatica dei vecchi checkpoint. [Specifiche e limiti](design/specs/PRODUCTION_DIRECTIVES.md).
 
 ## Primo mercato locale
 
-La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento gratuito del mercato o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente del pannello scenario v21 e stato v26; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
+La sezione **Mercato** permette acquisti e vendite nella provincia selezionata, con scorte e liquidità finite, prezzi espliciti legati alle scorte e preventivo integrato esatto al centesimo. Nessun credito, rifornimento gratuito del mercato o arrotondamento nascosto. Il conto è diagnostico, non ancora un bilancio pubblico. Fixture corrente del pannello scenario v21 e stato v27; i contratti precedenti rimangono disponibili. [Contratto corrente delle curve di prezzo](design/specs/LOCAL_PRICE_CURVES.md), con [contabilità e limiti di base](design/specs/LOCAL_MARKET.md).
 
 ### Come provare scarsità ed eccedenza
 
@@ -262,7 +263,7 @@ Gli impegni sono dichiarazioni politiche: **nessuna politica economica applicata
 python -m engine.demo --scenario data/scenarios/diagnostic-coalition.json --days 3650 --seed 42
 ```
 
-### Attuazione degli impegni e reazione dei partiti (corrente)
+### Attuazione degli impegni e reazione dei partiti (incremento v26)
 
 `python -m web.server` apre `diagnostic-commitments.json` (**scenario v21, stato/slot v26**). Come scelto dall’utente, ogni impegno ha un criterio esplicito di politica operativa o risultato reale. Nel primo laboratorio: attività dei piani e quantità di aiuti realmente distribuite, con soglie e tempi visibili prima della firma. Nessuna politica viene applicata automaticamente.
 
@@ -273,3 +274,11 @@ La fixture usa7 giorni fra verifiche e7 giorni dopo l’avviso: parametri config
 ```bash
 python -m engine.demo --scenario data/scenarios/diagnostic-commitments.json --days 3650 --seed 42
 ```
+
+### Rendiconto osservato delle consegne (corrente)
+
+Il pannello mantiene `diagnostic-commitments.json` (**scenario v21 invariato, stato/slot v27**, motore `delivery-audit-1`). Durante ogni distribuzione registra bisogno residuo, scorte, attività e fondi disponibili, non ricostruisce le cause dai saldi finali. Distingue limite giornaliero, riserve/scorte, lotti, disattivazione, budget e liquidità; conta anche i giorni senza bisogno residuo.
+
+Il rendiconto è **per contratto e con ripartizione ordinata**, non una stima controfattuale o una colpa attribuita al ministro. Vincoli diversi possono coesistere; togliere il primo non garantisce il risultato. I risultati degli impegni mostrano la finestra esatta della verifica, congelata anche se il rapporto generale viene aggiornato ai giorni successivi.
+
+`GET /api/delivery-audit` e pannello sono letture pure. Nessun effetto su economia, politiche, avvisi, ritiri o poteri sovrani. Checkpoint conservano fotografie, contatori e baseline; scenari senza distribuzione non ricevono cause inventate. Vecchi JSON intatti e nessuna migrazione implicita dei vecchi stati. [Contratto e limiti](design/specs/DELIVERY_AUDIT.md).

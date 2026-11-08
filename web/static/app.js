@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 6});
-const SLOT = 'regno-mondiale.diagnostic.checkpoint.v26';
+const SLOT = 'regno-mondiale.diagnostic.checkpoint.v27';
 let state, selected = 'ALBA_NORD', queue = Promise.resolve(), tickBusy = false;
 let last = performance.now(), connected = false;
 let projection=null, projectionBasis='', directiveBasis='';
@@ -76,6 +76,7 @@ function render() {
   renderPremier();
   renderParliament();
   renderCoalition();
+  renderDeliveryAudit();
   renderAppointments();
   renderMinisters();
   renderPublicControls();
@@ -802,7 +803,16 @@ function renderCoalition(){
     box.append(line('Ultima verifica',`Giorno ${monitor.last_review_day}; prossimo controllo ${actual.agreement?.current_premier?monitor.last_review_day+commitments.review_interval_days:'sospeso: incarico terminato'}`));
     for(const [pid,p] of Object.entries(monitor.parties)){
       box.append(line(parties[pid].name,`${({supporting:'Sostiene',warned:'Avviso: sostiene ancora',withdrawn:'Sostegno ritirato'})[p.status]}${p.warning_day!==null?` · avviso al giorno ${p.warning_day}, termine ${p.warning_day+commitments.grace_days}`:''}${p.withdrawn_day!==null?` · ritiro al giorno ${p.withdrawn_day}`:''}`));
-      for(const [tid,c] of Object.entries(p.checks))box.append(line(rules.topics[tid].label,`${c.met?'Rispettato':'Non rispettato'} · osservato ${c.actual}, richiesto ${c.required} (${c.kind==='policy'?'impostazione alla verifica':'consegne effettive nel periodo'})`));
+      for(const [tid,c] of Object.entries(p.checks)){
+        box.append(line(rules.topics[tid].label,`${c.met?'Rispettato':'Non rispettato'} · osservato ${c.actual}, richiesto ${c.required} (${c.kind==='policy'?'impostazione alla verifica':'consegne effettive nel periodo'})`));
+        if(c.explanation){
+          const rid=commitments.criteria[tid][actual.agreement.record.terms[tid]].resource_id;
+          const section=document.createElement('section');section.className='deposit-card';section.dataset.commitmentEvidence=tid;
+          const h=document.createElement('h4');h.textContent=`Osservazioni nel periodo ${c.explanation.start_day}–${c.explanation.end_day}`;section.append(h);
+          for(const [did,record] of Object.entries(c.explanation.deliveries))appendDeliveryEvidence(section,record,rid,did);
+          box.append(section);
+        }
+      }
     }
   }
   if(coalitionFresh()){
@@ -830,3 +840,29 @@ function coalitionClientReport(cid){
   return {proposal:describe(state.coalition.proposals[cid]),agreement,current_support_seats};
 }
 action('coalition-discard',async()=>{coalitionDraft={parties:[],terms:{}};coalitionProjection=null;renderCoalition();});
+
+
+function appendDeliveryEvidence(box,record,rid,name){
+  const unit=state.scenario.resources.find(r=>r.id===rid).unit;
+  const amount=n=>`${fmt.format(n/state.production.scale)} ${unit}`;
+  box.append(line('Contratto osservato',name),line('Giorni osservati / senza bisogno residuo',`${record.totals.observations} / ${record.totals.no_need_days}`),line('Bisogno residuo osservato per contratto',amount(record.totals.need)),line('Consegne effettive',amount(record.totals.delivered)));
+  const labels={limit:'Limite giornaliero',stock:'Scorte sopra riserva insufficienti',lot:'Arrotondamento ai lotti',disabled:'Piano disattivato',budget:'Budget operativo esaurito',cash:'Liquidità catturata insufficiente'};
+  for(const [key,label] of Object.entries(labels))if(record.totals[key])box.append(line(label,amount(record.totals[key])));
+  if(record.last){const l=record.last;box.append(line('Ultimo contesto osservato',`Giorno ${l.day} · piano ${l.enabled?'attivo':'disattivo'} · bisogno ${amount(l.shortfall)} · scorte lorde ${amount(l.stock)} · budget residuo ${l.budget_remaining} centesimi · liquidità residua catturata ${l.cash_remaining} centesimi`));}
+  else box.append(line('Contesto','Nessuna giornata di distribuzione ancora osservata'));
+}
+function renderDeliveryAudit(){
+  const box=$('delivery-audit-cards');box.replaceChildren();
+  for(const [mid,deliveries] of Object.entries(state.delivery_audit)){
+    const ministry=state.scenario.ministries[mid],country=state.scenario.countries.find(c=>c.id===ministry.country_id);
+    for(const [did,record] of Object.entries(deliveries)){
+      const section=document.createElement('article');section.className='deposit-card';section.dataset.deliveryEvidence=did;
+      const h=document.createElement('h3');h.textContent=`${country.name} · ${mid}`;section.append(h);
+      const rid=state.scenario.public_distribution[mid].deliveries[did].resource_id;
+      appendDeliveryEvidence(section,record,rid,did);box.append(section);
+    }
+  }
+  if(!Object.keys(state.delivery_audit).length)box.textContent='Nessun contratto di distribuzione configurato in questo scenario: nessuna causa inventata.';
+  $('delivery-audit-status').textContent=`Giorno ${state.clock.days_elapsed} · dati osservati, non ricostruiti dal saldo finale. Quantità per contratto, non bisogni unici della popolazione.`;
+}
+action('delivery-audit-refresh',async()=>{const result=await request('/api/delivery-audit');state=result.state;render();message('Rendiconto aggiornato senza simulare giornate o modificare il governo.');});

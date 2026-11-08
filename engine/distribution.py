@@ -1,4 +1,5 @@
 """Local in-kind relief from finite reserves, with funded delivery contracts."""
+from engine.delivery_audit import observe_delivery
 from engine.fiscal import collect_actor_taxes
 from engine.public_controls import ordered_public_plans
 
@@ -31,7 +32,8 @@ def distribute_day(state):
         country = state['scenario']['ministries'][mid]['country_id']
         treasury = state['treasury'][country]
         control = state['public_controls']['distribution'][mid]
-        remaining = min(control['daily_budget'], treasury['cash'])
+        opening_budget, opening_cash = control['daily_budget'], treasury['cash']
+        remaining = min(opening_budget, opening_cash)
         record['last_spent'] = 0
         for did, delivery in sorted(policy['deliveries'].items()):
             ledger = record['deliveries'][did]
@@ -46,6 +48,9 @@ def distribute_day(state):
             if not control['enabled']:
                 available = 0
             quantity, fee = choose_relief(available, delivery['lot_size'], delivery['fee_per_lot'], remaining)
+            observe_delivery(state, mid, did, stock=ministry['stocks'][rid], enabled=control['enabled'],
+                             budget=opening_budget-record['last_spent'], cash=opening_cash-record['last_spent'],
+                             shortfall=shortfall, quantity=quantity, paid=fee)
             if not quantity:
                 continue
             provider = state['actors'][delivery['provider_id']]

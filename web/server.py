@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from engine.core import advance_elapsed, create_state, set_paused, set_speed, step_days
 from engine.market import trade, quote_trade
+from engine.delivery_audit import delivery_audit_report
 from engine.coalition import coalition_report, preview_coalition, propose_coalition
 from engine.parliament import parliament_report
 from engine.premier import appoint_prime_minister, preview_prime_minister, government_report, change_prime_minister, preview_premier_change
@@ -76,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in ('/api/state', '/api/export', '/api/preview', '/api/government', '/api/parliament', '/api/coalition'):
+        if path in ('/api/state', '/api/export', '/api/preview', '/api/government', '/api/parliament', '/api/coalition', '/api/delivery-audit'):
             with self.server.lock:
                 token, session = self.server.session(self.headers.get('Cookie'), self.headers.get('X-Regno-Session'))
                 if path == '/api/preview':
@@ -84,6 +85,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.json_reply(200, {'state': session['state'], 'preview': preview_day(session['state'])}, token)
                     except ValueError as error:
                         self.json_reply(400, {'error': str(error)[:1000]}, token)
+                elif path == '/api/delivery-audit':
+                    self.json_reply(200, {'state': session['state'], 'delivery_audit': delivery_audit_report(session['state'])}, token)
                 elif path == '/api/coalition':
                     self.json_reply(200, {'state': session['state'], 'coalition': coalition_report(session['state'])}, token)
                 elif path == '/api/parliament':
