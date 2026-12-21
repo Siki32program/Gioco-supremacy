@@ -1,0 +1,10 @@
+{
+  "name": "atlante-del-potere",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Atlante del Potere — simulatore geopolitico personale in italiano, gira nel browser senza dipendenze.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/run.js"
+  }
+}

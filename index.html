@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlante del Potere — simulatore geopolitico</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ================= SCHERMATA INIZIALE ================= -->
+<div id="startScreen" class="start-screen">
+  <div class="start-box">
+    <h1>Atlante <span>del Potere</span></h1>
+    <p class="sub">Simulatore geopolitico personale · 2026 · 36 paesi giocabili, un mondo intero</p>
+
+    <div class="start-grid">
+      <div class="start-section">
+        <h3>1. Ruolo</h3>
+        <div class="role-cards">
+          <button class="role-card" data-role="capo" id="roleCapo">
+            <div class="role-ico">🏛️</div>
+            <div class="role-name">Capo di Stato</div>
+            <div class="role-desc">Guida un paese: tasse, leggi, diplomazia, difesa, elezioni.</div>
+          </button>
+          <button class="role-card" data-role="ceo" id="roleCeo">
+            <div class="role-ico">🏢</div>
+            <div class="role-name">Amministratore delegato</div>
+            <div class="role-desc">Guidi un'azienda, fai carriera e puoi candidarti alla guida del paese.</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="start-section" id="pickCountryBox">
+        <h3>2. Paese <small>(per il ruolo di Capo di Stato)</small></h3>
+        <select id="pickCountry" class="select-lg"></select>
+      </div>
+
+      <div class="start-section" id="pickCompanyBox" style="display:none">
+        <h3>2. Azienda <small>(per il ruolo di CEO)</small></h3>
+        <select id="pickCompany" class="select-lg"></select>
+      </div>
+
+      <div class="start-section">
+        <h3>3. Nome del personaggio</h3>
+        <input id="playerName" class="input-lg" type="text" maxlength="40" placeholder="Nome e cognome" autocomplete="off">
+      </div>
+
+      <div class="start-section">
+        <h3>4. Difficoltà <small>(modificabile in partita)</small></h3>
+        <div class="diff-row" id="diffRow">
+          <button class="diff-btn" data-diff="facile">Facile</button>
+          <button class="diff-btn active" data-diff="normale">Normale</button>
+          <button class="diff-btn" data-diff="difficile">Difficile</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="start-actions">
+      <button id="btnStart" class="btn btn-primary btn-xl">Inizia la partita</button>
+      <button id="btnContinue" class="btn btn-ghost" style="display:none">Continua dal salvataggio</button>
+    </div>
+    <div id="saveInfo" class="save-info"></div>
+  </div>
+</div>
+
+<!-- ================= SCHERMATA DI GIOCO ================= -->
+<div id="gameScreen" class="game-screen" style="display:none">
+
+  <header class="topbar">
+    <div class="brand">Atlante <span>del Potere</span></div>
+
+    <div class="time-block">
+      <div class="date" id="topDate">1 gennaio 2026</div>
+      <div class="speed-btns" title="Pausa (0/spazio) · Velocità (1-4)">
+        <button class="spd" data-speed="0" title="Pausa">⏸</button>
+        <button class="spd" data-speed="1" title="Lento">▶</button>
+        <button class="spd" data-speed="2" title="Normale">▶▶</button>
+        <button class="spd" data-speed="3" title="Veloce">▶▶▶</button>
+        <button class="spd" data-speed="4" title="Molto veloce">⏩</button>
+      </div>
+      <button class="btn btn-sm" id="btnMonth" title="Avanza di un mese (M)">+1 mese</button>
+    </div>
+
+    <div class="player-block" id="playerBlock"></div>
+
+    <div class="top-actions">
+      <select id="diffSelect" class="select-sm" title="Difficoltà"></select>
+      <button class="btn btn-sm" id="btnSave">Salva</button>
+      <button class="btn btn-sm" id="btnExport">Esporta</button>
+      <button class="btn btn-sm" id="btnImport">Importa</button>
+      <button class="btn btn-sm" id="btnHelp" title="Come si gioca">?</button>
+      <button class="btn btn-sm btn-danger" id="btnMenu">Menu</button>
+      <input type="file" id="fileImport" accept=".json" style="display:none">
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <!-- MAPPA -->
+    <aside class="map-col">
+      <div class="map-head">
+        <select id="mapMode" class="select-sm">
+          <option value="relazioni">Relazioni con te</option>
+          <option value="potenza">Potenza economica</option>
+          <option value="popolarita">Popolarità</option>
+          <option value="turismo">Turismo</option>
+          <option value="instabilita">Stabilità</option>
+          <option value="ambiente">Ambiente</option>
+        </select>
+        <button class="btn btn-sm" id="btnZoomReset">🌐</button>
+      </div>
+      <div id="mapWrap" class="map-wrap">
+        <svg id="worldMap" viewBox="0 0 1000 420" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mappa del mondo"></svg>
+      </div>
+      <div id="mapLegend" class="map-legend"></div>
+      <div id="countryCard" class="country-card"></div>
+    </aside>
+
+    <!-- AREA PRINCIPALE -->
+    <main class="main-col">
+      <nav class="tabs" id="tabs"></nav>
+      <section class="panel" id="panel"></section>
+    </main>
+
+    <!-- NOTIZIARIO -->
+    <aside class="news-col">
+      <div class="news-head">📰 Notiziario</div>
+      <div id="newsList" class="news-list"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ================= MODALE SCELTA ================= -->
+<div id="choiceModal" class="modal" style="display:none">
+  <div class="modal-box">
+    <div class="modal-tag">Decisione</div>
+    <h2 id="choiceTitle"></h2>
+    <p id="choiceBody"></p>
+    <div id="choiceOptions" class="choice-options"></div>
+  </div>
+</div>
+
+<!-- ================= MODALE INFO ================= -->
+<div id="infoModal" class="modal" style="display:none">
+  <div class="modal-box">
+    <h2 id="infoTitle"></h2>
+    <div id="infoBody"></div>
+    <button class="btn btn-primary" id="infoClose">Chiudi</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" style="display:none"></div>
+
+<script src="data/geo.js"></script>
+<script src="data/countries.js"></script>
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/events.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
