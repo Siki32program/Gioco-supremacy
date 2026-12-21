@@ -21,7 +21,6 @@
     const delta = v - old;
     c.taxes[id] = v;
     c.approval = U.clamp(c.approval - delta * (id === 'patrimonio' ? 1.5 : 0.25) * 2, 3, 95);
-    // aggiorna subito i conti
     refreshBudget(c);
     E.logEvent(state, 'tasse', def.name + ': ' + U.nfmt(old, 1) + '% → ' + U.nfmt(v, 1) + '%.');
     return def.name + ' portata al ' + U.nfmt(v, 1) + '%';
@@ -60,7 +59,6 @@
     c.laws = c.laws || {};
     const active = !c.laws[id];
     if (active) {
-      // approvazione parlamentare: servono i voti
       const votes = parliamentVote(c, law, true);
       if (votes < 50) {
         c.approval = U.clamp(c.approval - 1, 3, 95);
@@ -82,10 +80,8 @@
   }
 
   function parliamentVote(c, law, forIt) {
-    // favorevoli = seggi del partito di governo + parte della coalizione; più popolarità
     const govSupport = c.parties[c.incumbentParty].support;
     let yes = govSupport * 1.35 + (c.approval - 42) * 0.75 + 16;
-    // alcune leggi hanno supporto trasversale o ostilità
     if (law.id === 'sanitaUniv' || law.id === 'istruzioneGratis' || law.id === 'redditoBase') yes += 8;
     if (law.id === 'sorveglianza') yes -= 6;
     if (law.id === 'accordoGlobale') yes -= 4;
@@ -94,12 +90,9 @@
   }
 
   function applyLaw(state, c, law, sign) {
-    // il toggle di una legge è l'inverso del toggle precedente: per quello che non ha "neg",
-    // l'effetto è semplicemente l'opposto di "support".
     const nums = ['growth', 'approval', 'budget', 'debt', 'freedom', 'stability', 'dev', 'inequality', 'prestige', 'green', 'defense'];
     const flags = ['greenPolicy', 'laborFlex', 'workWeek', 'surveillance', 'rearm'];
     const neg = (law.opts && law.opts.neg) ? law.opts.neg : {};
-    // valida che neg contenga solo chiavi note
     Object.keys(neg).forEach(function (k) {
       if (nums.indexOf(k) < 0 && flags.indexOf(k) < 0 && k !== 'pop' && k !== 'removeLaborFlex' && k !== 'removeSurveillance' && k !== 'removeRearm') delete neg[k];
     });
@@ -130,7 +123,6 @@
     if (sign) apply(law.support, 1);
     else if (law.opts && law.opts.neg) apply(neg, 1);
     else apply(law.support, -1);
-    // rimuove i modificatori che non servono più
     c.mods = c.mods.filter(function (m) { return !(m.flag && (!c.laws || !c.laws[law.id])); });
     refreshBudget(c);
   }
@@ -181,6 +173,7 @@
         state.aiCountries[targetId].warWith = c.id;
         c.flags.war = true;
       }
+      if (AP.war) AP.war.startWar(state, c.id, targetId);
       c.approval = U.clamp(c.approval - 5, 3, 95);
       E.logEvent(state, 'guerra', 'Dichiarazione di guerra a ' + t.name + '.');
       news(state, 'Guerra a ' + t.name, 'Le forze armate sono mobilitate. Il conflitto è iniziato.', 'bad');
@@ -188,12 +181,78 @@
     }
     if (action === 'pace') {
       if (!c.army.war) return 'Non sei in guerra.';
-      const en = state.countries[c.army.war.enemyId];
+      const enemyId = c.army.war.enemyId;
+      const en = state.countries[enemyId];
+      if (AP.war) AP.war.closeWarBetween(state, c.id, enemyId);
       if (en) E.endWar(state, c, en, 'stanchezza', null);
-      else { c.army.war = null; c.flags.war = false; }
+      else {
+        if (state.aiCountries[enemyId]) state.aiCountries[enemyId].warWith = null;
+        c.army.war = null; c.flags.war = false;
+      }
       return 'Cessate il fuoco firmato.';
     }
     return 'Azione sconosciuta.';
+  }
+
+  // ============================================================
+  //  DIPLOMAZIA AVANZATA: organizzazioni, trattati, aiuti, pressioni
+  // ============================================================
+  function diploAction(state, action, targetId, arg) {
+    const c = E.getPlayerCountry(state);
+    if (!c || !state.player.inPower) return 'Non sei al potere.';
+    if (AP.orgs) AP.orgs.ensureOrgs(state);
+    if (AP.diplomacy) AP.diplomacy.ensureDiplomacy(state);
+    let out = '';
+    switch (action) {
+      case 'orgJoin': out = AP.orgs.joinOrg(state, c.id, targetId); break;
+      case 'orgLeave': out = AP.orgs.leaveOrg(state, c.id, targetId); break;
+      case 'orgSanction': {
+        const pts = String(targetId || '').split('|');
+        out = AP.orgs.orgSanction(state, pts[0], c.id, pts[1]);
+        break;
+      }
+      case 'orgFound': {
+        const kind = arg && arg.kind ? arg.kind : 'economica';
+        out = AP.orgs.foundOrg(state, c.id, arg && arg.name, kind, arg && arg.members);
+        break;
+      }
+      case 'treaty': out = AP.diplomacy.proposeTreaty(state, c.id, targetId, arg); break;
+      case 'aid': out = AP.diplomacy.sendAid(state, c.id, targetId, arg ? +arg : 0); break;
+      case 'pressure': out = AP.diplomacy.pressure(state, c.id, targetId); break;
+      case 'mediate': {
+        const parts = String(targetId || '').split('|');
+        out = AP.diplomacy.mediate(state, c.id, parts[0], parts[1]);
+        break;
+      }
+      case 'sanctionKind': out = AP.diplomacy.targetedSanction(state, c.id, targetId, arg || 'economica'); break;
+      case 'jointMission': out = AP.diplomacy.jointMission(state, c.id, targetId); break;
+      default: out = 'Azione diplomatica sconosciuta.';
+    }
+    E.logEvent(state, 'diplomazia', out);
+    return out;
+  }
+
+  // Ordini tattici
+  function warAction(state, action, arg) {
+    if (!state.wars || !AP.war) return 'Nessun conflitto attivo.';
+    const p = state.player;
+    if (!p || p.role !== 'capo') return 'Solo il Capo di Stato comanda le truppe.';
+    const own = E.getPlayerCountry(state) || p;
+    const myId = own.id || own.countryId || p.countryId;
+    const w = AP.war.activeFor(state, myId);
+    if (!w) return 'Nessun conflitto attivo per il tuo paese.';
+    const side = w.a === myId ? 'a' : 'b';
+    if (action === 'move') return AP.war.orderMove(state, side, arg.unit, arg.front);
+    if (action === 'reinforce') return AP.war.reinforce(state, side);
+    if (action === 'ceasefire') {
+      const enemy = side === 'a' ? w.b : w.a;
+      const en = state.countries[enemy];
+      if (AP.war) AP.war.closeWarBetween(state, w.a, w.b);
+      if (en) E.endWar(state, own, en, 'stanchezza', null);
+      else { if (state.aiCountries[enemy]) state.aiCountries[enemy].warWith = null; own.army.war = null; own.flags.war = false; }
+      return 'Cessate il fuoco firmato.';
+    }
+    return 'Ordine sconosciuto.';
   }
 
   // ============================================================
@@ -208,16 +267,8 @@
         co.priceLevel = U.clamp(arg, -1, 1);
         return 'Livello di prezzo: ' + (arg > 0.3 ? 'premium' : arg < -0.3 ? 'economico' : 'medio') + '.';
       }
-      case 'rd': {
-        const v = U.clamp(arg, 0, 10);
-        co.rd = v;
-        return 'Budget R&S: ' + U.nfmt(v, 1) + '% del fatturato.';
-      }
-      case 'marketing': {
-        const v = U.clamp(arg, 0, 10);
-        co.marketing = v;
-        return 'Budget marketing: ' + U.nfmt(v, 1) + '% del fatturato.';
-      }
+      case 'rd': { const v = U.clamp(arg, 0, 10); co.rd = v; return 'Budget R&S: ' + U.nfmt(v, 1) + '% del fatturato.'; }
+      case 'marketing': { const v = U.clamp(arg, 0, 10); co.marketing = v; return 'Budget marketing: ' + U.nfmt(v, 1) + '% del fatturato.'; }
       case 'expand': {
         const cost = co.revenue * 0.25;
         if (co.cash < cost) return 'Liquidità insufficiente (servono ' + U.money(cost) + ').';
@@ -237,8 +288,7 @@
       }
       case 'loan': {
         const amount = co.revenue * 0.5;
-        co.cash += amount;
-        co.debt += amount;
+        co.cash += amount; co.debt += amount;
         return 'Nuovo finanziamento: +' + U.money(amount) + ' di liquidità.';
       }
       case 'repay': {
@@ -312,9 +362,7 @@
     const p = state.player;
     if (!p) return '';
     if (p.role === 'capo' && p.inPower) return 'Sei già al potere.';
-    // trova il paese: quello attuale
     const c = state.countries[p.countryId] || E.getPlayerCountry(state) || state.countries[Object.keys(state.countries)[0]];
-    // candidati come leader del partito: popolarità + patrimonio + partito
     const rng = new U.Rng(U.hashStr('run:' + state.seed + ':' + state.day));
     const party = p.partyIdx !== undefined ? p.partyIdx : 0;
     const bonus = Math.min(15, p.wealth * 0.1) + (p.foundation ? p.foundation.influence * 0.2 : 0);
@@ -322,7 +370,6 @@
     if (rng.chance(chance)) {
       if (p.role === 'capo') { p.inPower = true; }
       else {
-        // il CEO diventa capo di Stato del suo paese (lasciando l'azienda)
         if (p.companyId && state.companies[p.companyId]) { state.companies[p.companyId].player = false; state.companies[p.companyId].owner = null; }
         p.role = 'capo'; p.inPower = true; p.companyId = null; p.partyIdx = c.incumbentParty;
         c.parties[c.incumbentParty].support = Math.max(c.parties[c.incumbentParty].support, 35);
@@ -345,7 +392,7 @@
     if (p.role === 'capo' && p.inPower) return 'Da Capo di Stato non puoi guidare un\'azienda: prima lascia il potere.';
     if (!state.companies[companyId]) return 'Azienda inesistente.';
     const co = state.companies[companyId];
-    const price = (co.revenue * 0.5 + co.debt * 0.4) * 1000; // milioni di $
+    const price = (co.revenue * 0.5 + co.debt * 0.4) * 1000;
     if (p.wealth < price) return 'Serve un patrimonio di ' + U.money(price) + '.';
     p.wealth -= price;
     if (p.companyId && state.companies[p.companyId]) { state.companies[p.companyId].player = false; state.companies[p.companyId].owner = null; }
@@ -357,5 +404,5 @@
     return 'Hai acquisito ' + co.name + '.';
   }
 
-  AP.actions = { setTax, setSpending, toggleLaw, setDifficulty, diplomacy, ceoAction, buyLuxury, sellLuxury, runForOffice, acquireCompany, refreshBudget, parliamentVote, LUXURY };
+  AP.actions = { setTax, setSpending, toggleLaw, setDifficulty, diplomacy, diploAction, warAction, ceoAction, buyLuxury, sellLuxury, runForOffice, acquireCompany, refreshBudget, parliamentVote, LUXURY };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -299,6 +299,10 @@
       tabs = [['panoramica', 'Panoramica'], ['azienda', 'Azienda'], ['mercato', 'Mercato'], ['carriera', 'Carriera'], ['patrimonio', 'Patrimonio'], ['paesi', 'Paesi'], ['classifica', 'Classifiche']];
       if (ui.tab === 'economia' || ui.tab === 'tasse' || ui.tab === 'leggi' || ui.tab === 'societa' || ui.tab === 'esteri' || ui.tab === 'difesa' || ui.tab === 'turismo') ui.tab = 'panoramica';
     }
+    if (AP.uiExt && AP.uiExt.tabs && AP.uiExt.tabs[p.role]) {
+      const ext = AP.uiExt.tabs[p.role](state, p);
+      if (Array.isArray(ext) && ext.length) tabs = ext;
+    }
     $('tabs').innerHTML = tabs.map(function (t) {
       return '<button class="tab' + (ui.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('');
@@ -315,6 +319,7 @@
   function renderCapo(el) {
     const c = E.getPlayerCountry(state);
     if (!c) { el.innerHTML = '<div class="card">Nessun paese.</div>'; return; }
+    if (AP.uiExt && AP.uiExt.capo && AP.uiExt.capo[ui.tab]) { el.innerHTML = AP.uiExt.capo[ui.tab](c, state); bindPanel(); return; }
     switch (ui.tab) {
       case 'panoramica': el.innerHTML = capoPanoramica(c); break;
       case 'economia': el.innerHTML = capoEconomia(c); break;
@@ -768,6 +773,7 @@
   // ============================================================
   function bindPanel() {
     const el = $('panel');
+    if (AP.uiExt && AP.uiExt.bind) AP.uiExt.bind(el, state);
     el.querySelectorAll('[data-tax]').forEach(function (r) {
       r.addEventListener('input', function () { const lab = r.parentNode.querySelector('.r-val'); if (lab) lab.textContent = U.nfmt(+r.value, 1) + '%'; });
       r.addEventListener('change', function () {
@@ -833,6 +839,19 @@
 
   // delegazione per le azioni diplomatiche nella scheda paese
   document.addEventListener('click', function (e) {
+    const dl = e.target.closest ? e.target.closest('[data-diplo]') : null;
+    if (dl && AP.actions.diploAction) {
+      const arg = dl.dataset.arg || (dl.dataset.kind || undefined);
+      const msg = A.diploAction(state, dl.dataset.diplo, dl.dataset.id || dl.dataset.org || null, arg);
+      renderAll(); toast(msg);
+      return;
+    }
+    const wb = e.target.closest ? e.target.closest('[data-waract]') : null;
+    if (wb && AP.actions.warAction) {
+      const msg = A.warAction(state, wb.dataset.waract, { unit: +wb.dataset.unit, front: +wb.dataset.front });
+      renderAll(); toast(msg);
+      return;
+    }
     const b = e.target.closest ? e.target.closest('[data-dip]') : null;
     if (b) {
       const msg = A.diplomacy(state, b.dataset.dip, b.dataset.id);
@@ -965,6 +984,10 @@
       const sv = loadSave();
       if (!sv) { toast('Nessun salvataggio trovato.'); return; }
       state = sv;
+      // compatibilità con salvataggi della versione precedente
+      if (AP.orgs) AP.orgs.ensureOrgs(state);
+      if (AP.diplomacy) AP.diplomacy.ensureDiplomacy(state);
+      if (AP.war) AP.war.ensureWar(state);
       if (AP.events) AP.events.setState(state);
     } else {
       const opts = { role: ui.role, difficulty: ui.diff, name: ui.name, seed: (Date.now() % 1000000000) };
@@ -1089,9 +1112,17 @@
       '<p><b>Amministratore delegato.</b> Guidi un\'azienda: prezzi, ricerca, marketing, espansione, finanziamenti. Puoi anche acquisire altre aziende, comprare beni di lusso, creare una fondazione e candidarti alla guida del paese.</p>' +
       '<p><b>Tempo.</b> Il tempo scorre solo quando premi ▶ (spazio per pausa/riprendi, 1-4 velocità, M per avanzare di un mese). Puoi anche restare in pausa: nulla si muove.</p>' +
       '<p><b>Mappa.</b> Trascina per spostarti, rotella per lo zoom. Clicca un paese per vederne i dati e agire (migliorare relazioni, ostilità, embargo, guerra). Il menu a tendina sopra la mappa cambia la colorazione.</p>' +
+      '<p><b>Diplomazia e organizzazioni.</b> Nella scheda Diplomazia firmi trattati (alleanza, patto commerciale, ricerca, energia, missione di pace), invii aiuti, pressioni, sanzioni e mediazioni. Nella scheda Organizzazioni entri o esci da ONU, UE, NATO, BRICS, OPEC+, ASEAN, Mercosur, Unione Eurasiatica e Patto Pacifico, proponi sanzioni collettive o fondi una nuova organizzazione. Nella scheda Difesa comandi i fronti della guerra tattica.</p>' +
       '<p><b>Perché cambiano i numeri.</b> Nelle schede trovi sempre delle spiegazioni: la crescita dipende da investimenti, tasse, debito, energia; la popolarità da inflazione, disoccupazione e spesa sociale; la stabilità da popolarità, occupazione e ordine pubblico.</p>' +
       '<p><b>Salvataggio.</b> Automatico nel browser a ogni pausa/avanzamento. Puoi anche esportare un file JSON e reimportarlo.</p>');
   }
+
+  // API per estensioni (js/ui2.js)
+  AP.uiInternal = {
+    getState: function () { return state; }, ui: ui, renderAll: renderAll, toast: toast, info: info,
+    esc: esc, bar: bar, toneOf: toneOf, chartSvg: chartSvg, companyListHtml: companyListHtml,
+    patrimonioComune: patrimonioComune, classificaComune: classificaComune, refreshNews: renderNews
+  };
 
   window.addEventListener('DOMContentLoaded', function () {
     fillStart();

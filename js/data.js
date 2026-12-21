@@ -141,14 +141,56 @@
     { id: 'P5', name: 'Voce popolare', short: 'VP', pos: 'populista', color: '#e0aaff' }
   ];
 
+  // ---- Organizzazioni internazionali ----
+  // kind: militare | economica | politica | energetica | commerciale
+  // members: array di id (anche paesi IA). maxMembers: 0 = nessun limite
+  // weight: chiave del paese usata per i voti: 'gdp' | 'pop' | 'equal'
+  // rules: effetti dichiarativi mostrati nella UI e applicati da js/orgs.js
   const ORGS = [
-    { id: 'onu', name: 'ONU', members: 'all', desc: 'Organizzazione delle Nazioni Unite: prestigio e voti internazionali.' },
-    { id: 'ue', name: 'Unione Europea (fittizia)', members: ['IT', 'FR', 'DE', 'ES', 'NL', 'SE', 'PL', 'CH', 'UA'], desc: 'Mercato unico, aiuti e regole comuni.' },
-    { id: 'nato', name: 'Alleanza Atlantica', members: ['US', 'CA', 'GB', 'FR', 'DE', 'IT', 'ES', 'NL', 'PL', 'SE', 'TR'], desc: 'Patto militare difensivo.' },
-    { id: 'brics', name: 'BRICS', members: ['CN', 'RU', 'IN', 'BR', 'ZA', 'ET', 'IR'], desc: 'Blocco delle economie emergenti.' },
-    { id: 'opec', name: 'OPEC+', members: ['SA', 'IR', 'RU', 'NG'], desc: 'Coordina la produzione petrolifera.' },
-    { id: 'asean', name: 'ASEAN', members: ['ID', 'VN', 'SG'], desc: 'Cooperazione nel Sud-est asiatico.' },
-    { id: 'mercosur', name: 'Mercato del Sud', members: ['BR', 'AR', 'CL', 'CO'], desc: 'Integrazione commerciale sudamericana.' }
+    { id: 'onu', name: 'ONU', short: 'ONU', kind: 'politica', color: '#5b8def', weight: 'equal', maxMembers: 0,
+      members: 'all', rivalOf: null,
+      rules: { prestige: 1, vote: true, peace: true },
+      desc: 'Organizzazione delle Nazioni Unite: forum universale, risoluzioni, missioni di pace.' },
+    { id: 'ue', name: 'Unione Europea (fittizia)', short: 'UE', kind: 'economica', color: '#3f7fd6', weight: 'gdp', maxMembers: 32,
+      members: ['IT', 'FR', 'DE', 'ES', 'NL', 'SE', 'PL', 'CH', 'UA', 'AT', 'BE', 'PT', 'GR', 'IE', 'DK', 'FI', 'CZ', 'HU', 'RO', 'BG', 'HR', 'SK', 'SI', 'LT', 'LV', 'EE', 'LU', 'MT', 'CY'],
+      rivalOf: null,
+      rules: { growth: 0.55, trade: 0.25, aid: 0.15, singleMarket: true, vote: true },
+      desc: 'Mercato unico: libera circolazione di merci, capitali e persone. Dà crescita e aiuti ai membri. Chi esce perde crescita e mercato.' },
+    { id: 'nato', name: 'Alleanza Atlantica (NATO)', short: 'NATO', kind: 'militare', color: '#4da3ff', weight: 'gdp', maxMembers: 34,
+      members: ['US', 'CA', 'GB', 'FR', 'DE', 'IT', 'ES', 'NL', 'SE', 'PL', 'TR', 'NO', 'DK', 'BE', 'PT', 'GR', 'CZ', 'HU', 'RO', 'BG', 'HR', 'SK', 'SI', 'LT', 'LV', 'EE', 'IS', 'AL', 'ME', 'MK'],
+      rivalOf: 'russo',
+      rules: { defense: 0.25, deterrence: 0.3, readiness: 6, vote: true, mutualDefense: true },
+      desc: 'Patto di difesa collettiva: chi viene attaccato riceve aiuto dagli alleati. Alza la deterrenza e la prontezza.' },
+    { id: 'brics', name: 'BRICS', short: 'BRICS', kind: 'economica', color: '#e8a33d', weight: 'gdp', maxMembers: 20,
+      members: ['CN', 'RU', 'IN', 'BR', 'ZA', 'ET', 'IR', 'EG', 'SA', 'ID', 'AR'],
+      rivalOf: 'occidente',
+      rules: { growth: 0.3, trade: 0.15, finance: 0.12, vote: true },
+      desc: 'Blocco delle economie emergenti: banca di sviluppo, commercio in valute locali, alternativa agli occidentali.' },
+    { id: 'opec', name: 'OPEC+', short: 'OPEC+', kind: 'energetica', color: '#7bd389', weight: 'equal', maxMembers: 15,
+      members: ['SA', 'IR', 'RU', 'NG', 'AE', 'IQ', 'KW', 'DZ', 'LY', 'VE', 'OM'],
+      rivalOf: null,
+      rules: { oilPrice: 0.12, energyCoordination: true, vote: true },
+      desc: 'Coordina la produzione di petrolio: quando è unito tiene alti i prezzi energetici.' },
+    { id: 'asean', name: 'ASEAN', short: 'ASEAN', kind: 'commerciale', color: '#e0aaff', weight: 'equal', maxMembers: 12,
+      members: ['ID', 'VN', 'SG', 'MY', 'PH', 'TH', 'KH', 'LA', 'MM'],
+      rivalOf: null,
+      rules: { growth: 0.25, trade: 0.12, vote: true },
+      desc: 'Cooperazione del Sud-est asiatico: commercio regionale e crescita.' },
+    { id: 'mercosur', name: 'Mercato del Sud', short: 'MERCOSUR', kind: 'commerciale', color: '#ffd166', weight: 'equal', maxMembers: 10,
+      members: ['BR', 'AR', 'CL', 'CO', 'PY', 'PE', 'UY'],
+      rivalOf: null,
+      rules: { growth: 0.25, trade: 0.12, vote: true },
+      desc: 'Integrazione commerciale sudamericana: mercato comune e crescita.' },
+    { id: 'russo', name: 'Unione Eurasiatica (fittizia)', short: 'UEE', kind: 'militare', color: '#ff6b6b', weight: 'gdp', maxMembers: 12,
+      members: ['RU', 'BY', 'KZ', 'AM', 'KG', 'UA'],
+      rivalOf: 'nato',
+      rules: { defense: 0.2, deterrence: 0.2, readiness: 4, trade: 0.1, vote: true, mutualDefense: true },
+      desc: 'Blocco guidato da Mosca: difesa comune e scambi interni.' },
+    { id: 'occidente', name: 'Patto Pacifico (fittizio)', short: 'PAC', kind: 'commerciale', color: '#7cf0d0', weight: 'gdp', maxMembers: 30,
+      members: ['US', 'JP', 'KR', 'AU', 'CA', 'GB', 'NZ', 'PH', 'SG', 'MX'],
+      rivalOf: 'brics',
+      rules: { growth: 0.3, trade: 0.18, vote: true },
+      desc: 'Intesa commerciale e tecnologica tra economie avanzate del Pacifico e dell Atlantico.' }
   ];
 
   const REGION_NAMES = { Europa: 'Europa', America: 'Americhe', Asia: 'Asia e Pacifico', Africa: 'Africa', Oceania: 'Oceania', Antartide: 'Antartide' };
