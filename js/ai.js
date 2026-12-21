@@ -188,6 +188,26 @@
     }
     // 4. Opposizione
     aiOpposition(state, rng);
+    // 5. organizzazioni internazionali (espulsioni, adesioni, sanzioni)
+    if (AP.orgs) AP.orgs.aiOrgs(state, new U.Rng(U.hashStr('orgs:' + state.seed + ':' + Math.floor(state.day / 30.44))));
+    // 6. decisioni automatiche sui trattati: se il paese è membro di un blocco, firma accordi con gli alleati
+    if (state.date.m === 3 && state.date.d <= 3 && AP.diplomacy) aiTreaties(state, rng);
+  }
+
+  // Trattati e alleanze automatiche tra paesi IA
+  function aiTreaties(state, rng) {
+    const ids = Object.keys(state.countries);
+    for (let i = 0; i < ids.length; i++) {
+      const c = state.countries[ids[i]];
+      if (c.player) continue;
+      // un alleato forte può proporre cooperazione
+      const allies = ids.filter(function (x) { return x !== c.id && E.getRelation(state, c.id, x) >= 55 && !AP.diplomacy.hasTreaty(state, c.id, x, 'commerciale'); });
+      if (allies.length && rng.chance(0.25)) {
+        const t = allies[Math.floor(rng.next() * allies.length)];
+        state.treaties.push({ id: 't' + (state.treaties.length + 1), a: c.id, b: t, type: 'commerciale', from: state.day, until: state.day + 96 * 30.44 });
+        E.addRelation(state, c.id, t, 4);
+      }
+    }
   }
 
   AP.ai = { monthly: monthly, aiCountryBudget: aiCountryBudget, aiCountryDiplomacy: aiCountryDiplomacy, aiCompanies: aiCompanies, aiOpposition: aiOpposition };

@@ -231,6 +231,17 @@ td.num, th.num{text-align:right; font-family:var(--mono)}
 ::-webkit-scrollbar-thumb{background:#243b5e; border-radius:99px}
 ::-webkit-scrollbar-track{background:transparent}
 
+/* ---- Diplomatico / tattico (ui2.js) ---- */
+.btn-row{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.btn-row-wrap{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.badge.warn{color:#ffd166; border-color:#7a6a33}
+.badge.good{color:#4fd18b; border-color:#2f6a4a}
+.badge.bad{color:#ff6b6b; border-color:#7a3340}
+.card .row .btn-row .btn{padding:3px 8px; font-size:11.5px}
+.org-card{border-left:3px solid var(--line2)}
+select.select-sm option{background:#121827; color:#e6e9f0}
+.kpi-v.small{font-size:14px}
+
 </style>
 </head>
 <body>
@@ -628,14 +639,56 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     { id: 'P5', name: 'Voce popolare', short: 'VP', pos: 'populista', color: '#e0aaff' }
   ];
 
+  // ---- Organizzazioni internazionali ----
+  // kind: militare | economica | politica | energetica | commerciale
+  // members: array di id (anche paesi IA). maxMembers: 0 = nessun limite
+  // weight: chiave del paese usata per i voti: 'gdp' | 'pop' | 'equal'
+  // rules: effetti dichiarativi mostrati nella UI e applicati da js/orgs.js
   const ORGS = [
-    { id: 'onu', name: 'ONU', members: 'all', desc: 'Organizzazione delle Nazioni Unite: prestigio e voti internazionali.' },
-    { id: 'ue', name: 'Unione Europea (fittizia)', members: ['IT', 'FR', 'DE', 'ES', 'NL', 'SE', 'PL', 'CH', 'UA'], desc: 'Mercato unico, aiuti e regole comuni.' },
-    { id: 'nato', name: 'Alleanza Atlantica', members: ['US', 'CA', 'GB', 'FR', 'DE', 'IT', 'ES', 'NL', 'PL', 'SE', 'TR'], desc: 'Patto militare difensivo.' },
-    { id: 'brics', name: 'BRICS', members: ['CN', 'RU', 'IN', 'BR', 'ZA', 'ET', 'IR'], desc: 'Blocco delle economie emergenti.' },
-    { id: 'opec', name: 'OPEC+', members: ['SA', 'IR', 'RU', 'NG'], desc: 'Coordina la produzione petrolifera.' },
-    { id: 'asean', name: 'ASEAN', members: ['ID', 'VN', 'SG'], desc: 'Cooperazione nel Sud-est asiatico.' },
-    { id: 'mercosur', name: 'Mercato del Sud', members: ['BR', 'AR', 'CL', 'CO'], desc: 'Integrazione commerciale sudamericana.' }
+    { id: 'onu', name: 'ONU', short: 'ONU', kind: 'politica', color: '#5b8def', weight: 'equal', maxMembers: 0,
+      members: 'all', rivalOf: null,
+      rules: { prestige: 1, vote: true, peace: true },
+      desc: 'Organizzazione delle Nazioni Unite: forum universale, risoluzioni, missioni di pace.' },
+    { id: 'ue', name: 'Unione Europea (fittizia)', short: 'UE', kind: 'economica', color: '#3f7fd6', weight: 'gdp', maxMembers: 32,
+      members: ['IT', 'FR', 'DE', 'ES', 'NL', 'SE', 'PL', 'CH', 'UA', 'AT', 'BE', 'PT', 'GR', 'IE', 'DK', 'FI', 'CZ', 'HU', 'RO', 'BG', 'HR', 'SK', 'SI', 'LT', 'LV', 'EE', 'LU', 'MT', 'CY'],
+      rivalOf: null,
+      rules: { growth: 0.55, trade: 0.25, aid: 0.15, singleMarket: true, vote: true },
+      desc: 'Mercato unico: libera circolazione di merci, capitali e persone. Dà crescita e aiuti ai membri. Chi esce perde crescita e mercato.' },
+    { id: 'nato', name: 'Alleanza Atlantica (NATO)', short: 'NATO', kind: 'militare', color: '#4da3ff', weight: 'gdp', maxMembers: 34,
+      members: ['US', 'CA', 'GB', 'FR', 'DE', 'IT', 'ES', 'NL', 'SE', 'PL', 'TR', 'NO', 'DK', 'BE', 'PT', 'GR', 'CZ', 'HU', 'RO', 'BG', 'HR', 'SK', 'SI', 'LT', 'LV', 'EE', 'IS', 'AL', 'ME', 'MK'],
+      rivalOf: 'russo',
+      rules: { defense: 0.25, deterrence: 0.3, readiness: 6, vote: true, mutualDefense: true },
+      desc: 'Patto di difesa collettiva: chi viene attaccato riceve aiuto dagli alleati. Alza la deterrenza e la prontezza.' },
+    { id: 'brics', name: 'BRICS', short: 'BRICS', kind: 'economica', color: '#e8a33d', weight: 'gdp', maxMembers: 20,
+      members: ['CN', 'RU', 'IN', 'BR', 'ZA', 'ET', 'IR', 'EG', 'SA', 'ID', 'AR'],
+      rivalOf: 'occidente',
+      rules: { growth: 0.3, trade: 0.15, finance: 0.12, vote: true },
+      desc: 'Blocco delle economie emergenti: banca di sviluppo, commercio in valute locali, alternativa agli occidentali.' },
+    { id: 'opec', name: 'OPEC+', short: 'OPEC+', kind: 'energetica', color: '#7bd389', weight: 'equal', maxMembers: 15,
+      members: ['SA', 'IR', 'RU', 'NG', 'AE', 'IQ', 'KW', 'DZ', 'LY', 'VE', 'OM'],
+      rivalOf: null,
+      rules: { oilPrice: 0.12, energyCoordination: true, vote: true },
+      desc: 'Coordina la produzione di petrolio: quando è unito tiene alti i prezzi energetici.' },
+    { id: 'asean', name: 'ASEAN', short: 'ASEAN', kind: 'commerciale', color: '#e0aaff', weight: 'equal', maxMembers: 12,
+      members: ['ID', 'VN', 'SG', 'MY', 'PH', 'TH', 'KH', 'LA', 'MM'],
+      rivalOf: null,
+      rules: { growth: 0.25, trade: 0.12, vote: true },
+      desc: 'Cooperazione del Sud-est asiatico: commercio regionale e crescita.' },
+    { id: 'mercosur', name: 'Mercato del Sud', short: 'MERCOSUR', kind: 'commerciale', color: '#ffd166', weight: 'equal', maxMembers: 10,
+      members: ['BR', 'AR', 'CL', 'CO', 'PY', 'PE', 'UY'],
+      rivalOf: null,
+      rules: { growth: 0.25, trade: 0.12, vote: true },
+      desc: 'Integrazione commerciale sudamericana: mercato comune e crescita.' },
+    { id: 'russo', name: 'Unione Eurasiatica (fittizia)', short: 'UEE', kind: 'militare', color: '#ff6b6b', weight: 'gdp', maxMembers: 12,
+      members: ['RU', 'BY', 'KZ', 'AM', 'KG', 'UA'],
+      rivalOf: 'nato',
+      rules: { defense: 0.2, deterrence: 0.2, readiness: 4, trade: 0.1, vote: true, mutualDefense: true },
+      desc: 'Blocco guidato da Mosca: difesa comune e scambi interni.' },
+    { id: 'occidente', name: 'Patto Pacifico (fittizio)', short: 'PAC', kind: 'commerciale', color: '#7cf0d0', weight: 'gdp', maxMembers: 30,
+      members: ['US', 'JP', 'KR', 'AU', 'CA', 'GB', 'NZ', 'PH', 'SG', 'MX'],
+      rivalOf: 'brics',
+      rules: { growth: 0.3, trade: 0.18, vote: true },
+      desc: 'Intesa commerciale e tecnologica tra economie avanzate del Pacifico e dell Atlantico.' }
   ];
 
   const REGION_NAMES = { Europa: 'Europa', America: 'Americhe', Asia: 'Asia e Pacifico', Africa: 'Africa', Oceania: 'Oceania', Antartide: 'Antartide' };
@@ -682,6 +735,9 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
       aiCountries: {},
       companies: {},
       relations: {},
+      treaties: [],
+      wars: {},
+      diplomacy: { aid: [], pressure: {}, mediations: 0, sanctions: [] },
       oilPrice: 76,
       gasPrice: 11,
       worldGdp: 0,
@@ -711,6 +767,9 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     });
     // ---- relazioni internazionali ----
     makeRelations(state);
+    if (AP.orgs) AP.orgs.ensureOrgs(state);
+    if (AP.diplomacy) AP.diplomacy.ensureDiplomacy(state);
+    if (AP.war) AP.war.ensureWar(state);
 
     // ---- giocatore ----
     const role = (opts && opts.role) || 'capo';
@@ -967,9 +1026,9 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
         if (state.countries[a] && state.countries[b]) state.relations[relKey(a, b)] = v + Math.floor(rng.next() * 10);
       }
     };
-    union('ue', 70); union('nato', 65); union('brics', 55); union('mercosur', 55);
+    union('ue', 70); union('nato', 65); union('brics', 55); union('mercosur', 55); union('asean', 60); union('occidente', 60); union('russo', 62);
     // relazioni tese tra rivali
-    const tensions = [['US', 'CN', -25], ['US', 'RU', -45], ['RU', 'UA', -90], ['IR', 'IL', -75], ['IR', 'US', -60], ['IN', 'PK', -65], ['IL', 'PS', -80], ['CN', 'IN', -30], ['CN', 'JP', -25], ['US', 'IR', -55], ['RU', 'PL', -50], ['RU', 'SE', -30], ['TR', 'GR', -25], ['EG', 'ET', -25], ['SA', 'IR', -50], ['US', 'MX', 20], ['CN', 'KR', -10]];
+    const tensions = [['US', 'CN', -25], ['US', 'RU', -45], ['RU', 'UA', -90], ['IR', 'IL', -75], ['IR', 'US', -60], ['IN', 'PK', -65], ['IL', 'PS', -80], ['CN', 'IN', -30], ['CN', 'JP', -25], ['US', 'IR', -55], ['RU', 'PL', -50], ['RU', 'SE', -30], ['TR', 'GR', -25], ['EG', 'ET', -25], ['SA', 'IR', -50], ['US', 'MX', 20], ['CN', 'KR', -10], ['RU', 'DE', -40], ['RU', 'FR', -35], ['RU', 'GB', -45], ['RU', 'IT', -35], ['RU', 'NO', -45], ['RU', 'FI', -40], ['RU', 'BY', 60], ['RU', 'KZ', 40], ['CN', 'TW', -60], ['US', 'KP', -70], ['KP', 'KR', -60], ['CN', 'AU', -20], ['US', 'VE', -50], ['US', 'CU', -55]];
     tensions.forEach(function (t) {
       if (state.countries[t[0]] && state.countries[t[1]]) state.relations[relKey(t[0], t[1])] = t[2];
     });
@@ -1002,7 +1061,16 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     else if (state.aiCountries[a] && state.countries[b]) state.aiCountries[a].relations[b] = v;
     else if (state.countries[a] && state.aiCountries[b]) state.aiCountries[b].relations[a] = v;
   }
-  function addRelation(state, a, b, delta) { setRelation(state, a, b, getRelation(state, a, b) + delta); }
+  function addRelation(state, a, b, delta) {
+    setRelation(state, a, b, getRelation(state, a, b) + delta);
+    // cronologia dei cambiamenti che riguardano il paese del giocatore (per la scheda Diplomazia)
+    if (state.player && state.player.role === 'capo' && (a === state.player.countryId || b === state.player.countryId) && Math.abs(delta) >= 4) {
+      if (!state.diplomacy) state.diplomacy = { aid: [], pressure: {}, mediations: 0, sanctions: [], log: [] };
+      if (!state.diplomacy.log) state.diplomacy.log = [];
+      state.diplomacy.log.unshift({ date: Object.assign({}, state.date), a: a, b: b, delta: delta, rel: getRelation(state, a, b) });
+      if (state.diplomacy.log.length > 60) state.diplomacy.log.pop();
+    }
+  }
 
   // ---- Giocatore ----
   function makeCapo(state, cid, name) {
@@ -1111,7 +1179,8 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     const cfg = AP.data.config;
     // prezzi energia globali (shock lenti, mean-reverting)
     const gRng = new U.Rng(U.hashStr('glob:' + state.seed + ':' + state.day));
-    state.oilPrice = U.clamp(state.oilPrice + (76 - state.oilPrice) * 0.02 + gRng.gauss() * 1.4, 35, 160);
+    const opecBias = AP.orgs && AP.orgs.oilPriceEffect ? AP.orgs.oilPriceEffect(state) : 0;
+    state.oilPrice = U.clamp(state.oilPrice + (76 * (1 + opecBias) - state.oilPrice) * 0.02 + gRng.gauss() * 1.4, 35, 160);
     state.gasPrice = U.clamp(state.gasPrice + (11 - state.gasPrice) * 0.02 + gRng.gauss() * 0.18 + (state.oilPrice - 76) * 0.01, 3, 40);
     const oilFactor = (state.oilPrice - 76) / 76; // scostamento % dal prezzo base
     const gasFactor = (state.gasPrice - 11) / 11;
@@ -1135,6 +1204,8 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     }
     computeWorld(state);
     state.stats.years = Math.max(state.stats.years, (state.day / 365));
+    // trattati e sanzioni: effetti mensili
+    if (AP.diplomacy) AP.diplomacy.monthly(state);
   }
 
   function economyCountry(state, c, rng, oilFactor, gasFactor, globalGrowth) {
@@ -1156,6 +1227,17 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     if (c.army.war) g -= 3.5;
     if ((c.flags.greenPolicy || 0) > 0) g -= 1.0;
     c.mods.forEach(function (md) { if (md.growth) g += md.growth; });
+    // organizzazioni internazionali: mercato unico, aiuti, isolamento
+    let orgEff = { growth: 0, trade: 0, defense: 0, deterrence: 0, readiness: 0, aid: 0, isolation: 0 };
+    if (AP.orgs) orgEff = AP.orgs.memberEffects(state, c);
+    g += orgEff.growth;
+    if (orgEff.isolation > 0) g -= orgEff.isolation * 0.6;
+    // i patti commerciali/energetici firmati riducono il costo dell'energia importata
+    if (state.treaties) {
+      state.treaties.forEach(function (t) {
+        if (t.until > state.day && t.type === 'energia' && (t.a === c.id || t.b === c.id)) g += 0.15;
+      });
+    }
     const impShare = energyImportShare(c);
     g -= impShare * (oilFactor * 3 + gasFactor * 2);
     c.potentialGrowth = g;
@@ -1295,7 +1377,7 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
 
     // ---- 12. forze armate ----
     c.army.spendPct = c.spending.difesa;
-    c.army.readiness = U.clamp(c.army.readiness + ((40 + c.spending.difesa * 12 + (hasFlag(c, 'rearm') ? 20 : 0)) - c.army.readiness) * 0.1, 10, 100);
+    c.army.readiness = U.clamp(c.army.readiness + ((40 + c.spending.difesa * 12 + (hasFlag(c, 'rearm') ? 20 : 0) + (orgEff.readiness || 0)) - c.army.readiness) * 0.1, 10, 100);
     c.army.tech = U.clamp(c.army.tech + (c.spending.ricerca - 1.5) * 0.01 + (c.dev > 70 ? 0.02 : 0), 10, 100);
 
     // ---- 13. storico ----
@@ -1481,6 +1563,8 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
       // guerra
       if (c.army.war) warDay(state, c);
     });
+    // conflitti tattici (giornalieri)
+    if (AP.war) AP.war.warDay(state);
     // eventi giornalieri
     if (AP.events) AP.events.daily(state);
     // mensile?
@@ -1532,6 +1616,9 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
         enemy.army.casualties += Math.round(Math.abs(rng.gauss()) * 400 + 100);
       }
       // esito (per il punto di vista di c)
+      // se c'è un conflitto tattico attivo, l'esito è deciso da quello: qui si applicano solo logistica/costi
+      const hasTattico = !!(state.wars && Object.keys(state.wars).some(function (k) { const w = state.wars[k]; if (w.ended) return false; const other = w.a === id ? w.b : (w.b === id ? w.a : null); return other !== null && enemy && w.b === enemy.id && w.a === id || other !== null && w.b === id && w.a === (enemy ? enemy.id : id) || (other !== null && (other === (t.enemyId || '') )); }));
+      if (hasTattico) { c.gdp *= 0.999; continue; }
       if (t.score >= 30) { endWar(state, c, enemy, 'vittoria', rng); continue; }
       if (t.score <= -30 || c.army.readiness < 15) { endWar(state, c, enemy, 'sconfitta', rng); continue; }
       if (state.day - t.startedDay > 365 * 3) { endWar(state, c, enemy, 'stanchezza', rng); continue; }
@@ -1562,6 +1649,25 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     }
     c.flags.war = false;
     if (enemy) enemy.flags.war = false;
+    // chiudi l'eventuale conflitto tattico collegato (senza ricorsione)
+    if (state.wars) {
+      Object.keys(state.wars).forEach(function (k) {
+        const w = state.wars[k];
+        if (w.ended) return;
+        if ((w.a === c.id && w.b === (enemy ? enemy.id : '')) || (w.b === c.id && w.a === (enemy ? enemy.id : ''))) {
+          w.ended = true; w.winner = outcome === 'vittoria' ? (w.a === c.id ? 'a' : 'b') : (outcome === 'sconfitta' ? (w.a === c.id ? 'b' : 'a') : 'tregua');
+          w.result = outcome === 'vittoria' ? c.name + ' vince' : outcome === 'sconfitta' ? (enemy ? enemy.name + ' vince' : 'sconfitta') : 'tregua';
+        }
+      });
+      // occupazione e riparazioni
+      const win = outcome === 'vittoria' ? c : (outcome === 'sconfitta' ? enemy : null);
+      const lose = outcome === 'vittoria' ? enemy : (outcome === 'sconfitta' ? c : null);
+      if (win && lose) {
+        win.gdp *= 1.008; win.flags.prestige = (win.flags.prestige || 0) + 3;
+        lose.gdp *= 0.992; lose.stability = U.clamp(lose.stability - 6, 2, 98);
+        pushNews(state, 'guerra', 'Dopo la guerra: riparazioni', win.name + ' impone riparazioni a ' + lose.name + '. Il paese vinto paga un prezzo economico.', lose.id, 'bad');
+      }
+    }
     pushNews(state, 'guerra', 'Fine della guerra: ' + outcome, txt, c.id, outcome === 'vittoria' ? 'good' : 'bad');
     logEvent(state, 'guerra', 'Guerra ' + c.name + (enemy ? ' vs ' + enemy.name : '') + ': ' + outcome + '.');
     if (isPlayer) state.player.lastWar = { outcome: outcome, enemy: enemy ? enemy.name : t.enemy };
@@ -1677,7 +1783,7 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
   }
 
   // esporto
-  AP.engineInternal = { setRelation: setRelation, addRelation: addRelation, relKey: relKey, runElection: runElection, monthlyWar: monthlyWar, endWar: endWar, pushNews: pushNews, logEvent: logEvent };
+  AP.engineInternal = { warDay: warDay, setRelation: setRelation, addRelation: addRelation, relKey: relKey, runElection: runElection, monthlyWar: monthlyWar, endWar: endWar, pushNews: pushNews, logEvent: logEvent };
   AP.engine = {
     VERSION, newGame, tick, monthlyEconomy, monthlyPolitics, monthlyCompanies, monthlyPlayer, monthlyWar,
     getPlayerCountry, getRelation, setRelation, addRelation, relKey, taxRevenue, taxBase, computeRevenue, computeSpend, taxFactor,
@@ -1910,7 +2016,6 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     const delta = v - old;
     c.taxes[id] = v;
     c.approval = U.clamp(c.approval - delta * (id === 'patrimonio' ? 1.5 : 0.25) * 2, 3, 95);
-    // aggiorna subito i conti
     refreshBudget(c);
     E.logEvent(state, 'tasse', def.name + ': ' + U.nfmt(old, 1) + '% → ' + U.nfmt(v, 1) + '%.');
     return def.name + ' portata al ' + U.nfmt(v, 1) + '%';
@@ -1949,7 +2054,6 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     c.laws = c.laws || {};
     const active = !c.laws[id];
     if (active) {
-      // approvazione parlamentare: servono i voti
       const votes = parliamentVote(c, law, true);
       if (votes < 50) {
         c.approval = U.clamp(c.approval - 1, 3, 95);
@@ -1971,10 +2075,8 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
   }
 
   function parliamentVote(c, law, forIt) {
-    // favorevoli = seggi del partito di governo + parte della coalizione; più popolarità
     const govSupport = c.parties[c.incumbentParty].support;
     let yes = govSupport * 1.35 + (c.approval - 42) * 0.75 + 16;
-    // alcune leggi hanno supporto trasversale o ostilità
     if (law.id === 'sanitaUniv' || law.id === 'istruzioneGratis' || law.id === 'redditoBase') yes += 8;
     if (law.id === 'sorveglianza') yes -= 6;
     if (law.id === 'accordoGlobale') yes -= 4;
@@ -1983,12 +2085,9 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
   }
 
   function applyLaw(state, c, law, sign) {
-    // il toggle di una legge è l'inverso del toggle precedente: per quello che non ha "neg",
-    // l'effetto è semplicemente l'opposto di "support".
     const nums = ['growth', 'approval', 'budget', 'debt', 'freedom', 'stability', 'dev', 'inequality', 'prestige', 'green', 'defense'];
     const flags = ['greenPolicy', 'laborFlex', 'workWeek', 'surveillance', 'rearm'];
     const neg = (law.opts && law.opts.neg) ? law.opts.neg : {};
-    // valida che neg contenga solo chiavi note
     Object.keys(neg).forEach(function (k) {
       if (nums.indexOf(k) < 0 && flags.indexOf(k) < 0 && k !== 'pop' && k !== 'removeLaborFlex' && k !== 'removeSurveillance' && k !== 'removeRearm') delete neg[k];
     });
@@ -2019,7 +2118,6 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     if (sign) apply(law.support, 1);
     else if (law.opts && law.opts.neg) apply(neg, 1);
     else apply(law.support, -1);
-    // rimuove i modificatori che non servono più
     c.mods = c.mods.filter(function (m) { return !(m.flag && (!c.laws || !c.laws[law.id])); });
     refreshBudget(c);
   }
@@ -2070,6 +2168,7 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
         state.aiCountries[targetId].warWith = c.id;
         c.flags.war = true;
       }
+      if (AP.war) AP.war.startWar(state, c.id, targetId);
       c.approval = U.clamp(c.approval - 5, 3, 95);
       E.logEvent(state, 'guerra', 'Dichiarazione di guerra a ' + t.name + '.');
       news(state, 'Guerra a ' + t.name, 'Le forze armate sono mobilitate. Il conflitto è iniziato.', 'bad');
@@ -2077,12 +2176,78 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     }
     if (action === 'pace') {
       if (!c.army.war) return 'Non sei in guerra.';
-      const en = state.countries[c.army.war.enemyId];
+      const enemyId = c.army.war.enemyId;
+      const en = state.countries[enemyId];
+      if (AP.war) AP.war.closeWarBetween(state, c.id, enemyId);
       if (en) E.endWar(state, c, en, 'stanchezza', null);
-      else { c.army.war = null; c.flags.war = false; }
+      else {
+        if (state.aiCountries[enemyId]) state.aiCountries[enemyId].warWith = null;
+        c.army.war = null; c.flags.war = false;
+      }
       return 'Cessate il fuoco firmato.';
     }
     return 'Azione sconosciuta.';
+  }
+
+  // ============================================================
+  //  DIPLOMAZIA AVANZATA: organizzazioni, trattati, aiuti, pressioni
+  // ============================================================
+  function diploAction(state, action, targetId, arg) {
+    const c = E.getPlayerCountry(state);
+    if (!c || !state.player.inPower) return 'Non sei al potere.';
+    if (AP.orgs) AP.orgs.ensureOrgs(state);
+    if (AP.diplomacy) AP.diplomacy.ensureDiplomacy(state);
+    let out = '';
+    switch (action) {
+      case 'orgJoin': out = AP.orgs.joinOrg(state, c.id, targetId); break;
+      case 'orgLeave': out = AP.orgs.leaveOrg(state, c.id, targetId); break;
+      case 'orgSanction': {
+        const pts = String(targetId || '').split('|');
+        out = AP.orgs.orgSanction(state, pts[0], c.id, pts[1]);
+        break;
+      }
+      case 'orgFound': {
+        const kind = arg && arg.kind ? arg.kind : 'economica';
+        out = AP.orgs.foundOrg(state, c.id, arg && arg.name, kind, arg && arg.members);
+        break;
+      }
+      case 'treaty': out = AP.diplomacy.proposeTreaty(state, c.id, targetId, arg); break;
+      case 'aid': out = AP.diplomacy.sendAid(state, c.id, targetId, arg ? +arg : 0); break;
+      case 'pressure': out = AP.diplomacy.pressure(state, c.id, targetId); break;
+      case 'mediate': {
+        const parts = String(targetId || '').split('|');
+        out = AP.diplomacy.mediate(state, c.id, parts[0], parts[1]);
+        break;
+      }
+      case 'sanctionKind': out = AP.diplomacy.targetedSanction(state, c.id, targetId, arg || 'economica'); break;
+      case 'jointMission': out = AP.diplomacy.jointMission(state, c.id, targetId); break;
+      default: out = 'Azione diplomatica sconosciuta.';
+    }
+    E.logEvent(state, 'diplomazia', out);
+    return out;
+  }
+
+  // Ordini tattici
+  function warAction(state, action, arg) {
+    if (!state.wars || !AP.war) return 'Nessun conflitto attivo.';
+    const p = state.player;
+    if (!p || p.role !== 'capo') return 'Solo il Capo di Stato comanda le truppe.';
+    const own = E.getPlayerCountry(state) || p;
+    const myId = own.id || own.countryId || p.countryId;
+    const w = AP.war.activeFor(state, myId);
+    if (!w) return 'Nessun conflitto attivo per il tuo paese.';
+    const side = w.a === myId ? 'a' : 'b';
+    if (action === 'move') return AP.war.orderMove(state, side, arg.unit, arg.front);
+    if (action === 'reinforce') return AP.war.reinforce(state, side);
+    if (action === 'ceasefire') {
+      const enemy = side === 'a' ? w.b : w.a;
+      const en = state.countries[enemy];
+      if (AP.war) AP.war.closeWarBetween(state, w.a, w.b);
+      if (en) E.endWar(state, own, en, 'stanchezza', null);
+      else { if (state.aiCountries[enemy]) state.aiCountries[enemy].warWith = null; own.army.war = null; own.flags.war = false; }
+      return 'Cessate il fuoco firmato.';
+    }
+    return 'Ordine sconosciuto.';
   }
 
   // ============================================================
@@ -2097,16 +2262,8 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
         co.priceLevel = U.clamp(arg, -1, 1);
         return 'Livello di prezzo: ' + (arg > 0.3 ? 'premium' : arg < -0.3 ? 'economico' : 'medio') + '.';
       }
-      case 'rd': {
-        const v = U.clamp(arg, 0, 10);
-        co.rd = v;
-        return 'Budget R&S: ' + U.nfmt(v, 1) + '% del fatturato.';
-      }
-      case 'marketing': {
-        const v = U.clamp(arg, 0, 10);
-        co.marketing = v;
-        return 'Budget marketing: ' + U.nfmt(v, 1) + '% del fatturato.';
-      }
+      case 'rd': { const v = U.clamp(arg, 0, 10); co.rd = v; return 'Budget R&S: ' + U.nfmt(v, 1) + '% del fatturato.'; }
+      case 'marketing': { const v = U.clamp(arg, 0, 10); co.marketing = v; return 'Budget marketing: ' + U.nfmt(v, 1) + '% del fatturato.'; }
       case 'expand': {
         const cost = co.revenue * 0.25;
         if (co.cash < cost) return 'Liquidità insufficiente (servono ' + U.money(cost) + ').';
@@ -2126,8 +2283,7 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
       }
       case 'loan': {
         const amount = co.revenue * 0.5;
-        co.cash += amount;
-        co.debt += amount;
+        co.cash += amount; co.debt += amount;
         return 'Nuovo finanziamento: +' + U.money(amount) + ' di liquidità.';
       }
       case 'repay': {
@@ -2201,9 +2357,7 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     const p = state.player;
     if (!p) return '';
     if (p.role === 'capo' && p.inPower) return 'Sei già al potere.';
-    // trova il paese: quello attuale
     const c = state.countries[p.countryId] || E.getPlayerCountry(state) || state.countries[Object.keys(state.countries)[0]];
-    // candidati come leader del partito: popolarità + patrimonio + partito
     const rng = new U.Rng(U.hashStr('run:' + state.seed + ':' + state.day));
     const party = p.partyIdx !== undefined ? p.partyIdx : 0;
     const bonus = Math.min(15, p.wealth * 0.1) + (p.foundation ? p.foundation.influence * 0.2 : 0);
@@ -2211,7 +2365,6 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     if (rng.chance(chance)) {
       if (p.role === 'capo') { p.inPower = true; }
       else {
-        // il CEO diventa capo di Stato del suo paese (lasciando l'azienda)
         if (p.companyId && state.companies[p.companyId]) { state.companies[p.companyId].player = false; state.companies[p.companyId].owner = null; }
         p.role = 'capo'; p.inPower = true; p.companyId = null; p.partyIdx = c.incumbentParty;
         c.parties[c.incumbentParty].support = Math.max(c.parties[c.incumbentParty].support, 35);
@@ -2234,7 +2387,7 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     if (p.role === 'capo' && p.inPower) return 'Da Capo di Stato non puoi guidare un\'azienda: prima lascia il potere.';
     if (!state.companies[companyId]) return 'Azienda inesistente.';
     const co = state.companies[companyId];
-    const price = (co.revenue * 0.5 + co.debt * 0.4) * 1000; // milioni di $
+    const price = (co.revenue * 0.5 + co.debt * 0.4) * 1000;
     if (p.wealth < price) return 'Serve un patrimonio di ' + U.money(price) + '.';
     p.wealth -= price;
     if (p.companyId && state.companies[p.companyId]) { state.companies[p.companyId].player = false; state.companies[p.companyId].owner = null; }
@@ -2246,7 +2399,977 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     return 'Hai acquisito ' + co.name + '.';
   }
 
-  AP.actions = { setTax, setSpending, toggleLaw, setDifficulty, diplomacy, ceoAction, buyLuxury, sellLuxury, runForOffice, acquireCompany, refreshBudget, parliamentVote, LUXURY };
+  AP.actions = { setTax, setSpending, toggleLaw, setDifficulty, diplomacy, diploAction, warAction, ceoAction, buyLuxury, sellLuxury, runForOffice, acquireCompany, refreshBudget, parliamentVote, LUXURY };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* js/orgs.js */
+/* ============================================================
+   ATLANTE DEL POTERE — js/orgs.js
+   Organizzazioni internazionali dinamiche:
+   - adesione, uscita, espulsione, sospensione
+   - voti pesati (per PIL, per popolazione o uguali)
+   - proposte, risoluzioni, sanzioni collettive
+   - effetti economici/militari sui membri (mercato unico, difesa comune...)
+   - riforme delle organizzazioni
+   ============================================================ */
+(function (root) {
+  'use strict';
+  const AP = root.AP = root.AP || {};
+  const U = AP.util, E = AP.engine;
+
+  // ------------------------------------------------------------
+  //  Helper
+  // ------------------------------------------------------------
+  function cfgOrg(id) {
+    const list = AP.data.config.ORGS || [];
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function getOrg(state, id) { return state.orgs && state.orgs[id] ? state.orgs[id] : null; }
+  function allOrgIds() { return (AP.data.config.ORGS || []).map(function (o) { return o.id; }); }
+
+  // Ricostruisce i dati di partenza (per save vecchi / altri usi)
+  function ensureOrgs(state) {
+    if (!state.orgs) state.orgs = {};
+    allOrgIds().forEach(function (id) {
+      const def = cfgOrg(id);
+      if (!state.orgs[id]) {
+        state.orgs[id] = {
+          id: id, name: def.name, short: def.short || def.name, kind: def.kind, color: def.color || '#5b8def',
+          weight: def.weight || 'equal',
+          members: def.members === 'all' ? Object.keys(state.countries).concat(Object.keys(state.aiCountries)) : def.members.slice(),
+          def: def.members === 'all' ? 'all' : def.members.slice(),
+          leader: null, suspended: {}, sanctions: [], founded: 1945,
+          proposals: 0, votes: 0, history: []
+        };
+      } else {
+        // completa campi mancanti in salvataggi vecchi
+        const o = state.orgs[id];
+        if (!o.short) o.short = def.short || def.name;
+        if (!o.kind) o.kind = def.kind;
+        if (!o.color) o.color = def.color;
+        if (!o.weight) o.weight = def.weight || 'equal';
+        if (!o.suspended) o.suspended = {};
+        if (!o.sanctions) o.sanctions = [];
+        if (!o.history) o.history = [];
+        if (def.members !== 'all' && !o.def) o.def = def.members.slice();
+      }
+    });
+  }
+
+  function isMember(state, orgId, countryId) {
+    const org = getOrg(state, orgId);
+    return !!(org && org.members.indexOf(countryId) >= 0);
+  }
+  function isSuspended(state, orgId, countryId) {
+    const org = getOrg(state, orgId);
+    return !!(org && org.suspended && org.suspended[countryId] > state.day);
+  }
+  function activeMember(state, orgId, countryId) { return isMember(state, orgId, countryId) && !isSuspended(state, orgId, countryId); }
+
+  function countryName(state, id) {
+    return (state.countries[id] || state.aiCountries[id] || { name: id }).name;
+  }
+  function countryGdp(state, id) {
+    const c = state.countries[id] || state.aiCountries[id];
+    return c ? c.gdp : 0;
+  }
+  function countryPop(state, id) {
+    const p = state.countries[id]; if (p) return p.pop;
+    const q = state.countries[id] || state.aiCountries[id];
+    return q ? q.pop : 1;
+  }
+
+  // peso di un membro per i voti
+  function voteWeight(state, orgId, countryId) {
+    const org = getOrg(state, orgId);
+    if (!org) return 0;
+    if (org.weight === 'gdp') return Math.max(1, countryGdp(state, countryId));
+    if (org.weight === 'pop') return Math.max(1, countryPop(state, countryId));
+    return 1;
+  }
+  function totalWeight(state, orgId) {
+    const org = getOrg(state, orgId);
+    if (!org) return 1;
+    let tot = 0;
+    org.members.forEach(function (id) { if (!isSuspended(state, orgId, id)) tot += voteWeight(state, orgId, id); });
+    return Math.max(1, tot);
+  }
+
+  // ------------------------------------------------------------
+  //  Potere dell'organizzazione
+  // ------------------------------------------------------------
+  function orgPower(state, orgId) {
+    const org = getOrg(state, orgId);
+    if (!org) return 0;
+    let p = 0, n = 0;
+    org.members.forEach(function (id) {
+      if (isSuspended(state, orgId, id)) return;
+      const c = state.countries[id] || state.aiCountries[id];
+      if (!c) return;
+      let v = Math.log10(10 + c.gdp) * (c.army && c.army.size ? (1 + c.army.size * 0.1) : 1);
+      if (state.countries[id]) v *= 1 + (state.countries[id].flags.prestige || 0) * 0.002;
+      p += v; n++;
+    });
+    return n ? p : 0;
+  }
+  function orgRanking(state) {
+    return allOrgIds().map(function (id) { return { id: id, power: orgPower(state, id) }; })
+      .sort(function (a, b) { return b.power - a.power; });
+  }
+
+  // ------------------------------------------------------------
+  //  Effetti economici/militari delle organizzazioni
+  //  (chiamati da engine durante il calcolo mensile)
+  // ------------------------------------------------------------
+  // bonus/malus per il paese: growth (% annua), trade, defense, deterrenza
+  function memberEffects(state, c) {
+    const eff = { growth: 0, defense: 0, deterrence: 0, readiness: 0, aid: 0, isolation: 0, trade: 0 };
+    if (!state.orgs) return eff;
+    Object.keys(state.orgs).forEach(function (id) {
+      const org = state.orgs[id];
+      const def = cfgOrg(id) || {};
+      const inMember = org.members.indexOf(c.id) >= 0;
+      const susp = org.suspended && org.suspended[c.id] > state.day;
+      if (!inMember) return;
+      if (susp) { eff.isolation += 1; return; }
+      const r = def.rules || {};
+      if (r.growth) eff.growth += r.growth;
+      if (r.trade) eff.trade += r.trade;
+      if (r.defense) eff.defense += r.defense;
+      if (r.deterrence) eff.deterrence += r.deterrence;
+      if (r.readiness) eff.readiness += r.readiness;
+      if (r.aid) eff.aid += r.aid;
+    });
+    // sanzioni collettive attive contro il paese
+    Object.keys(state.orgs).forEach(function (id) {
+      const org = state.orgs[id];
+      (org.sanctions || []).forEach(function (s) {
+        if (s.target === c.id && s.until > state.day) { eff.isolation += 1; eff.trade -= 0.25; eff.growth -= 0.8; }
+      });
+    });
+    return eff;
+  }
+
+  // effetto sul prezzo del petrolio (OPEC+ influenza)
+  function oilPriceEffect(state) {
+    const op = state.orgs && state.orgs.opec;
+    if (!op) return 0;
+    let w = 0;
+    op.members.forEach(function (id) { if (!isSuspended(state, 'opec', id)) w += countryGdp(state, id); });
+    const target = 0.12 * Math.min(1, w / Math.max(1, 6000)); // proporzionale al peso del cartello
+    return target;
+  }
+
+  // ------------------------------------------------------------
+  //  Adesione / uscita / espulsione / sospensione
+  // ------------------------------------------------------------
+  function joinCost(state, c, orgId) {
+    const def = cfgOrg(orgId);
+    if (!def) return 0.5;
+    const k = def.kind === 'militare' ? 0.012 : def.kind === 'economica' ? 0.008 : 0.004;
+    return Math.max(0.2, c.gdp * k); // mld $
+  }
+
+  function joinOrg(state, countryId, orgId) {
+    const org = getOrg(state, orgId), def = cfgOrg(orgId);
+    const c = state.countries[countryId];
+    if (!org || !def || !c) return 'Dati non validi.';
+    if (org.members.indexOf(countryId) >= 0) return 'Sei già membro di ' + org.name + '.';
+    const cap = def.maxMembers || 0;
+    if (cap && org.members.length >= cap) return org.name + ' è al completo (' + cap + ' membri).';
+    // rivalità: non puoi stare in due blocchi rivali. Per entrarne in uno devi uscire dall'altro
+    // (l'uscita è automatica e costa relazioni con gli ex alleati).
+    if (def.rivalOf) {
+      const riv = cfgOrg(def.rivalOf);
+      if (riv) {
+        const other = state.orgs[def.rivalOf];
+        if (other && other.members.indexOf(countryId) >= 0 && !(other.suspended && other.suspended[countryId] > state.day)) {
+          leaveOrg(state, countryId, def.rivalOf);
+        }
+      }
+    }
+    // condizione: relazioni medie con i membri
+    const members = org.members.filter(function (id) { return id !== countryId && (state.countries[id] || state.aiCountries[id]); });
+    let sum = 0;
+    members.forEach(function (id) { sum += E.getRelation(state, countryId, id); });
+    const avg = members.length ? sum / members.length : 0;
+    const need = def.kind === 'militare' ? 20 : def.kind === 'economica' ? 15 : 10;
+    if (avg < need) return 'Relazioni troppo tese con i membri (' + avg.toFixed(0) + '): serve almeno ' + need + '.';
+    const cost = joinCost(state, c, orgId);
+    if (state.player && state.player.role === 'capo' && state.player.countryId === countryId) {
+      if (c.debt + cost > c.gdp * 2.5) return 'Debito troppo alto per pagare il costo di adesione (' + U.money(cost) + ').';
+    }
+    c.debt += cost;
+    org.members.push(countryId);
+    delete org.suspended[countryId];
+    // avvicina agli altri membri
+    members.forEach(function (id) { E.addRelation(state, countryId, id, 6); });
+    org.history.push({ date: Object.assign({}, state.date), type: 'adesione', text: countryName(state, countryId) + ' aderisce a ' + org.name + '.' });
+    E.pushNews(state, 'mondo', countryName(state, countryId) + ' entra in ' + org.name,
+      'Adesione ufficiale a ' + org.name + '. Nuovi diritti e doveri per il paese.', countryId, 'good');
+    E.logEvent(state, 'organizzazione', countryName(state, countryId) + ' entra in ' + org.name + '.');
+    return c.name + ' è membro di ' + org.name + '.';
+  }
+
+  function leaveOrg(state, countryId, orgId) {
+    const org = getOrg(state, orgId), def = cfgOrg(orgId);
+    const c = state.countries[countryId];
+    if (!org || !c) return 'Dati non validi.';
+    if (org.members.indexOf(countryId) < 0) return 'Non sei membro di ' + org.name + '.';
+    org.members = org.members.filter(function (x) { return x !== countryId; });
+    delete org.suspended[countryId];
+    // conseguenze: relazioni peggiori con gli altri membri
+    org.members.forEach(function (id) { E.addRelation(state, countryId, id, -12); });
+    if (countryId === 'RU' || countryId === 'US' || countryId === 'CN') {
+      // pesa molto sull'immagine
+      c.approval = U.clamp(c.approval - 3, 3, 95);
+    }
+    org.history.push({ date: Object.assign({}, state.date), type: 'uscita', text: countryName(state, countryId) + ' esce da ' + org.name + '.' });
+    E.pushNews(state, 'mondo', countryName(state, countryId) + ' lascia ' + org.name,
+      'Uscita ufficiale da ' + org.name + '. Relazioni più tese con gli ex alleati.', countryId, 'warn');
+    E.logEvent(state, 'organizzazione', countryName(state, countryId) + ' esce da ' + org.name + '.');
+    return c.name + ' ha lasciato ' + org.name + '.';
+  }
+
+  function expelOrg(state, orgId, targetId) {
+    const org = getOrg(state, orgId);
+    if (!org) return 'Organizzazione inesistente.';
+    if (org.members.indexOf(targetId) < 0) return 'Il paese non è membro.';
+    if (targetId === 'US' && (orgId === 'nato' || orgId === 'onu')) return 'Nessuno può espellere gli Stati Uniti da ' + org.name + '.';
+    org.members = org.members.filter(function (x) { return x !== targetId; });
+    org.members.forEach(function (id) { E.addRelation(state, targetId, id, -10); });
+    org.history.push({ date: Object.assign({}, state.date), type: 'espulsione', text: countryName(state, targetId) + ' espulso da ' + org.name + '.' });
+    E.pushNews(state, 'mondo', countryName(state, targetId) + ' espulso da ' + org.name,
+      'Decisione del consiglio: ' + countryName(state, targetId) + ' non è più membro.', targetId, 'bad');
+    E.logEvent(state, 'organizzazione', countryName(state, targetId) + ' espulso da ' + org.name + '.');
+    return countryName(state, targetId) + ' è stato espulso da ' + org.name + '.';
+  }
+
+  function suspendOrg(state, orgId, targetId, months) {
+    const org = getOrg(state, orgId);
+    if (!org) return 'Organizzazione inesistente.';
+    if (org.members.indexOf(targetId) < 0) return 'Il paese non è membro.';
+    org.suspended[targetId] = state.day + Math.round((months || 12) * 30.44);
+    org.history.push({ date: Object.assign({}, state.date), type: 'sospensione', text: countryName(state, targetId) + ' sospeso da ' + org.name + ' per ' + (months || 12) + ' mesi.' });
+    E.pushNews(state, 'mondo', countryName(state, targetId) + ' sospeso da ' + org.name, 'Sospensione dei diritti di voto e dei benefici per ' + (months || 12) + ' mesi.', targetId, 'bad');
+    return countryName(state, targetId) + ' è stato sospeso da ' + org.name + '.';
+  }
+
+  // ------------------------------------------------------------
+  //  Voti
+  // ------------------------------------------------------------
+  // conta i voti di chi è favorevole in base a una stima (relazioni, rivalità, interessi)
+  function estimateVotes(state, orgId, targetId, favor, weightFn) {
+    const org = getOrg(state, orgId);
+    if (!org) return { yes: 0, no: 0, abst: 0, total: 1, members: [] };
+    const wf = weightFn || function (id) { return voteWeight(state, orgId, id); };
+    let yes = 0, no = 0, abst = 0;
+    const details = [];
+    org.members.forEach(function (id) {
+      if (id === targetId) return; // chi propone non vota
+      if (isSuspended(state, orgId, id)) return;
+      const w = wf(id);
+      let p = 0.5;
+      const rel = E.getRelation(state, targetId, id);
+      if (favor) {
+        p = 0.42 + rel / 200;            // più vicini → più favorevoli
+        if (org.kind === 'militare') p = 0.4 + rel / 150;
+        if (org.kind === 'economica') p = 0.45 + rel / 180;
+      } else {
+        p = 0.58 - rel / 200;
+      }
+      p = U.clamp(p, 0.05, 0.95);
+      if (p > 0.52) yes += w * (p - 0.5) * 2 + w * 0.5;
+      else if (p < 0.42) no += w * (0.5 - p) * 2 + w * 0.5;
+      else abst += w;
+      details.push({ id: id, name: countryName(state, id), weight: w, p: p });
+    });
+    const tot = yes + no + abst;
+    if (tot <= 0) return { yes: 0, no: 0, abst: 0, total: 1, pct: 50, details: details };
+    // normalizza in percentuale dei votanti (esclusi gli astenuti)
+    const cast = yes + no;
+    return { yes: cast > 0 ? yes / cast * 100 : 50, no: cast > 0 ? no / cast * 100 : 50, abst: abst, total: tot, details: details };
+  }
+
+  function proposalThreshold(state, orgId, def) {
+    const rules = (cfgOrg(orgId) || {}).rules || {};
+    if (orgId === 'onu') return 55;           // risoluzioni ONU
+    if (rules.mutualDefense) return 60;      // decisioni militari
+    if (def && def.kind === 'economica') return 55;
+    return 55;
+  }
+
+  // ------------------------------------------------------------
+  //  Sanzioni collettive
+  // ------------------------------------------------------------
+  function sanctionCost(state, c, orgId) {
+    return Math.max(0.3, c.gdp * 0.006);
+  }
+
+  function orgSanction(state, orgId, actorId, targetId) {
+    const org = getOrg(state, orgId), def = cfgOrg(orgId);
+    const actor = state.countries[actorId];
+    if (!org || !def || !actor) return 'Dati non validi.';
+    if (!isMember(state, orgId, actorId)) return 'Devi essere membro di ' + org.name + ' per proporre sanzioni.';
+    if (targetId === actorId) return 'Non puoi sanzionare te stesso.';
+    const rel = E.getRelation(state, actorId, targetId);
+    if (rel > 0) return 'Le relazioni con ' + countryName(state, targetId) + ' sono troppo buone per sanzionarlo.';
+    const votes = estimateVotes(state, orgId, actorId, true);
+    const need = proposalThreshold(state, orgId, def);
+    if (votes.yes < need) {
+      org.votes = (org.votes || 0) + 1;
+      return 'Proposta bocciata: ' + votes.yes.toFixed(0) + '% a favore, serve il ' + need + '%.';
+    }
+    const cost = sanctionCost(state, actor, orgId);
+    actor.debt += cost;
+    org.sanctions.push({ target: targetId, by: actorId, from: state.day, until: state.day + 365 * 3, kind: 'sanzioni' });
+    org.votes = (org.votes || 0) + 1;
+    org.history.push({ date: Object.assign({}, state.date), type: 'sanzioni', text: org.name + ' sanziona ' + countryName(state, targetId) + '.' });
+    E.addRelation(state, actorId, targetId, -12);
+    org.members.forEach(function (id) {
+      if (id !== targetId && id !== actorId) E.addRelation(state, id, targetId, -4);
+      if (id !== actorId) E.addRelation(state, id, actorId, 1);
+    });
+    E.pushNews(state, 'mondo', org.name + ' sanziona ' + countryName(state, targetId),
+      'Sanzioni collettive approvate con il ' + votes.yes.toFixed(0) + '% dei voti. Commercio e crescita sotto pressione.', targetId, 'bad');
+    E.logEvent(state, 'organizzazione', 'Sanzioni di ' + org.name + ' contro ' + countryName(state, targetId) + '.');
+    return 'Sanzioni approvate: ' + votes.yes.toFixed(0) + '% dei voti a favore.';
+  }
+
+  // ------------------------------------------------------------
+  //  Voti del paese giocatore su una proposta (per l'IA)
+  // ------------------------------------------------------------
+  // Azioni automatiche dell'IA sulle organizzazioni (una volta l'anno)
+  function aiOrgs(state, rng) {
+    ensureOrgs(state);
+    // 1. pulizia: membri fantasma, sospensioni scadute
+    Object.keys(state.orgs).forEach(function (id) {
+      const o = state.orgs[id];
+      o.members = o.members.filter(function (m) { return !!(state.countries[m] || state.aiCountries[m]); });
+      if (o.suspended) Object.keys(o.suspended).forEach(function (k) { if (o.suspended[k] <= state.day) delete o.suspended[k]; });
+      if (o.sanctions) o.sanctions = o.sanctions.filter(function (s) { return s.until > state.day; });
+    });
+    // 2. espulsioni: un membro con relazioni pessime con gli altri può essere espulso
+    Object.keys(state.orgs).forEach(function (id) {
+      if (id === 'onu') return;
+      const o = state.orgs[id];
+      if (o.members.length < 4) return;
+      o.members.forEach(function (m) {
+        if (!state.aiCountries[m] && state.player && state.player.countryId === m) return; // mai espellere il giocatore senza voto
+        const others = o.members.filter(function (x) { return x !== m; });
+        let sum = 0; others.forEach(function (x) { sum += E.getRelation(state, m, x); });
+        const avg = sum / Math.max(1, others.length);
+        if (avg < -55 && rng.chance(0.10)) {
+          expelOrg(state, id, m);
+        } else if (avg < -35 && rng.chance(0.04)) {
+          suspendOrg(state, id, m, 12);
+        }
+      });
+    });
+    // 3. adesioni: paesi vicini a un blocco possono chiedere di entrare
+    const candidates = Object.keys(state.countries).concat(Object.keys(state.aiCountries));
+    Object.keys(state.orgs).forEach(function (id) {
+      const def = cfgOrg(id); const o = state.orgs[id];
+      if (!def || id === 'onu' || def.kind === 'militare' && id !== 'nato') return;
+      if (def.maxMembers && o.members.length >= def.maxMembers) return;
+      if (!rng.chance(0.08)) return;
+      const outside = candidates.filter(function (x) { return o.members.indexOf(x) < 0 && !state.orgs[id].suspended[x]; });
+      if (!outside.length) return;
+      const pick = outside[Math.floor(rng.next() * outside.length)];
+      if (state.player && state.player.role === 'capo' && state.player.countryId === pick) return; // il giocatore decide da sé
+      if (def.rivalOf && state.orgs[def.rivalOf] && state.orgs[def.rivalOf].members.indexOf(pick) >= 0) return; // non rompere alleanze storiche in automatico
+      let sum = 0; o.members.forEach(function (m) { sum += E.getRelation(state, pick, m); });
+      const avg = sum / Math.max(1, o.members.length);
+      if (avg > 25) {
+        const defMax = def.maxMembers || 0;
+        if (!defMax || o.members.length < defMax) {
+          o.members.push(pick);
+          o.history.push({ date: Object.assign({}, state.date), type: 'adesione', text: countryName(state, pick) + ' entra in ' + o.name + '.' });
+          E.pushNews(state, 'mondo', countryName(state, pick) + ' entra in ' + o.name, 'Nuovo membro ammesso con il consenso degli alleati.', pick, 'info');
+        }
+      }
+    });
+    // 4. sanzioni collettive: contro chi è in guerra o ha relazioni pessime con i membri
+    Object.keys(state.orgs).forEach(function (id) {
+      if (id === 'onu') return;
+      const def = cfgOrg(id); const o = state.orgs[id];
+      if (!def || def.kind === 'militare') return;
+      if (!rng.chance(0.05)) return;
+      const bad = Object.keys(state.countries).concat(Object.keys(state.aiCountries)).filter(function (x) {
+        if (o.members.indexOf(x) >= 0) return false;
+        if (o.sanctions.some(function (s) { return s.target === x; })) return false;
+        const c = state.countries[x] || state.aiCountries[x];
+        return c && ((c.army && c.army.war) || (state.countries[x] && state.countries[x].flags && state.countries[x].flags.war));
+      });
+      if (!bad.length) return;
+      const target = bad[Math.floor(rng.next() * bad.length)];
+      o.sanctions.push({ target: target, by: 'consiglio', from: state.day, until: state.day + 365 * 2, kind: 'sanzioni' });
+      o.history.push({ date: Object.assign({}, state.date), type: 'sanzioni', text: o.name + ' sanziona ' + countryName(state, target) + '.' });
+      E.pushNews(state, 'mondo', o.name + ' sanziona ' + countryName(state, target), 'Sanzioni collettive contro il paese in conflitto.', target, 'warn');
+    });
+  }
+
+  // ------------------------------------------------------------
+  //  Riforma / creazione di una nuova organizzazione (solo giocatore)
+  // ------------------------------------------------------------
+  function foundOrg(state, actorId, name, kind, members) {
+    const c = state.countries[actorId];
+    if (!c) return 'Paese non valido.';
+    if (!name || name.length < 3) return 'Nome troppo corto.';
+    const cost = Math.max(2, c.gdp * 0.01);
+    if (c.debt + cost > c.gdp * 2.5) return 'Debito troppo alto.';
+    const id = 'co' + (Object.keys(state.orgs).length + 1) + '_' + U.hashStr(name) % 10000;
+    const mem = ['actor'];
+    const memList = [actorId];
+    (members || []).forEach(function (m) { if (m !== actorId && (state.countries[m] || state.aiCountries[m]) && memList.indexOf(m) < 0 && E.getRelation(state, actorId, m) > 15) memList.push(m); });
+    state.orgs[id] = { id: id, name: name, short: name.slice(0, 6).toUpperCase(), kind: kind || 'economica', color: '#ffd166', weight: 'gdp',
+      members: memList, def: [], leader: actorId, suspended: {}, sanctions: [], founded: state.date.y, proposals: 0, votes: 0, history: [] };
+    // registra la definizione perché gli effetti economici funzionino
+    AP.data.config.ORGS.push({ id: id, name: name, short: state.orgs[id].short, kind: kind || 'economica', color: '#ffd166', weight: 'gdp',
+      members: memList.slice(), maxMembers: 40, rivalOf: null, rules: { growth: 0.2, trade: 0.1, vote: true }, desc: 'Organizzazione fondata da ' + c.name + '.' });
+    c.debt += cost;
+    memList.forEach(function (m) { memList.forEach(function (o2) { if (m !== o2) E.addRelation(state, m, o2, 8); }); });
+    E.pushNews(state, 'mondo', c.name + ' fonda ' + name, 'Nuova organizzazione internazionale con ' + memList.length + ' paesi fondatori.', actorId, 'good');
+    E.logEvent(state, 'organizzazione', c.name + ' fonda ' + name + '.');
+    return 'Fondata ' + name + ' con ' + memList.length + ' membri.';
+  }
+
+  // ------------------------------------------------------------
+  //  Espone
+  // ------------------------------------------------------------
+  AP.orgs = {
+    ensureOrgs: ensureOrgs, cfgOrg: cfgOrg, getOrg: getOrg, allOrgIds: allOrgIds,
+    isMember: isMember, isSuspended: isSuspended, activeMember: activeMember,
+    voteWeight: voteWeight, totalWeight: totalWeight, orgPower: orgPower, orgRanking: orgRanking,
+    memberEffects: memberEffects, oilPriceEffect: oilPriceEffect,
+    joinOrg: joinOrg, leaveOrg: leaveOrg, expelOrg: expelOrg, suspendOrg: suspendOrg,
+    joinCost: joinCost, sanctionCost: sanctionCost, orgSanction: orgSanction,
+    estimateVotes: estimateVotes, proposalThreshold: proposalThreshold,
+    aiOrgs: aiOrgs, foundOrg: foundOrg, countryName: countryName
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* js/diplomacy.js */
+/* ============================================================
+   ATLANTE DEL POTERE — js/diplomacy.js
+   Trattati, alleanze, patti commerciali, aiuti, mediazione,
+   pressioni, missioni di pace. Ogni trattato ha durata e
+   conseguenze visibili su economia e relazioni.
+   ============================================================ */
+(function (root) {
+  'use strict';
+  const AP = root.AP = root.AP || {};
+  const U = AP.util, E = AP.engine;
+
+  const TREATY_TYPES = {
+    alleanza: { name: 'Alleanza militare', months: 120, cost: 0.008, rel: 18, desc: 'Difesa reciproca: chi viene attaccato riceve aiuto. Relazioni in forte crescita.' },
+    commerciale: { name: 'Patto commerciale', months: 96, cost: 0.004, rel: 12, desc: 'Dazi ridotti e scambi facilitati: crescita per entrambi.' },
+    ricerca: { name: 'Accordo di ricerca', months: 84, cost: 0.005, rel: 10, desc: 'Scambio tecnologico: spesa in ricerca più produttiva.' },
+    energia: { name: 'Accordo energetico', months: 96, cost: 0.006, rel: 10, desc: 'Forniture stabili: energia più indipendente e prezzi calmierati.' },
+    pace: { name: 'Missione di pace', months: 72, cost: 0.01, rel: 16, desc: 'Forze di pace congiunte: prestigio e stabilità.' }
+  };
+
+  function ensureDiplomacy(state) {
+    if (!state.treaties) state.treaties = [];
+    if (!state.diplomacy) state.diplomacy = { aid: [], pressure: {}, mediations: 0, sanctions: [] };
+    if (!state.diplomacy.pressure) state.diplomacy.pressure = {};
+    if (!state.diplomacy.log) state.diplomacy.log = [];
+    if (!state.diplomacy.aid) state.diplomacy.aid = [];
+    if (!state.diplomacy.sanctions) state.diplomacy.sanctions = [];
+  }
+
+  function countryName(state, id) { return (state.countries[id] || state.aiCountries[id] || { name: id }).name; }
+
+  // trattati attivi tra due paesi
+  function treatiesBetween(state, a, b) {
+    ensureDiplomacy(state);
+    return state.treaties.filter(function (t) {
+      const x = t.a === a && t.b === b || t.a === b && t.b === a;
+      return x && t.until > state.day;
+    });
+  }
+  function hasTreaty(state, a, b, type) {
+    return treatiesBetween(state, a, b).some(function (t) { return !type || t.type === type; });
+  }
+
+  // ------------------------------------------------------------
+  //  Proporre un trattato (il paese giocatore è a)
+  // ------------------------------------------------------------
+  function proposeTreaty(state, actorId, targetId, type) {
+    ensureDiplomacy(state);
+    const c = state.countries[actorId];
+    const t = state.countries[targetId] || state.aiCountries[targetId];
+    const def = TREATY_TYPES[type];
+    if (!c || !t || !def) return 'Dati non validi.';
+    if (targetId === actorId) return 'Non puoi firmare un trattato con te stesso.';
+    if (hasTreaty(state, actorId, targetId, type)) return 'Trattato già attivo con ' + t.name + '.';
+    const rel = E.getRelation(state, actorId, targetId);
+    const need = type === 'alleanza' ? 45 : type === 'commerciale' ? 20 : type === 'ricerca' ? 30 : type === 'energia' ? 25 : 0;
+    if (rel < need) return 'Relazioni insufficienti con ' + t.name + ' (' + rel.toFixed(0) + '/100, servono ' + need + ').';
+    if (t.army && t.army.war) return t.name + ' è in guerra: niente trattati.';
+    const cost = Math.max(0.2, c.gdp * def.cost);
+    c.debt += cost;
+    // la controparte IA accetta se la relazione è sufficiente e non è rivale di un blocco del quale fa parte
+    const accept = rel >= need + (type === 'alleanza' ? 0 : -10) || (type === 'pace' && rel > 0);
+    if (!accept) return t.name + ' rifiuta la proposta.';
+    state.treaties.push({ id: 't' + (state.treaties.length + 1), a: actorId, b: targetId, type: type, from: state.day, until: state.day + def.months * 30.44 });
+    E.addRelation(state, actorId, targetId, def.rel);
+    // la controparte a sua volta migliora con gli alleati del giocatore?
+    E.pushNews(state, 'mondo', (type === 'alleanza' ? 'Alleanza firmata: ' : type === 'commerciale' ? 'Patto commerciale: ' : 'Accordo: ') + c.name + ' — ' + t.name,
+      def.name + '. ' + def.desc, actorId, 'good');
+    E.logEvent(state, 'diplomazia', def.name + ' tra ' + c.name + ' e ' + t.name + '.');
+    return 'Firmato: ' + def.name + ' con ' + t.name + '.';
+  }
+
+  // ------------------------------------------------------------
+  //  Aiuti economici (una tantum o canale continuo)
+  // ------------------------------------------------------------
+  function sendAid(state, actorId, targetId, amountB) {
+    ensureDiplomacy(state);
+    const c = state.countries[actorId];
+    const t = state.countries[targetId] || state.aiCountries[targetId];
+    if (!c || !t) return 'Dati non validi.';
+    const amount = Math.max(0.1, amountB || c.gdp * 0.005);
+    if (c.debt + amount > c.gdp * 2.5) return 'Debito troppo alto per inviare aiuti.';
+    c.debt += amount;
+    if (state.aiCountries[targetId]) {
+      state.aiCountries[targetId].gdp += amount * 0.5;
+    } else {
+      state.countries[targetId].gdp += amount * 0.5;
+      state.countries[targetId].debt = Math.max(0, state.countries[targetId].debt - amount * 0.3);
+    }
+    E.addRelation(state, actorId, targetId, 10);
+    c.approval = U.clamp(c.approval - 0.5, 3, 95);
+    E.pushNews(state, 'mondo', c.name + ' invia aiuti a ' + t.name, 'Pacchetto da ' + U.money(amount) + '. Relazioni più salde.', actorId, 'info');
+    E.logEvent(state, 'diplomazia', 'Aiuti a ' + t.name + ': ' + U.money(amount) + '.');
+    return 'Aiuti inviati a ' + t.name + ' (' + U.money(amount) + ').';
+  }
+
+  // ------------------------------------------------------------
+  //  Pressioni / minacce economiche
+  // ------------------------------------------------------------
+  function pressure(state, actorId, targetId) {
+    ensureDiplomacy(state);
+    const c = state.countries[actorId];
+    const t = state.countries[targetId] || state.aiCountries[targetId];
+    if (!c || !t) return 'Dati non validi.';
+    const rel = E.getRelation(state, actorId, targetId);
+    if (rel > 20) return 'Le relazioni con ' + t.name + ' sono troppo buone per una pressione.';
+    E.addRelation(state, actorId, targetId, -8);
+    // pressione: se il target è più debole, cede qualcosa
+    const weaker = (t.gdp || 0) < c.gdp * 0.6;
+    if (weaker && rel < 0) {
+      c.flags.prestige = (c.flags.prestige || 0) + 1;
+      if (state.aiCountries[targetId]) state.aiCountries[targetId].gdp *= 0.998;
+      E.pushNews(state, 'mondo', c.name + ' mette sotto pressione ' + t.name, 'Minacce economiche e navali: il paese più debole cede.', actorId, 'warn');
+      return 'Pressione riuscita: ' + t.name + ' cede terreno.';
+    }
+    E.pushNews(state, 'mondo', c.name + ' alza la tensione con ' + t.name, 'Scambio di minacce e manovre militari.', actorId, 'warn');
+    return 'Pressione su ' + t.name + ': relazioni più tese.';
+  }
+
+  // ------------------------------------------------------------
+  //  Mediazione (pace tra due paesi in guerra)
+  // ------------------------------------------------------------
+  function mediate(state, actorId, aId, bId) {
+    ensureDiplomacy(state);
+    const a = state.countries[aId] || state.aiCountries[aId];
+    const b = state.countries[bId] || state.aiCountries[bId];
+    if (!a || !b) return 'Dati non validi.';
+    const atWar = (a.army && a.army.war && a.army.war.enemyId === bId) || (b.army && b.army.war && b.army.war.enemyId === aId) || (state.aiCountries[aId] && state.aiCountries[aId].warWith === bId);
+    if (!atWar) return 'Non sono in guerra tra loro.';
+    state.diplomacy.mediations++;
+    const c = state.countries[actorId];
+    c.flags.prestige = (c.flags.prestige || 0) + 3;
+    c.approval = U.clamp(c.approval + 1, 3, 95);
+    if (state.countries[aId] && state.countries[aId].army.war) E.endWar(state, state.countries[aId], state.countries[bId] || null, 'stanchezza', null);
+    if (state.countries[bId] && state.countries[bId].army.war) E.endWar(state, state.countries[bId], state.countries[aId] || null, 'stanchezza', null);
+    if (state.aiCountries[aId]) state.aiCountries[aId].warWith = null;
+    if (state.aiCountries[bId]) state.aiCountries[bId].warWith = null;
+    E.pushNews(state, 'mondo', 'Mediazione di ' + c.name + ' tra ' + a.name + ' e ' + b.name, 'Cessate il fuoco firmato: prestigio internazionale in crescita.', actorId, 'good');
+    return 'Mediazione riuscita: ' + a.name + ' e ' + b.name + ' firmano il cessate il fuoco.';
+  }
+
+  // ------------------------------------------------------------
+  //  Sanzioni mirate (diplomatiche, economiche, tecnologiche)
+  // ------------------------------------------------------------
+  function targetedSanction(state, actorId, targetId, kind) {
+    ensureDiplomacy(state);
+    const c = state.countries[actorId];
+    const t = state.countries[targetId] || state.aiCountries[targetId];
+    if (!c || !t) return 'Dati non validi.';
+    const rel = E.getRelation(state, actorId, targetId);
+    if (rel > 10) return 'Relazioni troppo buone per sanzionare ' + t.name + '.';
+    const list = state.diplomacy.sanctions;
+    if (list.some(function (s) { return s.target === targetId && s.kind === kind && s.until > state.day; })) return 'Sanzione ' + kind + ' già in vigore.';
+    list.push({ by: actorId, target: targetId, kind: kind, from: state.day, until: state.day + 365 * 2 });
+    E.addRelation(state, actorId, targetId, -9);
+    if (kind === 'economica') { c.gdp *= 0.999; if (state.aiCountries[targetId]) state.aiCountries[targetId].gdp *= 0.995; }
+    if (kind === 'tecnologica') { c.flags.prestige = (c.flags.prestige || 0) + 1; }
+    E.pushNews(state, 'mondo', c.name + ' impone sanzioni ' + kind + ' a ' + t.name, 'Misure restrittive in vigore.', actorId, 'warn');
+    return 'Sanzioni ' + kind + ' imposte a ' + t.name + '.';
+  }
+
+  // ------------------------------------------------------------
+  //  Missione militare congiunta (richiede alleanza)
+  // ------------------------------------------------------------
+  function jointMission(state, actorId, targetId) {
+    const c = state.countries[actorId];
+    const t = state.countries[targetId] || state.aiCountries[targetId];
+    if (!c || !t) return 'Dati non validi.';
+    if (!hasTreaty(state, actorId, targetId, 'alleanza')) return 'Serve un alleanza militare con ' + t.name + '.';
+    const cost = Math.max(0.2, c.gdp * 0.004);
+    if (c.debt + cost > c.gdp * 2.5) return 'Debito troppo alto.';
+    c.debt += cost;
+    c.army.readiness = U.clamp(c.army.readiness + 4, 10, 100);
+    c.flags.prestige = (c.flags.prestige || 0) + 2;
+    E.addRelation(state, actorId, targetId, 6);
+    if (state.countries[targetId]) state.countries[targetId].army.readiness = U.clamp(state.countries[targetId].army.readiness + 4, 10, 100);
+    E.pushNews(state, 'mondo', 'Esercitazione congiunta ' + c.name + ' — ' + t.name, 'Manovre militari congiunte: prontezza e intesa in crescita.', actorId, 'info');
+    return 'Missione congiunta con ' + t.name + ': prontezza +4.';
+  }
+
+  // ------------------------------------------------------------
+  //  Effetti mensili dei trattati e delle sanzioni
+  // ------------------------------------------------------------
+  function monthly(state) {
+    ensureDiplomacy(state);
+    // scadenza trattati
+    const expired = state.treaties.filter(function (t) { return t.until <= state.day; });
+    if (expired.length) {
+      state.treaties = state.treaties.filter(function (t) { return t.until > state.day; });
+      expired.forEach(function (t) {
+        E.logEvent(state, 'diplomazia', 'Scaduto il trattato ' + TREATY_TYPES[t.type].name.toLowerCase() + ' tra ' + countryName(state, t.a) + ' e ' + countryName(state, t.b) + '.');
+      });
+    }
+    // sanzioni scadute
+    state.diplomacy.sanctions = state.diplomacy.sanctions.filter(function (s) { return s.until > state.day; });
+    // effetti economici per i paesi giocabili
+    Object.keys(state.countries).forEach(function (id) {
+      const c = state.countries[id];
+      let gBonus = 0;
+      state.treaties.forEach(function (t) {
+        if (t.until <= state.day) return;
+        if (t.a !== id && t.b !== id) return;
+        if (t.type === 'commerciale') gBonus += 0.25;
+        if (t.type === 'ricerca') gBonus += 0.15;
+        if (t.type === 'energia') gBonus += 0.1;
+        if (t.type === 'alleanza') gBonus += 0.05;
+      });
+      state.diplomacy.sanctions.forEach(function (s) {
+        if (s.target === id) gBonus -= s.kind === 'economica' ? 0.8 : s.kind === 'tecnologica' ? 0.4 : 0.2;
+      });
+      if (gBonus !== 0) {
+        c.mods.push({ growth: gBonus, months: 1, _tmpDipl: true });
+      }
+    });
+    // pulizia dei modificatori diplomatici temporanei del mese scorso
+    Object.keys(state.countries).forEach(function (id) {
+      const c = state.countries[id];
+      c.mods = c.mods.filter(function (m) { return !m._tmpDipl; });
+    });
+  }
+
+  // ------------------------------------------------------------
+  //  Rapporti d'affari: il giocatore può chiedere un accordo commerciale
+  // ------------------------------------------------------------
+  function tradeDeal(state, actorId, targetId) { return proposeTreaty(state, actorId, targetId, 'commerciale'); }
+
+  AP.diplomacy = {
+    TREATY_TYPES: TREATY_TYPES, ensureDiplomacy: ensureDiplomacy,
+    treatiesBetween: treatiesBetween, hasTreaty: hasTreaty,
+    proposeTreaty: proposeTreaty, sendAid: sendAid, pressure: pressure,
+    mediate: mediate, targetedSanction: targetedSanction, jointMission: jointMission,
+    monthly: monthly, tradeDeal: tradeDeal
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* js/war.js */
+/* ============================================================
+   ATLANTE DEL POTERE — js/war.js
+   Conflitti tattici (prima versione):
+   - ogni guerra ha 4 fronti (Nord, Centro, Sud, Mare)
+   - unità: fanteria, corazzati, artiglieria, aviazione, marina
+   - risoluzione giornaliera con logistica, prontezza, tecnologia
+   - avanzamento/ritirata dei fronti, occupazione, resa
+   - log di battaglia consultabile nella scheda Difesa
+   ============================================================ */
+(function (root) {
+  'use strict';
+  const AP = root.AP = root.AP || {};
+  const U = AP.util, E = AP.engine;
+
+  const FRONTS = ['Fronte Nord', 'Fronte Centro', 'Fronte Sud', 'Fronte Marittimo'];
+  const UNIT_TYPES = {
+    fanteria: { name: 'Fanteria', icon: '🪖', cost: 0.4, atk: 1.0, def: 1.1, speed: 1 },
+    corazzati: { name: 'Corazzati', icon: '🚜', cost: 1.0, atk: 1.8, def: 1.2, speed: 2 },
+    artiglieria: { name: 'Artiglieria', icon: '🎯', cost: 0.8, atk: 1.5, def: 0.8, speed: 0 },
+    aviazione: { name: 'Aviazione', icon: '✈️', cost: 1.6, atk: 2.0, def: 1.0, speed: 3 },
+    marina: { name: 'Marina', icon: '🚢', cost: 1.4, atk: 1.6, def: 1.3, speed: 2 }
+  };
+
+  function ensureWar(state) {
+    if (!state.wars) state.wars = {};
+  }
+
+  // ------------------------------------------------------------
+  //  Creazione di un conflitto tattico
+  // ------------------------------------------------------------
+  function startWar(state, aId, bId) {
+    ensureWar(state);
+    const key = aId < bId ? aId + '|' + bId : bId + '|' + aId;
+    if (state.wars[key]) return state.wars[key];
+    const a = state.countries[aId] || state.aiCountries[aId];
+    const b = state.countries[bId] || state.aiCountries[bId];
+    if (!a || !b) return null;
+    const w = {
+      key: key, a: aId, b: bId, started: state.day, day: 0,
+      fronts: FRONTS.map(function (f) { return { name: f, pos: 0, aPow: 0, bPow: 0 }; }),
+      occupation: { a: 0, b: 0 },
+      units: { a: [], b: [] },
+      logistics: { a: 70, b: 70 },
+      morale: { a: 70, b: 70 },
+      casualties: { a: 0, b: 0 },
+      log: [], ended: false, winner: null, result: null,
+      warCost: { a: 0, b: 0 }
+    };
+    // unità iniziali proporzionali alle forze armate
+    w.units.a = makeUnits(a, true);
+    w.units.b = makeUnits(b, false);
+    state.wars[key] = w;
+    logLine(state, w, 'Inizio delle ostilità tra ' + a.name + ' e ' + b.name + '.');
+    return w;
+  }
+
+  function makeUnits(c, isA) {
+    const size = (c.army && c.army.size) || 1;
+    const out = [];
+    const composition = [
+      ['fanteria', 0.50], ['corazzati', 0.18], ['artiglieria', 0.14], ['aviazione', 0.10], ['marina', 0.08]
+    ];
+    composition.forEach(function (cp) {
+      const n = Math.max(1, Math.round(size * cp[1] * 4));
+      for (let i = 0; i < n; i++) {
+        out.push({ id: i, type: cp[0], strength: 100, morale: 70 + Math.random() * 20, xp: 2, front: i % 4 });
+      }
+    });
+    out.forEach(function (u, i) { u.id = i; u.front = i % 4; });
+    return out;
+  }
+
+  function logLine(state, w, text) {
+    w.log.unshift({ date: Object.assign({}, state.date), text: text });
+    if (w.log.length > 60) w.log.length = 60;
+  }
+
+  // ------------------------------------------------------------
+  //  Potenza di un lato su un fronte
+  // ------------------------------------------------------------
+  function powerOnFront(state, w, side, frontIdx) {
+    const cid = side === 'a' ? w.a : w.b;
+    const c = state.countries[cid] || state.aiCountries[cid];
+    if (!c) return 0;
+    const units = w.units[side].filter(function (u) { return u.front === frontIdx && u.strength > 0; });
+    let p = 0;
+    units.forEach(function (u) {
+      const def = UNIT_TYPES[u.type];
+      const base = def.atk * 0.6 + def.def * 0.4;
+      p += (u.strength / 100) * (u.morale / 100) * base * (1 + u.xp * 0.03);
+    });
+    // modificatori del paese
+    const tech = ((c.army && c.army.tech) || 40) / 100;
+    const readiness = ((c.army && c.army.readiness) || 50) / 100;
+    const logistics = (w.logistics[side] || 60) / 100;
+    const occupationBonus = 1 + ((w.occupation[side] || 0) / 100) * 0.35;
+    // deterrenza / alleanze: se il paese ha alleati con trattato di alleanza attivo, +bonus
+    let allyBonus = 1;
+    if (state.diplomacy && state.treaties) {
+      const allies = state.treaties.filter(function (t) { return t.until > state.day && t.type === 'alleanza' && (t.a === cid || t.b === cid); });
+      allyBonus += Math.min(0.25, allies.length * 0.05);
+    }
+    // bonus difensivo: chi è attaccato combatte sul proprio territorio (+18%)
+    const isAttacker = (side === 'a') === (w.a === cid);
+    const defBonus = isAttacker ? 1.0 : 1.18;
+    // forza degli alleati nel blocco militare (se membro di un'organizzazione con difesa comune)
+    let orgBonus = 1;
+    if (AP.orgs) {
+      const eff = AP.orgs.memberEffects(state, c);
+      orgBonus += (eff.defense || 0) * 0.3 + (eff.deterrence || 0) * 0.2;
+    }
+    return p * (0.7 + tech * 0.5) * (0.85 + readiness * 0.35) * (0.7 + logistics * 0.5) * occupationBonus * allyBonus * orgBonus * defBonus;
+  }
+
+  // ------------------------------------------------------------
+  //  Giornata di guerra
+  // ------------------------------------------------------------
+  function warDay(state) {
+    ensureWar(state);
+    const keys = Object.keys(state.wars);
+    if (!keys.length) return;
+    keys.forEach(function (k) {
+      const w = state.wars[k];
+      if (w.ended) return;
+      w.day++;
+      const rng = new U.Rng(U.hashStr('twar:' + state.seed + ':' + k + ':' + state.day));
+      const ca = state.countries[w.a] || state.aiCountries[w.a];
+      const cb = state.countries[w.b] || state.aiCountries[w.b];
+      if (!ca || !cb) { w.ended = true; w.result = 'annullata'; return; }
+
+      // 1. fronti
+      for (let f = 0; f < w.fronts.length; f++) {
+        const fr = w.fronts[f];
+        const pa = powerOnFront(state, w, 'a', f);
+        const pb = powerOnFront(state, w, 'b', f);
+        fr.aPow = pa; fr.bPow = pb;
+        const diff = (pa - pb) / Math.max(1, pa + pb);
+        // lo squilibrio conta in modo non lineare: un vantaggio schiacciante sfonda, uno lieve logora
+        let delta = Math.sign(diff) * Math.pow(Math.abs(diff), 1.5) * 0.55;
+        if (fr.name === 'Fronte Marittimo') delta *= 0.6; // il mare è più lento
+        delta += (rng.next() - 0.5) * 0.25;
+        fr.pos = U.clamp(fr.pos + delta, -100, 100);
+        if (fr.pos > 15 && delta > 0 && rng.chance(0.05)) logLine(state, w, ca.name + ' avanza su ' + fr.name + ' (settori occupati ' + fr.pos.toFixed(0) + ').');
+        if (fr.pos < -15 && delta < 0 && rng.chance(0.05)) logLine(state, w, cb.name + ' avanza su ' + fr.name + ' (settori occupati ' + fr.pos.toFixed(0) + ').');
+      }
+
+      // 2. occupazione e morale
+      const avgA = w.fronts.reduce(function (s, f) { return s + Math.max(0, f.pos); }, 0) / 4;
+      const avgB = w.fronts.reduce(function (s, f) { return s + Math.max(0, -f.pos); }, 0) / 4;
+      w.occupation.a = U.clamp(avgA, 0, 100);
+      w.occupation.b = U.clamp(avgB, 0, 100);
+      // 3. perdite e logistica
+      const lossA = Math.abs(rng.gauss()) * 0.12 * (1 + avgB / 70) + (avgB > 40 ? 0.05 : 0);
+      const lossB = Math.abs(rng.gauss()) * 0.12 * (1 + avgA / 70) + (avgA > 40 ? 0.05 : 0);
+      w.casualties.a += Math.round(lossA * 1200);
+      w.casualties.b += Math.round(lossB * 1200);
+      // consumo di forza delle unità
+      ['a', 'b'].forEach(function (side) {
+        const loss = side === 'a' ? lossA : lossB;
+        w.units[side].forEach(function (u) { if (u.strength > 0) { u.strength = Math.max(0, u.strength - loss * (0.5 + rng.next())); u.xp = Math.min(100, u.xp + 0.02); } });
+      });
+      // 4. logistica e morale
+      const cstA = 1 - (w.occupation.a / 100) * 0.1;
+      const cstB = 1 - (w.occupation.b / 100) * 0.1;
+      w.logistics.a = U.clamp(w.logistics.a + (72 - w.logistics.a) * 0.02 - (avgB > 30 ? 0.22 : 0), 5, 100);
+      w.logistics.b = U.clamp(w.logistics.b + (72 - w.logistics.b) * 0.02 - (avgA > 30 ? 0.22 : 0), 5, 100);
+      w.morale.a = U.clamp(w.morale.a + (62 - w.morale.a) * 0.02 + (avgA - avgB) * 0.004 - (w.casualties.a > 150000 ? 0.05 : 0), 5, 100);
+      w.morale.b = U.clamp(w.morale.b + (62 - w.morale.b) * 0.02 + (avgB - avgA) * 0.004 - (w.casualties.b > 150000 ? 0.05 : 0), 5, 100);
+      ['a', 'b'].forEach(function (side) { w.units[side].forEach(function (u) { u.morale = U.clamp(u.morale + (w.morale[side] - u.morale) * 0.05, 5, 100); }); });
+      // 5. costi di guerra mensili (accumulati)
+      w.warCost.a += (ca.gdp || 1) * 0.0008;
+      w.warCost.b += (cb.gdp || 1) * 0.0008;
+      // 6. esito
+      const frontScore = w.fronts.reduce(function (s, f) { return s + f.pos; }, 0) / 4;
+      const minDays = 45;
+      if (w.day >= minDays && (frontScore > 58 || w.occupation.a > 72)) return endWarTattico(state, w, 'a');
+      if (w.day >= minDays && (frontScore < -58 || w.occupation.b > 72)) return endWarTattico(state, w, 'b');
+      if (w.day > 365 * 4) return endWarTattico(state, w, 'tregua');
+      if (w.casualties.a > 900000 && w.casualties.b > 900000) return endWarTattico(state, w, 'tregua');
+    });
+  }
+
+  function endWarTattico(state, w, winner) {
+    w.ended = true; w.winner = winner;
+    const ca = state.countries[w.a] || state.aiCountries[w.a];
+    const cb = state.countries[w.b] || state.aiCountries[w.b];
+    let text = '';
+    if (winner === 'a') { w.result = ca.name + ' vince la guerra'; text = ca.name + ' vince il conflitto e occupa il territorio nemico.'; }
+    else if (winner === 'b') { w.result = cb.name + ' vince la guerra'; text = cb.name + ' vince il conflitto e occupa il territorio nemico.'; }
+    else { w.result = 'Tregua per esaurimento'; text = 'Nessuno prevale: tregua dopo anni di scontri.'; }
+    const playA = state.countries[w.a], playB = state.countries[w.b];
+    // chiude il conflitto semplificato nell'engine (solo per i paesi giocabili)
+    if (winner === 'a') {
+      if (playA) E.endWar(state, playA, playB || null, 'vittoria', null);
+      else if (playB) E.endWar(state, playB, null, 'sconfitta', null);
+    } else if (winner === 'b') {
+      if (playB) E.endWar(state, playB, playA || null, 'vittoria', null);
+      else if (playA) E.endWar(state, playA, null, 'sconfitta', null);
+    } else {
+      if (playA) E.endWar(state, playA, playB || null, 'stanchezza', null);
+      else if (playB) E.endWar(state, playB, null, 'stanchezza', null);
+    }
+    // paese IA coinvolto: azzera lo stato di guerra
+    [w.a, w.b].forEach(function (cid) { if (state.aiCountries[cid]) state.aiCountries[cid].warWith = null; });
+    logLine(state, w, text);
+    E.pushNews(state, 'guerra', 'Fine della guerra: ' + w.result, text + ' Perdite: ' + ca.name + ' ' + Math.round(w.casualties.a / 1000) + 'k, ' + cb.name + ' ' + Math.round(w.casualties.b / 1000) + 'k.', w.a, 'bad');
+    E.logEvent(state, 'guerra', 'Conflitto tattico concluso: ' + w.result + '.');
+  }
+
+  // ------------------------------------------------------------
+  //  Ordini del giocatore
+  // ------------------------------------------------------------
+  function myActive(state) {
+    // trova il conflitto attivo del paese giocatore
+    if (!state.wars) return null;
+    const pid = state.player && state.player.countryId;
+    const own = (state.countries[pid] && state.countries[pid].id) || pid;
+    if (!own) return null;
+    return activeFor(state, own) || activeFor(state, pid);
+  }
+  function orderMove(state, side, unitIdx, frontIdx) {
+    const w = myActive(state);
+    if (!w) return 'Nessun conflitto attivo.';
+    const u = w.units[side] && w.units[side][unitIdx];
+    if (!u) return 'Unità inesistente.';
+    if (u.strength <= 5) return 'Unità troppo debole.';
+    u.front = U.clamp(frontIdx, 0, 3);
+    return UNIT_TYPES[u.type].name + ' spostata su ' + FRONTS[u.front] + '.';
+  }
+  function reinforce(state, side) {
+    const w = myActive(state);
+    if (!w) return 'Nessun conflitto attivo.';
+    const cid = side === 'a' ? w.a : w.b;
+    const c = state.countries[cid];
+    if (!c) return 'Paese non giocabile.';
+    const cost = Math.max(0.3, c.gdp * 0.004);
+    if (c.debt + cost > c.gdp * 2.5) return 'Debito troppo alto.';
+    c.debt += cost;
+    let added = 0;
+    ['fanteria', 'corazzati', 'artiglieria'].forEach(function (t) {
+      for (let i = 0; i < 3; i++) {
+        const n = Math.max(1, Math.round(((c.army && c.army.size) || 1) * 0.016));
+        for (let j = 0; j < n; j++) { w.units[side].push({ id: w.units[side].length, type: t, strength: 100, morale: 65, xp: 0, front: (w.day + j) % 4 }); added++; }
+      }
+    });
+    return 'Rinforzi: ' + added + ' nuove unità al fronte.';
+  }
+
+  // ------------------------------------------------------------
+  //  Vista per la UI
+  // ------------------------------------------------------------
+  function activeFor(state, countryId) {
+    if (!state.wars) return null;
+    const keys = Object.keys(state.wars);
+    for (let i = 0; i < keys.length; i++) {
+      const w = state.wars[keys[i]];
+      if (!w.ended && (w.a === countryId || w.b === countryId)) return w;
+    }
+    return null;
+  }
+  function closeWarBetween(state, aId, bId) {
+    if (!state.wars) return;
+    Object.keys(state.wars).forEach(function (k) {
+      const w = state.wars[k];
+      if (w.ended) return;
+      if ((w.a === aId && w.b === bId) || (w.a === bId && w.b === aId)) { w.ended = true; w.winner = 'tregua'; w.result = 'Cessate il fuoco'; }
+    });
+  }
+  function listWars(state) {
+    if (!state.wars) return [];
+    return Object.keys(state.wars).map(function (k) { return state.wars[k]; }).sort(function (x, y) { return y.started - x.started; });
+  }
+
+  AP.war = {
+    FRONTS: FRONTS, UNIT_TYPES: UNIT_TYPES, ensureWar: ensureWar, startWar: startWar,
+    warDay: warDay, endWarTattico: endWarTattico, powerOnFront: powerOnFront,
+    orderMove: orderMove, reinforce: reinforce, activeFor: activeFor, myActive: myActive, listWars: listWars, closeWarBetween: closeWarBetween
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2442,6 +3565,26 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     }
     // 4. Opposizione
     aiOpposition(state, rng);
+    // 5. organizzazioni internazionali (espulsioni, adesioni, sanzioni)
+    if (AP.orgs) AP.orgs.aiOrgs(state, new U.Rng(U.hashStr('orgs:' + state.seed + ':' + Math.floor(state.day / 30.44))));
+    // 6. decisioni automatiche sui trattati: se il paese è membro di un blocco, firma accordi con gli alleati
+    if (state.date.m === 3 && state.date.d <= 3 && AP.diplomacy) aiTreaties(state, rng);
+  }
+
+  // Trattati e alleanze automatiche tra paesi IA
+  function aiTreaties(state, rng) {
+    const ids = Object.keys(state.countries);
+    for (let i = 0; i < ids.length; i++) {
+      const c = state.countries[ids[i]];
+      if (c.player) continue;
+      // un alleato forte può proporre cooperazione
+      const allies = ids.filter(function (x) { return x !== c.id && E.getRelation(state, c.id, x) >= 55 && !AP.diplomacy.hasTreaty(state, c.id, x, 'commerciale'); });
+      if (allies.length && rng.chance(0.25)) {
+        const t = allies[Math.floor(rng.next() * allies.length)];
+        state.treaties.push({ id: 't' + (state.treaties.length + 1), a: c.id, b: t, type: 'commerciale', from: state.day, until: state.day + 96 * 30.44 });
+        E.addRelation(state, c.id, t, 4);
+      }
+    }
   }
 
   AP.ai = { monthly: monthly, aiCountryBudget: aiCountryBudget, aiCountryDiplomacy: aiCountryDiplomacy, aiCompanies: aiCompanies, aiOpposition: aiOpposition };
@@ -2751,6 +3894,10 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
       tabs = [['panoramica', 'Panoramica'], ['azienda', 'Azienda'], ['mercato', 'Mercato'], ['carriera', 'Carriera'], ['patrimonio', 'Patrimonio'], ['paesi', 'Paesi'], ['classifica', 'Classifiche']];
       if (ui.tab === 'economia' || ui.tab === 'tasse' || ui.tab === 'leggi' || ui.tab === 'societa' || ui.tab === 'esteri' || ui.tab === 'difesa' || ui.tab === 'turismo') ui.tab = 'panoramica';
     }
+    if (AP.uiExt && AP.uiExt.tabs && AP.uiExt.tabs[p.role]) {
+      const ext = AP.uiExt.tabs[p.role](state, p);
+      if (Array.isArray(ext) && ext.length) tabs = ext;
+    }
     $('tabs').innerHTML = tabs.map(function (t) {
       return '<button class="tab' + (ui.tab === t[0] ? ' active' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('');
@@ -2767,6 +3914,7 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
   function renderCapo(el) {
     const c = E.getPlayerCountry(state);
     if (!c) { el.innerHTML = '<div class="card">Nessun paese.</div>'; return; }
+    if (AP.uiExt && AP.uiExt.capo && AP.uiExt.capo[ui.tab]) { el.innerHTML = AP.uiExt.capo[ui.tab](c, state); bindPanel(); return; }
     switch (ui.tab) {
       case 'panoramica': el.innerHTML = capoPanoramica(c); break;
       case 'economia': el.innerHTML = capoEconomia(c); break;
@@ -3220,6 +4368,7 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
   // ============================================================
   function bindPanel() {
     const el = $('panel');
+    if (AP.uiExt && AP.uiExt.bind) AP.uiExt.bind(el, state);
     el.querySelectorAll('[data-tax]').forEach(function (r) {
       r.addEventListener('input', function () { const lab = r.parentNode.querySelector('.r-val'); if (lab) lab.textContent = U.nfmt(+r.value, 1) + '%'; });
       r.addEventListener('change', function () {
@@ -3285,6 +4434,19 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
 
   // delegazione per le azioni diplomatiche nella scheda paese
   document.addEventListener('click', function (e) {
+    const dl = e.target.closest ? e.target.closest('[data-diplo]') : null;
+    if (dl && AP.actions.diploAction) {
+      const arg = dl.dataset.arg || (dl.dataset.kind || undefined);
+      const msg = A.diploAction(state, dl.dataset.diplo, dl.dataset.id || dl.dataset.org || null, arg);
+      renderAll(); toast(msg);
+      return;
+    }
+    const wb = e.target.closest ? e.target.closest('[data-waract]') : null;
+    if (wb && AP.actions.warAction) {
+      const msg = A.warAction(state, wb.dataset.waract, { unit: +wb.dataset.unit, front: +wb.dataset.front });
+      renderAll(); toast(msg);
+      return;
+    }
     const b = e.target.closest ? e.target.closest('[data-dip]') : null;
     if (b) {
       const msg = A.diplomacy(state, b.dataset.dip, b.dataset.id);
@@ -3417,6 +4579,10 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
       const sv = loadSave();
       if (!sv) { toast('Nessun salvataggio trovato.'); return; }
       state = sv;
+      // compatibilità con salvataggi della versione precedente
+      if (AP.orgs) AP.orgs.ensureOrgs(state);
+      if (AP.diplomacy) AP.diplomacy.ensureDiplomacy(state);
+      if (AP.war) AP.war.ensureWar(state);
       if (AP.events) AP.events.setState(state);
     } else {
       const opts = { role: ui.role, difficulty: ui.diff, name: ui.name, seed: (Date.now() % 1000000000) };
@@ -3541,9 +4707,17 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
       '<p><b>Amministratore delegato.</b> Guidi un\'azienda: prezzi, ricerca, marketing, espansione, finanziamenti. Puoi anche acquisire altre aziende, comprare beni di lusso, creare una fondazione e candidarti alla guida del paese.</p>' +
       '<p><b>Tempo.</b> Il tempo scorre solo quando premi ▶ (spazio per pausa/riprendi, 1-4 velocità, M per avanzare di un mese). Puoi anche restare in pausa: nulla si muove.</p>' +
       '<p><b>Mappa.</b> Trascina per spostarti, rotella per lo zoom. Clicca un paese per vederne i dati e agire (migliorare relazioni, ostilità, embargo, guerra). Il menu a tendina sopra la mappa cambia la colorazione.</p>' +
+      '<p><b>Diplomazia e organizzazioni.</b> Nella scheda Diplomazia firmi trattati (alleanza, patto commerciale, ricerca, energia, missione di pace), invii aiuti, pressioni, sanzioni e mediazioni. Nella scheda Organizzazioni entri o esci da ONU, UE, NATO, BRICS, OPEC+, ASEAN, Mercosur, Unione Eurasiatica e Patto Pacifico, proponi sanzioni collettive o fondi una nuova organizzazione. Nella scheda Difesa comandi i fronti della guerra tattica.</p>' +
       '<p><b>Perché cambiano i numeri.</b> Nelle schede trovi sempre delle spiegazioni: la crescita dipende da investimenti, tasse, debito, energia; la popolarità da inflazione, disoccupazione e spesa sociale; la stabilità da popolarità, occupazione e ordine pubblico.</p>' +
       '<p><b>Salvataggio.</b> Automatico nel browser a ogni pausa/avanzamento. Puoi anche esportare un file JSON e reimportarlo.</p>');
   }
+
+  // API per estensioni (js/ui2.js)
+  AP.uiInternal = {
+    getState: function () { return state; }, ui: ui, renderAll: renderAll, toast: toast, info: info,
+    esc: esc, bar: bar, toneOf: toneOf, chartSvg: chartSvg, companyListHtml: companyListHtml,
+    patrimonioComune: patrimonioComune, classificaComune: classificaComune, refreshNews: renderNews
+  };
 
   window.addEventListener('DOMContentLoaded', function () {
     fillStart();
@@ -3553,6 +4727,319 @@ AP.data.sectors=["agricoltura","allevamento","pesca","foreste","carbone","petrol
     // ruolo di default: capo di stato
     if ($('roleCapo')) { $('roleCapo').classList.add('active'); ui.role = 'capo'; }
   });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* js/ui2.js */
+/* ============================================================
+   ATLANTE DEL POTERE — js/ui2.js
+   Schede estese: Diplomazia (trattati, aiuti, pressioni, sanzioni),
+   Organizzazioni (adesione, uscita, voti, sanzioni collettive, nuova org),
+   Difesa tattica (fronti, unità, ordini, log di battaglia).
+   Si aggancia a js/ui.js tramite AP.uiExt.
+   ============================================================ */
+(function (root) {
+  'use strict';
+  const AP = root.AP = root.AP || {};
+  const U = AP.util, E = AP.engine, D = AP.data.config, A = AP.actions;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function bar(v, max, cls) {
+    const p = U.clamp((v / (max || 100)) * 100, 0, 100);
+    return '<div class="bar ' + (cls || '') + '"><i style="width:' + p.toFixed(1) + '%"></i></div>';
+  }
+  function toneOf(v, good, bad, invert) { if (invert) return v <= good ? 'good' : (v >= bad ? 'bad' : 'warn'); return v >= good ? 'good' : (v <= bad ? 'bad' : 'warn'); }
+  function uiRef() { return AP.uiInternal; }
+  function curState() { return AP.uiInternal.getState(); }
+  function st() { return curState(); }
+
+  // ============================================================
+  //  DIPLOMAZIA
+  // ============================================================
+  function capoDiplomazia(c) {
+    if (!AP.diplomacy) return '<div class="card">Modulo diplomazia non caricato.</div>';
+    AP.diplomacy.ensureDiplomacy(st());
+    const state = st();
+    const others = Object.keys(state.countries).filter(function (x) { return x !== c.id; });
+    const allies = others.filter(function (id) { return E.getRelation(state, c.id, id) >= 25; }).sort(function (a, b) { return E.getRelation(state, c.id, b) - E.getRelation(state, c.id, a); }).slice(0, 14);
+    const foes = others.filter(function (id) { return E.getRelation(state, c.id, id) <= -20; }).sort(function (a, b) { return E.getRelation(state, c.id, a) - E.getRelation(state, c.id, b); }).slice(0, 10);
+    const activeTreaties = state.treaties.filter(function (t) { return t.until > state.day; });
+    const activeSanctions = state.diplomacy.sanctions.filter(function (s) { return s.until > state.day; });
+
+    let h = '<div class="kpis">' +
+      '<div class="kpi"><div class="kpi-k">Trattati attivi</div><div class="kpi-v">' + activeTreaties.length + '</div></div>' +
+      '<div class="kpi"><div class="kpi-k">Sanzioni in vigore</div><div class="kpi-v">' + activeSanctions.length + '</div></div>' +
+      '<div class="kpi"><div class="kpi-k">Prestigio</div><div class="kpi-v">' + U.nfmt(c.flags.prestige || 0, 0) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-k">Alleati (rel. ≥ 25)</div><div class="kpi-v">' + allies.length + '</div></div>' +
+      '</div>';
+
+    // partner consigliati: paesi con relazioni buone e senza trattato
+    h += '<div class="card"><h3>🤝 Partner per nuovi trattati</h3><div class="chart-lab">Servono relazioni buone: alleanza ≥ 45, ricerca ≥ 30, energia ≥ 25, patto commerciale ≥ 20. Ogni trattato dura 7-10 anni e dà crescita, relazioni e stabilità.</div>';
+    if (!allies.length) h += '<div class="chart-lab">Nessun paese con relazioni sufficienti. Usa "Migliora relazioni" dalla mappa o dalla scheda Esteri.</div>';
+    allies.forEach(function (id) {
+      const name = state.countries[id].name;
+      const rel = E.getRelation(state, c.id, id);
+      const types = Object.keys(AP.diplomacy.TREATY_TYPES);
+      let btns = '';
+      types.forEach(function (t) {
+        const def = AP.diplomacy.TREATY_TYPES[t];
+        const need = t === 'alleanza' ? 45 : t === 'commerciale' ? 20 : t === 'ricerca' ? 30 : t === 'energia' ? 25 : 0;
+        if (rel < need) return;
+        if (AP.diplomacy.hasTreaty(state, c.id, id, t)) { btns += '<span class="pill on">' + esc(def.name) + '</span>'; return; }
+        btns += '<button class="btn btn-sm" data-diplo="treaty" data-id="' + id + '" data-arg="' + t + '" title="' + esc(def.desc) + '">' + esc(def.name) + '</button>';
+      });
+      btns += '<button class="btn btn-sm" data-diplo="aid" data-id="' + id + '" title="Invia aiuti economici">Aiuti</button>';
+      btns += '<button class="btn btn-sm" data-diplo="jointMission" data-id="' + id + '" title="Esercitazione congiunta (serve alleanza)">Missione</button>';
+      if (rel <= 10) btns += '<button class="btn btn-sm btn-danger" data-diplo="pressure" data-id="' + id + '">Pressione</button>' + '<button class="btn btn-sm btn-danger" data-diplo="sanctionKind" data-id="' + id + '" data-arg="economica">Sanzione</button>';
+      h += '<div class="row"><div class="r-name">' + esc(name) + ' <span class="badge">' + rel.toFixed(0) + '</span></div><div style="flex:2" class="btn-row">' + btns + '</div></div>';
+    });
+    h += '</div>';
+
+    // trattati attivi
+    h += '<div class="card"><h3>📜 Trattati in vigore</h3>';
+    if (!activeTreaties.length) h += '<div class="chart-lab">Nessun trattato attivo. Le diplomazie del mondo firmano accordi tra loro: guarda la scheda per ispirarti.</div>';
+    activeTreaties.slice(0, 20).forEach(function (t) {
+      const def = AP.diplomacy.TREATY_TYPES[t.type] || { name: t.type };
+      const other = t.a === c.id ? t.b : (t.b === c.id ? t.a : null);
+      const nm = other ? (state.countries[other] || state.aiCountries[other] || { name: other }).name : '';
+      const yLeft = Math.max(0, (t.until - state.day) / 365);
+      h += '<div class="row"><div class="r-name">' + esc(def.name) + (other ? ' · <b>' + esc(nm) + '</b>' : ' <span class="badge">altri paesi</span>') + '</div><div class="r-val" style="font-weight:500;min-width:auto">' + yLeft.toFixed(1) + ' anni</div></div>';
+    });
+    h += '</div>';
+
+    // paesi ostili: pressioni, sanzioni, mediazione
+    h += '<div class="card"><h3>⚖️ Paesi ostili e tensioni</h3>';
+    if (!foes.length) h += '<div class="chart-lab">Nessun paese ostile con relazioni sotto -20.</div>';
+    foes.forEach(function (id) {
+      const t = state.countries[id];
+      const rel = E.getRelation(state, c.id, id);
+      const name = t.name;
+      let btns = '<button class="btn btn-sm btn-danger" data-diplo="pressure" data-id="' + id + '">Pressione</button>';
+      btns += '<button class="btn btn-sm btn-danger" data-diplo="sanctionKind" data-id="' + id + '" data-arg="economica">Sanzione economica</button>';
+      btns += '<button class="btn btn-sm btn-danger" data-diplo="sanctionKind" data-id="' + id + '" data-arg="tecnologica">Sanzione tecnologica</button>';
+      if (rel <= -30 && !t.army.war) btns += '<button class="btn btn-sm btn-danger" data-dip="guerra" data-id="' + id + '">Dichiara guerra</button>';
+      if (t.army.war && t.army.war.enemyId !== c.id) btns += '<button class="btn btn-sm" data-diplo="mediate" data-id="' + t.army.war.enemyId + '|' + id + '">Media nel conflitto</button>';
+      h += '<div class="row"><div class="r-name">' + esc(name) + ' <span class="badge">' + rel.toFixed(0) + '</span>' + (t.army.war ? ' <span class="badge" style="color:#ff6b6b">in guerra</span>' : '') + '</div><div style="flex:2" class="btn-row">' + btns + '</div></div>';
+    });
+    h += '</div>';
+
+    // variazioni recenti delle relazioni (i motivi)
+    const logRel = (state.diplomacy.log || []).slice(0, 12);
+    h += '<div class="card"><h3>📉 Variazioni recenti delle relazioni</h3><div class="chart-lab">Ogni cambiamento importante (≥ 4 punti) con il tuo paese viene registrato qui: trattati, sanzioni, uscite da organizzazioni, eventi.</div>';
+    if (!logRel.length) h += '<div class="chart-lab">Nessuna variazione recente.</div>';
+    logRel.forEach(function (x) {
+      const other = x.a === c.id ? x.b : x.a;
+      const nm = (state.countries[other] || state.aiCountries[other] || { name: other }).name;
+      h += '<div class="row"><div class="r-name">' + U.dateStr(x.date) + ' · ' + esc(nm) + '</div><div class="r-val" style="min-width:auto;color:' + (x.delta >= 0 ? '#4fd18b' : '#ff6b6b') + '">' + (x.delta >= 0 ? '+' : '') + x.delta.toFixed(0) + ' → ' + x.rel.toFixed(0) + '</div></div>';
+    });
+    h += '</div>';
+
+    // sanzioni attive
+    h += '<div class="card"><h3>🚫 Sanzioni e misure restrittive</h3>';
+    if (!activeSanctions.length) h += '<div class="chart-lab">Nessuna sanzione mirata attiva.</div>';
+    activeSanctions.slice(0, 12).forEach(function (s) {
+      const t = state.countries[s.target] || state.aiCountries[s.target] || { name: s.target };
+      h += '<div class="row"><div class="r-name">' + esc(t.name) + ' <span class="badge">' + esc(s.kind) + '</span></div><div class="r-val" style="font-weight:500;min-width:auto">' + ((s.until - state.day) / 365).toFixed(1) + ' anni</div></div>';
+    });
+    h += '</div>';
+    return h;
+  }
+
+  // ============================================================
+  //  ORGANIZZAZIONI
+  // ============================================================
+  function capoOrganizzazioni(c) {
+    if (!AP.orgs) return '<div class="card">Modulo organizzazioni non caricato.</div>';
+    const state = st();
+    AP.orgs.ensureOrgs(state);
+    const ranking = AP.orgs.orgRanking(state);
+    let h = '<div class="card"><h3>🏛️ Il tuo paese nel mondo</h3><div class="chart-lab">Le organizzazioni danno benefici economici e militari ai membri. Si entra con relazioni medie sufficienti (20 militari, 15 economiche, 10 commerciali) e pagando un costo in PIL; entrare in un blocco rivale fa uscire automaticamente dall\'altro.</div>';
+    ranking.forEach(function (r) {
+      const org = state.orgs[r.id];
+      const def = AP.orgs.cfgOrg(r.id) || {};
+      const inside = AP.orgs.isMember(state, r.id, c.id);
+      const susp = AP.orgs.isSuspended(state, r.id, c.id);
+      const kindName = { militare: 'Militare', economica: 'Economica', politica: 'Politica', energetica: 'Energetica', commerciale: 'Commerciale' }[org.kind] || org.kind;
+      let actions = '';
+      if (inside) {
+        if (r.id !== 'onu') actions += '<button class="btn btn-sm btn-danger" data-diplo="orgLeave" data-id="' + r.id + '">Esci</button>';
+        if (org.weight === 'gdp' || org.weight === 'pop') actions += '';
+      } else {
+        const cost = AP.orgs.joinCost(state, c, r.id);
+        actions += '<button class="btn btn-sm btn-primary" data-diplo="orgJoin" data-id="' + r.id + '">Aderisci (' + U.money(cost) + ')</button>';
+      }
+      let members = '';
+      org.members.slice(0, 8).forEach(function (m) { members += esc(AP.orgs.countryName(state, m)) + (org.suspended && org.suspended[m] > state.day ? ' (sospeso) ' : ' ') + '· '; });
+      if (org.members.length > 8) members += '+' + (org.members.length - 8) + ' altri';
+      h += '<div class="card" style="margin-bottom:8px;border-color:' + (inside ? '#2f5a7a' : 'var(--line)') + '">' +
+        '<div class="row"><div class="r-name"><b>' + esc(org.name) + '</b> <span class="badge">' + esc(kindName) + '</span> ' + (inside ? '<span class="badge" style="color:#4fd18b">membro</span>' : '<span class="badge">non membro</span>') + (susp ? ' <span class="badge" style="color:#ffd166">sospeso</span>' : '') + '</div><div class="r-val" style="font-weight:500;min-width:auto">potere ' + r.power.toFixed(1) + '</div></div>' +
+        '<div class="chart-lab">' + esc(org.name) + ': ' + esc(def.desc || '') + '</div>' +
+        '<div class="chart-lab" style="color:#8ea3c4">Membri (' + org.members.length + '): ' + members + '</div>' +
+        (def.rules ? '<div class="chart-lab" style="color:#8ea3c4">Regole: ' + rulesText(def.rules) + '</div>' : '') +
+        '<div class="btn-row">' + actions + '</div>' +
+        '</div>';
+    });
+    h += '</div>';
+
+    // voti e sanzioni collettive
+    h += '<div class="card"><h3>🗳️ Voti e sanzioni collettive</h3><div class="chart-lab">Proponi una sanzione collettiva contro un paese ostile: l\'organizzazione vota con pesi reali (PIL o uguali). Superata la soglia, il sanzionato perde crescita e commercio.</div>';
+    Object.keys(state.orgs).forEach(function (id) {
+      if (id === 'onu') return;
+      const org = state.orgs[id];
+      if (org.members.indexOf(c.id) < 0) return;
+      const def = AP.orgs.cfgOrg(id) || {};
+      const targets = Object.keys(state.countries).filter(function (x) { return x !== c.id && org.members.indexOf(x) < 0 && E.getRelation(state, c.id, x) < 0; });
+      let th = '<div class="row"><div class="r-name"><b>' + esc(org.short || org.name) + '</b> <span class="badge">soglia ' + AP.orgs.proposalThreshold(state, id, def) + '%</span> <span class="badge">' + esc(org.weight === 'gdp' ? 'voti per PIL' : 'voti uguali') + '</span></div></div>';
+      if (!targets.length) th += '<div class="chart-lab">Nessun paese ostile fuori da questa organizzazione.</div>';
+      targets.slice(0, 6).forEach(function (tgt) {
+        const name = state.countries[tgt].name;
+        const est = AP.orgs.estimateVotes(state, id, c.id, true);
+        th += '<div class="row"><div class="r-name">' + esc(name) + ' <span class="badge">' + E.getRelation(state, c.id, tgt).toFixed(0) + '</span></div><div style="flex:1">' + bar(est.yes, 100, est.yes >= AP.orgs.proposalThreshold(state, id, def) ? 'good' : 'bad') + '</div><div class="r-val" style="min-width:44px">' + est.yes.toFixed(0) + '%</div><button class="btn btn-sm btn-danger" data-diplo="orgSanction" data-id="' + id + '|' + tgt + '">Proponi</button></div>';
+      });
+      h += th;
+    });
+    h += '</div>';
+
+    // cronologia
+    h += '<div class="card"><h3>📖 Cronologia recente</h3>';
+    let hist = [];
+    Object.keys(state.orgs).forEach(function (id) { (state.orgs[id].history || []).forEach(function (x) { hist.push({ date: x.date, text: x.text, org: state.orgs[id].name }); }); });
+    hist.sort(function (a, b) { const da = a.date.y * 400 + a.date.m * 31 + a.date.d; const db = b.date.y * 400 + b.date.m * 31 + b.date.d; return db - da; });
+    if (!hist.length) h += '<div class="chart-lab">Nessun evento registrato. Le organizzazioni cambiano nel tempo: adesioni, uscite, espulsioni, sanzioni.</div>';
+    hist.slice(0, 14).forEach(function (x) { h += '<div class="row"><div class="r-name">' + U.dateStr(x.date) + ' · ' + esc(x.text) + '</div></div>'; });
+    h += '</div>';
+
+    // fonda una nuova organizzazione
+    h += '<div class="card"><h3>✨ Fonda una nuova organizzazione</h3><div class="chart-lab">Costa l\'1% del PIL. I paesi con cui hai relazioni sopra 15 si uniscono come fondatori.</div>' +
+      '<div class="row btn-row-wrap"><input id="newOrgName" class="input-lg" style="max-width:220px" placeholder="Nome" maxlength="28">' +
+      '<select id="newOrgKind" class="select-sm"><option value="economica">Economica</option><option value="militare">Militare</option><option value="commerciale">Commerciale</option><option value="politica">Politica</option><option value="energetica">Energetica</option></select>' +
+      '<button class="btn btn-primary" id="btnFoundOrg" data-action="foundOrg">Fonda</button></div></div>';
+
+    return h;
+  }
+  function rulesText(r) {
+    const out = [];
+    if (r.growth) out.push('crescita +' + r.growth + ' pt/anno');
+    if (r.trade) out.push('commercio +' + Math.round(r.trade * 100) + '%');
+    if (r.defense) out.push('difesa +' + Math.round(r.defense * 100) + '%');
+    if (r.deterrence) out.push('deterrenza +' + Math.round(r.deterrence * 100) + '%');
+    if (r.readiness) out.push('prontezza +' + r.readiness);
+    if (r.aid) out.push('aiuti +' + Math.round(r.aid * 100) + '%');
+    if (r.oilPrice) out.push('prezzi petrolio +' + Math.round(r.oilPrice * 100) + '%');
+    if (r.singleMarket) out.push('mercato unico');
+    if (r.mutualDefense) out.push('difesa comune');
+    if (r.vote) out.push('voto ponderato');
+    return out.join(' · ') || 'consultiva';
+  }
+
+  // ============================================================
+  //  DIFESA TATTICA
+  // ============================================================
+  function capoDifesaTattica(c) {
+    const state = st();
+    let h = '<div class="kpis">' +
+      '<div class="kpi"><div class="kpi-k">Forze armate</div><div class="kpi-v">' + U.nfmt(c.army.size, 1) + '</div><div class="kpi-d">potenza relativa</div></div>' +
+      '<div class="kpi ' + toneOf(c.army.readiness, 70, 40) + '"><div class="kpi-k">Prontezza</div><div class="kpi-v">' + U.nfmt(c.army.readiness, 0) + '%</div></div>' +
+      '<div class="kpi"><div class="kpi-k">Tecnologia</div><div class="kpi-v">' + U.nfmt(c.army.tech, 0) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-k">Spesa difesa</div><div class="kpi-v">' + U.pct(c.spending.difesa, 1) + '</div><div class="kpi-d">del PIL</div></div>' +
+      '</div>';
+    h += '<div class="card"><h3>🛡️ Stato delle forze armate</h3>' +
+      '<div class="row"><div class="r-name">Arsenale nucleare</div><div class="r-val">' + (c.army.nuclear ? 'Sì' : 'No') + '</div></div>' +
+      '<div class="row"><div class="r-name">Perdite cumulate</div><div class="r-val">' + U.nfmt(c.army.casualties, 0) + '</div></div>' +
+      '<div class="row"><div class="r-name">Guerra in corso</div><div class="r-val">' + (c.army.war ? esc(c.army.war.enemy) : 'Nessuna') + '</div></div>' +
+      '<div class="chart-lab">La spesa per la difesa si gestisce nella scheda "Tasse e bilancio". Le riforme militari sono nella scheda "Leggi".</div></div>';
+
+    const w = AP.war ? AP.war.activeFor(state, c.id) : null;
+    if (w) {
+      const side = w.a === c.id ? 'a' : 'b';
+      const enemyId = side === 'a' ? w.b : w.a;
+      const enemy = state.countries[enemyId] || state.aiCountries[enemyId];
+      h += '<div class="card" style="border-color:#7a3340"><h3 style="color:#ff6b6b">⚔️ Guerra in corso: ' + esc(c.name) + ' contro ' + esc(enemy ? enemy.name : enemyId) + '</h3>' +
+        '<div class="chart-lab">Giorno ' + w.day + ' di guerra. Obiettivo: spingere i fronti oltre +58 o occupare il 72% del territorio. Perdite: ' + Math.round(w.casualties[side] / 1000) + 'k contro ' + Math.round(w.casualties[side === 'a' ? 'b' : 'a'] / 1000) + 'k.</div>';
+      w.fronts.forEach(function (f, i) {
+        const p = side === 'a' ? f.pos : -f.pos;
+        h += '<div class="row"><div class="r-name">' + esc(f.name) + '</div><div style="flex:1.4">' + bar((p + 100) / 2, 100, p > 10 ? 'good' : p < -10 ? 'bad' : 'warn') + '</div><div class="r-val">' + (p >= 0 ? '+' : '') + p.toFixed(0) + '</div></div>';
+      });
+      h += '<div class="two-col"><div><div class="chart-lab">Occupazione: tu ' + (side === 'a' ? w.occupation.a : w.occupation.b).toFixed(0) + '% · nemico ' + (side === 'a' ? w.occupation.b : w.occupation.a).toFixed(0) + '%</div>' +
+        '<div class="chart-lab">Logistica ' + (w.logistics[side] || 0).toFixed(0) + '% · Morale ' + (w.morale[side] || 0).toFixed(0) + '%</div></div>' +
+        '<div class="btn-row"><button class="btn btn-sm btn-primary" data-waract="reinforce">Rinforzi</button><button class="btn btn-sm btn-danger" data-waract="ceasefire">Cessate il fuoco</button></div></div></div>';
+
+      // unità
+      h += '<div class="card"><h3>🎖️ Le tue unità (' + w.units[side].length + ')</h3><div class="chart-lab">Sposta le unità tra i fronti per concentrare la forza. Fanteria, corazzati, artiglieria, aviazione, marina hanno attacco e difesa diversi.</div>';
+      w.units[side].slice(0, 40).forEach(function (u, idx) {
+        const ut = AP.war.UNIT_TYPES[u.type] || { name: u.type, icon: '•' };
+        let sel = '';
+        AP.war.FRONTS.forEach(function (fn, fi) { sel += '<option value="' + fi + '"' + (u.front === fi ? ' selected' : '') + '>' + esc(fn) + '</option>'; });
+        h += '<div class="row"><div class="r-name">' + ut.icon + ' ' + esc(ut.name) + ' #' + idx + ' <span class="badge">' + u.strength.toFixed(0) + '%</span></div><div style="flex:1">' + bar(u.strength, 100, u.strength > 50 ? 'good' : 'warn') + '</div><select class="select-sm" data-unit="' + idx + '">' + sel + '</select></div>';
+      });
+      h += '</div>';
+      if (w.log && w.log.length) {
+        h += '<div class="card"><h3>📜 Log di battaglia</h3>';
+        w.log.slice(0, 14).forEach(function (l) { h += '<div class="row"><div class="r-name">' + U.dateStr(l.date) + ' · ' + esc(l.text) + '</div></div>'; });
+        h += '</div>';
+      }
+    } else {
+      h += '<div class="card"><h3>🎯 Nessun conflitto attivo</h3><div class="chart-lab">Quando dichiari guerra (scheda Esteri o mappa, con relazioni sotto -30) parte una guerra tattica a 4 fronti. Il fronte Marittimo avanza più lentamente. Le unità sono generate dalla potenza delle forze armate e dalla prontezza.</div></div>';
+    }
+    // guerre del mondo
+    if (AP.war) {
+      const wars = AP.war.listWars(state).filter(function (x) { return !x.ended && (x.a !== c.id && x.b !== c.id); }).slice(0, 6);
+      if (wars.length) {
+        h += '<div class="card"><h3>🌍 Guerre nel mondo</h3>';
+        wars.forEach(function (x) {
+          const a = state.countries[x.a] || state.aiCountries[x.a] || { name: x.a };
+          const b = state.countries[x.b] || state.aiCountries[x.b] || { name: x.b };
+          const fs = x.fronts.reduce(function (s, f) { return s + f.pos; }, 0) / 4;
+          h += '<div class="row"><div class="r-name">' + esc(a.name) + ' vs ' + esc(b.name) + ' <span class="badge">giorno ' + x.day + '</span></div><div class="r-val">' + (fs >= 0 ? '+' : '') + fs.toFixed(0) + '</div></div>';
+        });
+        h += '</div>';
+      }
+    }
+    return h;
+  }
+
+  // ============================================================
+  //  BINDING
+  // ============================================================
+  function bind(el, state) {
+    const found = el.querySelector('#btnFoundOrg');
+    if (found) {
+      found.addEventListener('click', function () {
+        const name = (el.querySelector('#newOrgName').value || '').trim();
+        const kind = el.querySelector('#newOrgKind').value;
+        if (name.length < 3) { uiRef().toast('Nome troppo corto.'); return; }
+        const msg = A.diploAction(state, 'orgFound', null, { name: name, kind: kind, members: [] });
+        uiRef().renderAll(); uiRef().toast(msg);
+      });
+    }
+    el.querySelectorAll('[data-unit]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        const idx = +sel.dataset.unit, front = +sel.value;
+        const msg = A.warAction(state, 'move', { unit: idx, front: front });
+        uiRef().renderAll(); uiRef().toast(msg);
+      });
+    });
+  }
+
+  // ============================================================
+  //  Registrazione nelle schede
+  // ============================================================
+  AP.uiExt = {
+    tabs: {
+      capo: function (state, p) {
+        if (!p.inPower) return null; // all'opposizione restano le schede base
+        return [['panoramica', 'Panoramica'], ['economia', 'Economia'], ['tasse', 'Tasse e bilancio'], ['societa', 'Società'], ['leggi', 'Leggi'], ['esteri', 'Esteri'], ['diplomazia', 'Diplomazia'], ['organizzazioni', 'Organizzazioni'], ['difesa', 'Difesa tattica'], ['turismo', 'Turismo'], ['patrimonio', 'Patrimonio'], ['classifica', 'Classifiche']];
+      },
+      ceo: function () { return null; }
+    },
+    capo: {
+      diplomazia: capoDiplomazia,
+      organizzazioni: capoOrganizzazioni,
+      difesa: capoDifesaTattica
+    },
+    bind: bind
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>

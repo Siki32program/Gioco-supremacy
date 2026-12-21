@@ -31,6 +31,8 @@ Non servono né `npm install` né dipendenze: il gioco è composto da soli file 
 ```bash
 node tests/run.js         # 43 controlli: avvio, 20 anni di simulazione, azioni, eventi, elezioni, prestazioni
 node tests/ai_test.js     # 12 controlli sull'IA dei paesi, diplomazia, opposizione, stabilità
+node tests/ext_test.js    # 39 controlli su organizzazioni, trattati, sanzioni, guerre tattiche
+npm test                  # esegue tutti e tre i file di test
 ```
 
 ---
@@ -57,7 +59,9 @@ node tests/ai_test.js     # 12 controlli sull'IA dei paesi, diplomazia, opposizi
 | Società | Istruzione, sanità, welfare, libertà, disuguaglianza, povertà, ambiente, energia |
 | Leggi | 17 riforme con voto del parlamento e costo politico |
 | Esteri | Relazioni con tutti i paesi, organizzazioni internazionali, accordi |
-| Difesa | Forze armate, prontezza, tecnologia, guerra/sconfitta |
+| Diplomazia | Trattati (alleanza, patto commerciale, ricerca, energia, missione di pace), aiuti economici, pressioni, sanzioni mirate, mediazioni |
+| Organizzazioni | ONU, UE, NATO, BRICS, OPEC+, ASEAN, Mercosur, Unione Eurasiatica, Patto Pacifico: adesione, uscita, voti pesati, sanzioni collettive, fondazione di nuove organizzazioni, cronologia |
+| Difesa tattica | 4 fronti (Nord, Centro, Sud, Marittimo), 5 tipi di unità, spostamenti, rinforzi, logistica, morale, occupazione, log di battaglia |
 | Turismo | Attrattiva, arrivi, ricavi |
 | Patrimonio | Contanti, beni di lusso, investimenti, fondazione |
 | Classifiche | Graduatorie mondiali: PIL, crescita, sviluppo, debito, patrimonio del giocatore |
@@ -94,8 +98,20 @@ Da lì puoi comprare un'azienda oppure candidarti di nuovo; l'IA ti mostra il tu
 - **Elezioni**: ogni mandato (4-5 anni secondo il paese) i partiti si sfidano con percentuali rumorose; se il partito
   del governo cambia, il giocatore passa all'opposizione. Soglia di sbarramento al 4%.
 - **Colpo di Stato**: possibile se la stabilità crolla sotto 14, con probabilità crescente col malcontento.
-- **Guerra**: strategica, mensile. Punteggio di guerra da forze, prontezza, tecnologia, nucleare e spese militari;
-  fine per vittoria, sconfitta, stanchezza (3 anni) o vecchiaia del conflitto.
+- **Organizzazioni internazionali**: 9 organizzazioni con tipo (militare, economica, politica, energetica, commerciale),
+  regole proprie (UE: crescita +0,55 pt, mercato unico; NATO: difesa +25%, deterrenza +30%, prontezza +6; BRICS: crescita +0,3,
+  commercio; OPEC+: prezzi petroliferi; ASEAN/Mercosur/Patto Pacifico: commercio e crescita), voti pesati per PIL o uguali,
+  condizioni d'ingresso (relazioni medie con i membri, costo in PIL), blocchi rivali (NATO ↔ UEE, BRICS ↔ Patto Pacifico),
+  sospensioni, espulsioni, sanzioni collettive approvate a maggioranza, cronologia eventi.
+- **Trattati**: alleanza militare, patto commerciale, accordo di ricerca, accordo energetico, missione di pace.
+  Durata 7-10 anni, costo in PIL, soglia di relazioni per proporli, effetti mensili su crescita e relazioni.
+- **Sanzioni e pressioni**: sanzioni mirate (diplomatiche, economiche, tecnologiche) con durata 2 anni;
+  pressioni economiche su paesi più deboli; mediazioni per chiudere guerre tra terzi; missioni congiunte con alleati.
+- **Guerra tattica**: 4 fronti (Nord, Centro, Sud, Marittimo), 5 tipi di unità (fanteria, corazzati, artiglieria, aviazione,
+  marina), risoluzione giornaliera con tecnologia, prontezza, logistica, morale, occupazione, bonus difensivo e alleanze;
+  vittoria oltre +58 di media sui fronti o 72% di occupazione, durata minima 45 giorni, massimo 4 anni, riparazioni al vincitore.
+- **Guerra (livello strategico)**: punteggio di guerra da forze, prontezza, tecnologia, nucleare e spese militari;
+  usato per i conflitti tra paesi IA e come fallback; fine per vittoria, sconfitta, stanchezza (3 anni).
 - **Aziende**: fatturato = quota del settore × quota di mercato × prezzo; competitività da prezzo, tecnologia, brand,
   R&S, marketing; quote ricalcolate per gruppo paese|settore e normalizzate; bancarotta dopo 4 mesi di cassa
   negativa con debito alto. Il valore del patrimonio cresce con dividendi, stipendio, titoli e beni.
@@ -135,15 +151,20 @@ js/util.js             utilità: RNG con seme, formattazione italiana, date
 js/data.js             configurazione: tasse, spese, leggi, partiti, organizzazioni, difficoltà, nomi
 js/engine.js           motore: economia, politica, elezioni, guerre, aziende, giocatore
 js/events.js           eventi e scelte (paesi, aziende, mondo)
-js/actions.js          azioni del giocatore (tasse, spese, leggi, diplomazia, CEO, patrimonio)
-js/ai.js               IA offline: paesi, diplomazia, aziende concorrenti, opposizione
+js/actions.js          azioni del giocatore (tasse, spese, leggi, diplomazia, CEO, patrimonio, ordini tattici)
+js/orgs.js             organizzazioni internazionali dinamiche (adesioni, voti, sanzioni, effetti, IA)
+js/diplomacy.js        trattati, aiuti, pressioni, mediazioni, sanzioni mirate, missioni congiunte
+js/war.js              conflitti tattici: 4 fronti, unità, logistica, morale, occupazione, log
+js/ai.js               IA offline: paesi, diplomazia, aziende concorrenti, opposizione, organizzazioni
 js/ui.js               interfaccia: schermata iniziale, mappa, schede, notiziario, salvataggi
+js/ui2.js              schede estese: Diplomazia, Organizzazioni, Difesa tattica
 tools/gen_countries.js generatore deterministico di data/countries.js
 tools/build_offline.js crea gioco-offline.html
 tools/serve.py         server statico alternativo (Python)
 server.js              server statico minimale (Node, zero dipendenze)
 tests/run.js           test end-to-end del motore (43 controlli)
 tests/ai_test.js       test dell'IA e della stabilità (12 controlli)
+tests/ext_test.js      test di organizzazioni, trattati, sanzioni e guerre tattiche (39 controlli)
 ```
 
 ### Rigenerare i file
@@ -151,7 +172,7 @@ tests/ai_test.js       test dell'IA e della stabilità (12 controlli)
 ```bash
 node tools/gen_countries.js     # riscrive data/countries.js (stessi dati, deterministico)
 node tools/build_offline.js     # ricrea gioco-offline.html
-node tests/run.js && node tests/ai_test.js
+node tests/run.js && node tests/ai_test.js && node tests/ext_test.js
 ```
 
 ---

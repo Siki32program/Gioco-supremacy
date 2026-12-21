@@ -4,7 +4,7 @@
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 globalThis.AP = {};
-['js/util.js','data/geo.js','data/countries.js','js/data.js','js/engine.js','js/events.js','js/actions.js','js/ai.js'].forEach(f=>require(path.join(ROOT,f)));
+['js/util.js','data/geo.js','data/countries.js','js/data.js','js/engine.js','js/events.js','js/actions.js','js/orgs.js','js/diplomacy.js','js/war.js','js/ai.js'].forEach(f=>require(path.join(ROOT,f)));
 const E=AP.engine, A=AP.actions, AI=AP.ai, U=AP.util;
 function run(st, years){ for(let i=0;i<365.25*years;i++){ E.tick(st); if(st.choices){ st.choices.options[0].apply(st); st.choices=null; } } }
 let pass=0, fail=0; const check=(n,c,x)=>{ if(c){pass++;console.log('  ✔ '+n);} else {fail++;console.log('  ✘ '+n+(x!==undefined?' — '+x:''));} };

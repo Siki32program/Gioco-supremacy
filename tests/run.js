@@ -11,6 +11,10 @@ require(path.join(ROOT, 'js/data.js'));
 require(path.join(ROOT, 'js/engine.js'));
 require(path.join(ROOT, 'js/events.js'));
 require(path.join(ROOT, 'js/actions.js'));
+require(path.join(ROOT, 'js/orgs.js'));
+require(path.join(ROOT, 'js/diplomacy.js'));
+require(path.join(ROOT, 'js/war.js'));
+require(path.join(ROOT, 'js/ai.js'));
 
 const U = AP.util, E = AP.engine, A = AP.actions;
 
@@ -119,7 +123,7 @@ console.log('=== 5. Azioni del giocatore ===');
   const r3 = A.diplomacy(st, 'migliora', 'US');
   check('missione diplomatica migliora le relazioni', E.getRelation(st, 'IT', 'US') > rel0, rel0 + ' -> ' + E.getRelation(st, 'IT', 'US'));
   // guerra: serve ostilità
-  const r4 = A.diplomacy(st, 'guerra', 'RU');
+  const r4 = A.diplomacy(st, 'guerra', 'US');
   check('guerra non dichiarabile senza ostilità', /Serve una relazione molto tesa/i.test(r4), r4);
   // patrimonio
   st.player.wealth = 10;
