@@ -2,6 +2,8 @@
 import { LEAGUE_LIST, findClub, findLeague, clubsOfLeague } from './data/clubs.js';
 import { createCareer } from './engine/state.js';
 import { computeStandings, countPlayed } from './engine/standings.js';
+import { planRound, commitRound, currentLeague, nextUserFixture } from './engine/season.js';
+import { renderLiveMatch } from './ui/matchView.js';
 import {
   autosave, loadAutosave, listSlots, saveSlot, loadSlot, exportJson, importJson,
 } from './storage/saves.js';
@@ -14,6 +16,7 @@ function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
     else node.setAttribute(k, v);
   }
@@ -32,7 +35,7 @@ function persist() {
 function menu() {
   const auto = loadAutosave(store);
   const buttons = [
-    el('button', { class: 'primary', onclick: chooseClub }, 'Nuova carriera'),
+    el('button', { class: 'primary', onclick: () => chooseClub() }, 'Nuova carriera'),
   ];
   if (auto) {
     buttons.push(el('button', { onclick: () => openCareer(auto) }, `Continua (${findClub(auto.clubId).name})`));
@@ -90,7 +93,7 @@ function askManager(clubId) {
     error,
     el('div', { class: 'stack' },
       el('button', { class: 'primary', type: 'submit' }, 'Inizia'),
-      el('button', { type: 'button', onclick: chooseClub }, 'Indietro'),
+      el('button', { type: 'button', onclick: () => chooseClub() }, 'Indietro'),
     ));
   render(el('section', { class: 'card' }, form));
   input.focus();
@@ -102,29 +105,64 @@ function openCareer(state) {
   dashboard();
 }
 
-function dashboard() {
+function dashboard(note = '') {
   const club = findClub(current.clubId);
-  const league = findLeague(club.leagueId);
-  const msg = el('p', { class: 'muted', id: 'msg' });
-  const say = (t) => { msg.textContent = t; };
-  const table = standingsTable(league, club.id);
-  const squad = squadList(current.squad);
+  const league = currentLeague(current);
+  const next = nextUserFixture(current);
+  const msg = el('p', { class: 'note', text: note });
+  const recent = [...current.history].reverse().slice(0, 5);
+  const fixture = next
+    ? el('div', { class: 'fixture' },
+      el('p', { class: 'muted', text: `${next.roundLabel} · ${next.date} · ${next.isHome ? 'in casa' : 'in trasferta'}` }),
+      el('p', {}, el('strong', { text: `${club.name} – ${next.opponent}` })),
+      el('button', { class: 'primary', onclick: startRound }, 'Gioca giornata'))
+    : el('p', { class: 'muted', text: 'Il campionato è concluso.' });
   render(el('section', { class: 'card wide' },
-    el('h1', {}, club.name),
-    el('p', {}, `Allenatore: ${current.manager.name} · Stagione ${current.season} · Giornata ${current.matchday}`),
-    el('p', { class: 'muted' }, `${league.name} · ${countPlayed(league)} partite giocate su ${league.matches.length}`),
+    el('h1', { text: club.name }),
+    el('p', { text: `Allenatore: ${current.manager.name} · Stagione ${current.season} · Giornata ${current.matchday}` }),
+    el('p', { class: 'muted', text: `${league.name} · ${countPlayed(league)} partite giocate su ${league.matches.length}` }),
+    fixture,
+    msg,
     el('div', { class: 'split' },
-      el('div', {}, el('h2', {}, 'Classifica'), table),
-      el('div', {}, el('h2', {}, 'Rosa'), squad),
+      el('div', {}, el('h2', { text: 'Classifica' }), standingsTable(league, club.id)),
+      el('div', {},
+        el('h2', { text: 'Ultimi risultati' }),
+        recent.length
+          ? el('ul', { class: 'results' }, ...recent.map((h) => el('li', {},
+            el('span', { class: 'muted', text: `${h.date} ` }),
+            `${h.home} ${h.hg}-${h.ag} ${h.away}`)))
+          : el('p', { class: 'muted', text: 'Nessuna partita ancora giocata.' }),
+        el('h2', { text: 'Rosa' }),
+        squadList(current.squad)),
     ),
     el('div', { class: 'stack' },
-      el('button', { class: 'primary', onclick: () => { saveMenu(); } }, 'Salvataggi'),
+      el('button', { onclick: () => { saveMenu(); } }, 'Salvataggi'),
       el('button', { onclick: () => { exportFile(); } }, 'Esporta in file'),
       el('button', { onclick: menu }, 'Menu principale'),
     ),
-    msg,
   ));
-  window.__say = say;
+}
+
+function startRound() {
+  const plan = planRound(current);
+  if (plan.status !== 'ok') return dashboard('La stagione è conclusa.');
+  if (!plan.userMatch) {
+    current = commitRound(current, plan);
+    persist();
+    return dashboard(`${plan.roundLabel} giocata: il tuo club non è impegnato in questa giornata.`);
+  }
+  let committed = false;
+  renderLiveMatch(app, {
+    match: plan.userMatch,
+    roundLabel: `${plan.roundLabel} · ${plan.userMatch.home} – ${plan.userMatch.away}`,
+    onFinish: ({ match }) => {
+      if (committed) return;
+      committed = true;
+      current = commitRound(current, plan);
+      persist();
+      dashboard(`${plan.roundLabel}: ${match.home} ${match.hg}-${match.ag} ${match.away}`);
+    },
+  });
 }
 
 function standingsTable(league, clubId) {
@@ -154,7 +192,7 @@ function saveMenu() {
     el('div', { class: 'row' },
       el('span', {}, `Slot ${slot}: ${state ? `${findClub(state.clubId).name}, stagione ${state.season}` : 'vuoto'}`),
       el('button', {
-        onclick: () => { saveSlot(store, slot, current); window.__say?.(`Salvato nello slot ${slot}`); saveMenu(); },
+        onclick: () => { saveSlot(store, slot, current); saveMenu(); },
       }, 'Salva qui'),
       el('button', {
         disabled: state ? null : '',

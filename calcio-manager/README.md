@@ -10,7 +10,8 @@ Gestionale di calcio in italiano, nel browser, per uso personale. Nessun account
 ## Test
 
 ```bash
-npm test
+npm test                    # logica di gioco
+npm i --no-save jsdom && node tests/ui_smoke.mjs   # flusso dell'interfaccia (opzionale)
 ```
 
 Specifica completa: [PROGETTO.md](PROGETTO.md).
@@ -28,3 +29,4 @@ node tools/build-data.mjs --src /percorso/cartella
 
 - **Fase 1**: menu, scelta del club, nome dell'allenatore, salvataggio automatico, slot manuali, esportazione e importazione JSON.
 - **Fase 2**: 13 campionati con calendari e risultati reali (stagione 2026-27), classifiche calcolate dai risultati, rose generate con nomi di fantasia.
+- **Fase 3**: partite minuto per minuto in tempo reale, stagione simulata per le partite senza risultato, cronologia dei risultati del club.
