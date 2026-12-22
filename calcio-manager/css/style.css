@@ -52,3 +52,14 @@ input[type="text"] { width: 100%; }
 .club { text-align: left; display: grid; gap: 4px; }
 @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+
+/* Fase 2: classifica, rosa, layout a due colonne */
+.split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; align-items: start; margin-top: 12px; }
+@media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+.table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.table th, .table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid #24402f; }
+.table th:nth-child(2), .table td:nth-child(2) { text-align: left; }
+.table tr.mine td { background: rgba(47, 191, 113, .18); font-weight: 600; }
+.squad { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; }
+.squad li { padding: 5px 2px; border-bottom: 1px solid #24402f; }
+.role { display: inline-block; min-width: 2.2em; font-size: .75rem; color: var(--accent); font-weight: 600; }

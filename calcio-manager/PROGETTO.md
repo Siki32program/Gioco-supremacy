@@ -94,3 +94,14 @@ Ogni fase termina con una versione giocabile e con i test passati.
 - **Calendari e risultati**: `openfootball` (CC0) per Italia, Inghilterra, Spagna, Germania e Francia. Per uso personale è accettato, con una segnalazione aperta sulla provenienza dei dati della Premier 2025/26 (openfootball/help#81).
 - **Rose**: generate dal gioco, con nomi di fantasia, anche per i club reali. Non ho trovato rose reali in dataset aperti e con licenza chiara. Le mie informazioni non sono aggiornate al 2026.
 - **Coppe europee**: le squadre straniere saranno reali solo come nomi, con rose generate.
+
+
+## Stato di avanzamento
+
+- **Fase 1** (completata): menu, scelta del club, salvataggi, test.
+- **Fase 2** (in corso): dati e classifiche.
+  - 13 campionati con calendari e risultati reali, stagione 2026-27, da openfootball (CC0): Italia (Serie A), Inghilterra (Premier, Championship), Spagna, Germania, Francia, Paesi Bassi, Portogallo, Turchia, Scozia, Svizzera, Grecia, Repubblica Ceca.
+  - Classifiche calcolate dai risultati del file; le partite rinviate non contano.
+  - Rose generate con nomi di fantasia e seme della carriera.
+  - Limiti: Serie B e Serie C per la stagione 2026-27 non sono ancora nel repo openfootball (la B è disponibile solo per 2025-26). Le classifiche dei campionati con fasi (Scozia, Svizzera, Grecia, Repubblica Ceca) sono calcolate su tutte le partite del file, senza i playoff ufficiali.
+  - I risultati seguono lo stato della fonte: al momento del collegamento le partite della Serie A dopo circa la quinta giornata risultano senza punteggio.
