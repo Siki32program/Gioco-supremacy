@@ -1,4 +1,4 @@
-# Calcio Manager — documento di progetto
+# Calcio Manager — documento di progetto (specifica finale)
 
 Gestionale di calcio in italiano, web, a uso personale e locale. Mouse e tastiera.
 
@@ -6,31 +6,42 @@ Gestionale di calcio in italiano, web, a uso personale e locale. Mouse e tastier
 
 | Tema | Scelta |
 |---|---|
-| Piattaforma | Web (browser su PC), nessun account, nessun server esterno |
+| Piattaforma | Web su PC, nessun account, nessun server esterno, nessuna vendita |
 | Tecnologia | HTML, CSS, JavaScript ES moduli, nessun framework, nessun passo di build |
-| Avvio | Doppio clic su `index.html` oppure server locale (`python3 -m http.server`) |
-| Salvataggi | `localStorage` con più slot + esportazione/importazione JSON |
-| Club | Scelta libera all'inizio della carriera |
-| Campionati | Serie A, Serie B, Serie C |
-| Dati | Calendari e risultati da `openfootball/italy` (CC0). Rose: fittizie o da dataset open verificato |
-| Partite | In tempo reale, minuto per minuto: il risultato cambia durante lo scorrere del tempo; si può anche saltare alla fine |
+| Avvio | Doppio clic su `index.html`, oppure server locale |
 | Lingua | Italiano |
-| Modalità | Giocatore singolo |
+| Stile | Moderno e animato (transizioni, animazioni, grafica curata) |
+| Profondità | Alta, con voci di bilancio dettagliate |
+| Priorità | Equilibrio tra campo, mercato ed economia |
+| Durata | Carriera lunga, senza fine programmata |
+| Difficoltà base | Normale (ritmo equilibrato, risultati credibili) |
+| Partite | Solo testo, minuto per minuto, con risultato in tempo reale. Possibile saltare alla fine |
+| Notizie | Essenziali (notizie della stampa e poche reazioni dei tifosi) |
+| Salvataggi | Automatico frequente, più manuale con slot |
+| Audio | Nessuno |
+| Inizio carriera | Stagione in corso, con rose e bilanci di partenza |
+| Campionati | Serie A, Serie B, Serie C |
+| Coppe | Coppa Italia e competizioni europee |
+| Club | Scelta libera all'inizio della carriera |
+| Rose | Generate dal gioco con nomi di fantasia |
+| Dati di calendario | `openfootball/italy` (CC0) per Serie A e B; Serie C da verificare |
 
-## Caratteristiche previste (versione completa)
+## Caratteristiche della versione finale
 
-1. **Carriera**: club scelto, obiettivi della dirigenza, fiducia del consiglio, rischio esonero, dimissioni.
+1. **Carriera**: scelta del club, obiettivi della dirigenza, fiducia del consiglio, rischio di esonero, dimissioni.
 2. **Campionati**: Serie A, B e C con promozioni, retrocessioni e playoff.
-3. **Partite live**: minuto per minuto, eventi (gol, ammonizioni, espulsioni, sostituzioni), statistiche e pagelle. Possibilità di cambiare tattica durante la gara.
-4. **Tattica**: formazioni, stili di gioco, istruzioni individuali, panchina e cambi.
-5. **Mercato**: trattative a più fasi, prestiti, clausole di riacquisto e rivendita, pagamenti rateali, finestre di mercato, svincolati.
-6. **Scouting**: osservatori con missioni regionali e report.
-7. **Settore giovanile**: prove, reclutamento, sviluppo e promozione in prima squadra.
-8. **Finanze**: budget, stipendi, sponsor, biglietteria, ricavi e costi.
-9. **Stadio**: miglioramenti di tribune, copertura, box VIP e illuminazione con effetti su incassi e fattore campo.
-10. **Giocatori**: allenamento, morale, rapporti nello spogliatoio, infortuni, forma.
-11. **Coppe**: Coppa Italia con il calendario del club.
-12. **Bacheca** dei trofei e cronologia della carriera.
+3. **Coppe**: Coppa Italia e competizioni europee, con qualificazioni derivate dai risultati del campionato.
+4. **Partite**: simulazione minuto per minuto in testo, con eventi (gol, cartellini, sostituzioni, infortuni), statistiche e pagelle. È possibile cambiare tattica durante la gara o saltare alla fine.
+5. **Tattica**: formazioni, stili di gioco, istruzioni individuali, panchina, cambi.
+6. **Mercato**: trattative a più fasi, prestiti, clausole di riacquisto e di rivendita, pagamenti rateali, finestre di mercato, svincolati.
+7. **Scouting**: osservatori con missioni regionali e report.
+8. **Settore giovanile**: prove, reclutamento, sviluppo e promozione in prima squadra.
+9. **Giocatori**: allenamento, morale, forma, infortuni, rapporti nello spogliatoio.
+10. **Finanze**: budget, stipendi, sponsor, biglietteria, ricavi e costi dettagliati.
+11. **Stadio**: miglioramenti di tribune, copertura, box VIP e illuminazione, con effetti su incassi e fattore campo.
+12. **Notizie essenziali**: poche notizie della stampa e reazioni dei tifosi.
+13. **Salvataggi**: automatico frequente, più slot manuali, esportazione e importazione in JSON.
+14. **Bacheca** dei trofei e cronologia della carriera.
 
 ## Architettura
 
@@ -40,32 +51,32 @@ calcio-manager/
   PROGETTO.md
   css/
   js/
-    engine/      logica pura (senza DOM): partite, mercato, finanze, giovanili, obiettivi
+    engine/      logica pura (senza DOM): partite, mercato, finanze, giovanili, obiettivi, coppe
     data/        squadre, giocatori, calendari (JSON), generati o importati
-    ui/          schermate, pannelli, eventi di partita
+    ui/          schermate, pannelli, cronaca di partita
     storage/     salvataggi locali ed esportazione
   tests/         test del motore di gioco (node tests/run.js)
 ```
 
-Il motore di gioco non dipende dal browser: così i calcoli possono essere testati in Node.
+Il motore di gioco non dipende dal browser, così i calcoli possono essere testati in Node.
 
 ## Fasi di sviluppo
 
 1. **Base**: struttura, schermata iniziale, scelta del club, salvataggio di prova.
-2. **Dati**: importazione calendari `openfootball/italy`, rose fittizie o importate, classifiche.
+2. **Dati**: calendari `openfootball/italy`, rose generate, classifiche.
 3. **Motore partita**: simulazione minuto per minuto con valutazioni, tattica, forma e fattore campo.
 4. **Rosa e tattica**: formazione, istruzioni, panchina e cambi durante la partita.
 5. **Mercato e contratti**.
 6. **Finanze e stadio**.
 7. **Settore giovanile e scouting**.
 8. **Dirigenza e obiettivi**.
-9. **Coppa Italia**.
-10. **Salvataggi, rifinitura e scorciatoie da tastiera**.
+9. **Coppa Italia e competizioni europee**.
+10. **Notizie, salvataggi automatici, rifinitura e scorciatoie da tastiera**.
 
-Ogni fase deve terminare con una versione giocabile e con i test passati.
+Ogni fase termina con una versione giocabile e con i test passati.
 
 ## Dati: fonti e limiti
 
-- **Calendari e risultati**: `openfootball/italy` (CC0). Va verificata la copertura di Serie C prima di usarla.
-- **Rose e valutazioni**: non disponibili in dataset CC0 trovati finora. Si useranno rose fittizie con nomi di fantasia, sostituibili con un file importato dall'utente.
-- Le mie conoscenze non includono la situazione aggiornata al 2026, quindi nessuna rosa reale viene assunta come corretta.
+- **Calendari e risultati**: `openfootball/italy` (CC0). Copre Serie A e B. La Serie C va verificata.
+- **Rose**: generate dal gioco con nomi di fantasia. Non assumo come corrette rose reali, perché le mie informazioni non sono aggiornate al 2026.
+- **Coppe europee**: richiedono squadre estere. Nella versione iniziale saranno generate come fittizie, salvo diverso accordo.
