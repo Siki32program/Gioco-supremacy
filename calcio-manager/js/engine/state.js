@@ -3,7 +3,7 @@ import { findClub } from '../data/clubs.js';
 import { makeRng } from './rng.js';
 import { generateSquad } from './squads.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
   const club = findClub(clubId);
@@ -18,6 +18,8 @@ export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
     clubId: club.id,
     season: 1,
     matchday: 0,
+    results: {},
+    history: [],
     squad: generateSquad({ reputation: club.reputation, rng }),
     createdAt: new Date().toISOString(),
   };
@@ -29,5 +31,7 @@ export function validateCareer(state) {
   if (!findClub(state.clubId)) return false;
   if (!state.manager || typeof state.manager.name !== 'string') return false;
   if (!Array.isArray(state.squad)) return false;
+  if (!state.results || typeof state.results !== 'object') return false;
+  if (!Array.isArray(state.history)) return false;
   return Number.isInteger(state.season) && Number.isInteger(state.matchday);
 }

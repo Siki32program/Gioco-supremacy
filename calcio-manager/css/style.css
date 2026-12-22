@@ -63,3 +63,26 @@ input[type="text"] { width: 100%; }
 .squad { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; }
 .squad li { padding: 5px 2px; border-bottom: 1px solid #24402f; }
 .role { display: inline-block; min-width: 2.2em; font-size: .75rem; color: var(--accent); font-weight: 600; }
+
+/* Fase 3: partita in tempo reale, cruscotto della giornata */
+.hidden { display: none !important; }
+.note { color: var(--accent); min-height: 1.2em; font-weight: 500; }
+.fixture { margin: 14px 0; padding: 14px; border-radius: 10px; background: #102218; border: 1px solid #24402f; display: grid; gap: 6px; justify-items: start; }
+.fixture button { margin-top: 4px; }
+.results { list-style: none; padding: 0; margin: 0 0 12px; font-size: .92rem; }
+.results li { padding: 4px 0; border-bottom: 1px solid #24402f; }
+.score { font-size: 1.8rem; font-weight: 700; text-align: center; margin: 8px 0 2px; font-variant-numeric: tabular-nums; }
+.clock { text-align: center; font-variant-numeric: tabular-nums; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0 16px; }
+select { font: inherit; background: #1c3527; color: var(--text); border: 1px solid #2f4d3c; border-radius: 8px; padding: 9px 10px; }
+.log { list-style: none; margin: 0; padding: 0; max-height: 380px; overflow: auto; }
+.log li.ev { display: grid; grid-template-columns: 52px 26px 1fr; gap: 6px; padding: 6px 4px; border-bottom: 1px solid #24402f; animation: fade-in .25s ease-out; }
+.log .min { color: var(--muted); font-variant-numeric: tabular-nums; }
+.log .txt { line-height: 1.35; }
+.log li.ev-gol { background: rgba(47, 191, 113, .16); font-weight: 600; }
+.log li.ev-espulsione, .log li.ev-infortunio { color: var(--danger); }
+.log li.ev-intervallo, .log li.ev-fine, .log li.ev-inizio { color: var(--muted); }
+.stats .table th { text-align: center; }
+.stats td, .stats th { text-align: center; }
+.match { text-align: left; }
+.match h2 { font-size: 1.05rem; }

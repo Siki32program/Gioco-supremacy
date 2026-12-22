@@ -99,9 +99,18 @@ Ogni fase termina con una versione giocabile e con i test passati.
 ## Stato di avanzamento
 
 - **Fase 1** (completata): menu, scelta del club, salvataggi, test.
-- **Fase 2** (in corso): dati e classifiche.
+- **Fase 2** (completata): dati e classifiche.
   - 13 campionati con calendari e risultati reali, stagione 2026-27, da openfootball (CC0): Italia (Serie A), Inghilterra (Premier, Championship), Spagna, Germania, Francia, Paesi Bassi, Portogallo, Turchia, Scozia, Svizzera, Grecia, Repubblica Ceca.
   - Classifiche calcolate dai risultati del file; le partite rinviate non contano.
   - Rose generate con nomi di fantasia e seme della carriera.
   - Limiti: Serie B e Serie C per la stagione 2026-27 non sono ancora nel repo openfootball (la B è disponibile solo per 2025-26). Le classifiche dei campionati con fasi (Scozia, Svizzera, Grecia, Repubblica Ceca) sono calcolate su tutte le partite del file, senza i playoff ufficiali.
   - I risultati seguono lo stato della fonte: al momento del collegamento le partite della Serie A dopo circa la quinta giornata risultano senza punteggio.
+
+- **Fase 3** (completata): motore partita e stagione.
+  - Partita simulata minuto per minuto (`js/engine/match.js`): cronaca con gol, parate, pali, tiri, ammonizioni, espulsioni, infortuni, cambi, recuperi, statistiche e pagelle. Deterministica dal seme della carriera.
+  - Stagione: le partite senza risultato nella fonte vengono simulate; quelle reali restano invariate (`js/engine/season.js`).
+  - Vista in tempo reale (`js/ui/matchView.js`): avvio, pausa, tre velocità, salta alla fine, uscita con salvataggio del risultato.
+  - Cruscotto con prossima partita, classifica aggiornata, ultimi risultati e rosa.
+  - Salvataggio versione 3 (risultati e cronologia).
+  - Test: 45 controlli di logica (`npm test`) e 6 di interfaccia (`tests/ui_smoke.mjs`, richiede jsdom).
+  - Limiti: le sostituzioni e la tattica durante la gara arrivano nella fase 4 (per ora la squadra gioca con la formazione di default). Simulate solo le partite del campionato del club; le altre leghe non sono ancora simulate.

@@ -5,6 +5,10 @@ import { LEAGUES } from '../js/data/leagues.js';
 import { LEAGUE_LIST, CLUBS, findClub, clubsOfLeague } from '../js/data/clubs.js';
 import { computeStandings, countPlayed, isPlayed } from '../js/engine/standings.js';
 import { generateSquad, SQUAD_TEMPLATE } from '../js/engine/squads.js';
+import { simulateMatch, lineupOf } from '../js/engine/match.js';
+import { planRound, commitRound, currentLeague, nextUserFixture, withResults, teamFor } from '../js/engine/season.js';
+import { hashSeed } from '../js/engine/rng.js';
+
 import { parseFootballTxt, splitLeagueName } from '../tools/parse-footballtxt.mjs';
 
 import { createCareer, validateCareer } from '../js/engine/state.js';
@@ -293,6 +297,176 @@ test('carriera: la rosa viene creata insieme alla carriera', () => {
   const s = createCareer({ clubId: 'torino-fc', managerName: 'Mister Test', seed: 77 });
   assert.equal(s.squad.length, 25);
   assert.ok(validateCareer(s));
+});
+
+
+// ---------- Fase 3: motore partita, giornate, stagione ----------
+
+const teamOf = (name, reputation, seed) => ({ name, squad: generateSquad({ reputation, rng: makeRng(seed) }) });
+
+test('partita: stesso seme = stessa partita', () => {
+  const h = teamOf('Casa', 70, 1);
+  const a = teamOf('Ospite', 60, 2);
+  const x = simulateMatch({ home: h, away: a, rng: makeRng(33) });
+  const y = simulateMatch({ home: h, away: a, rng: makeRng(33) });
+  assert.deepEqual(x, y);
+});
+
+test('partita: il punteggio coincide con i gol e con la cronaca', () => {
+  const h = teamOf('Casa', 70, 3);
+  const a = teamOf('Ospite', 60, 4);
+  for (let seed = 1; seed <= 50; seed++) {
+    const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+    assert.equal(r.hg, r.goals.home.length, 'gol casa');
+    assert.equal(r.ag, r.goals.away.length, 'gol ospite');
+    const golEvents = r.events.filter((e) => e.type === 'gol');
+    assert.equal(golEvents.length, r.hg + r.ag, 'eventi gol');
+    const last = r.events[r.events.length - 1];
+    assert.equal(last.type, 'fine');
+    assert.equal(last.hg, r.hg);
+    assert.equal(last.ag, r.ag);
+  }
+});
+
+test('partita: minuti in ordine e punteggio progressivo', () => {
+  const r = simulateMatch({ home: teamOf('Casa', 60, 5), away: teamOf('Ospite', 60, 6), rng: makeRng(12) });
+  let prev = -1;
+  let hg = 0;
+  let ag = 0;
+  for (const e of r.events) {
+    assert.ok(e.minute >= prev, `minuto fuori ordine: ${e.minute} dopo ${prev}`);
+    prev = e.minute;
+    if (e.type === 'gol') { if (e.side === 'home') hg += 1; else ag += 1; }
+    assert.equal(e.hg, hg, 'punteggio casa nell\'evento');
+    assert.equal(e.ag, ag, 'punteggio trasferta nell\'evento');
+  }
+});
+
+test('partita: tiri in porta non superano i tiri e i possessi sommano ai minuti giocati', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const r = simulateMatch({ home: teamOf('Casa', 75, 7), away: teamOf('Ospite', 50, 8), rng: makeRng(seed) });
+    for (const side of ['home', 'away']) {
+      assert.ok(r.stats[side].onTarget <= r.stats[side].shots);
+    }
+    const added1 = r.events.find((e) => e.type === 'intervallo').extra;
+    const added2 = r.events.find((e) => e.type === 'fine').extra;
+    assert.equal(r.stats.home.possession + r.stats.away.possession, 90 + added1 + added2, 'minuti giocati');
+  }
+});
+
+test('partita: la forza conta (la squadra forte segna di più)', () => {
+  const strong = teamOf('Forte', 90, 9);
+  const weak = teamOf('Debole', 30, 10);
+  let sg = 0;
+  let wg = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const r = simulateMatch({ home: strong, away: weak, rng: makeRng(seed) });
+    sg += r.hg;
+    wg += r.ag;
+  }
+  assert.ok(sg > wg * 2, `gol forte ${sg} vs debole ${wg}`);
+});
+
+test('partita: non modifica le rose in ingresso', () => {
+  const h = teamOf('Casa', 70, 11);
+  const snapshot = JSON.stringify(h.squad);
+  simulateMatch({ home: h, away: teamOf('Ospite', 60, 12), rng: makeRng(4) });
+  assert.equal(JSON.stringify(h.squad), snapshot);
+});
+
+test('partita: titolari e riserve per ruolo', () => {
+  const lu = lineupOf(generateSquad({ reputation: 60, rng: makeRng(13) }));
+  assert.equal(lu.starters.length, 11);
+  assert.equal(lu.starters.filter((p) => p.role === 'PO').length, 1);
+  assert.equal(lu.bench.length, 14);
+});
+
+test('hashSeed: stabile e sensibile all\'ordine', () => {
+  assert.equal(hashSeed('a', 1), hashSeed('a', 1));
+  assert.notEqual(hashSeed('a', 1), hashSeed('1', 'a'));
+});
+
+test('giornata: simula le partite non giocate e lascia intatti i risultati reali', () => {
+  const state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Giornata', seed: 555 });
+  const plan = planRound(state);
+  assert.equal(plan.status, 'ok');
+  const league = currentLeague(state);
+  for (const m of plan.matches) {
+    const original = league.matches[m.index];
+    assert.equal(original[4], null, 'la partita simulata non doveva avere risultato');
+    assert.equal(original[0], plan.round);
+  }
+  // Nessuna partita già giocata nei dati reali deve essere toccata
+  const real = LEAGUES.find((l) => l.id === 'it-1');
+  for (const m of real.matches) {
+    if (m[4] !== null) assert.ok(!plan.matches.some((x) => x.index === real.matches.indexOf(m)));
+  }
+});
+
+test('giornata: confermare aggiorna risultati, cronologia e giornata', () => {
+  const state = createCareer({ clubId: 'juventus-fc', managerName: 'Mister Conferma', seed: 556 });
+  const plan = planRound(state);
+  const next = commitRound(state, plan);
+  assert.equal(next.matchday, plan.round + 1);
+  assert.equal(Object.keys(next.results['it-1']).length >= plan.matches.length, true);
+  if (plan.userMatch) assert.equal(next.history.length, 1);
+  assert.equal(state.history.length, 0, 'lo stato originale non deve cambiare');
+});
+
+test('stagione: giocata fino in fondo, tutte le partite hanno un risultato', () => {
+  let state = createCareer({ clubId: 'ssc-napoli', managerName: 'Mister Stagione', seed: 2026 });
+  let guard = 0;
+  for (;;) {
+    const plan = planRound(state);
+    if (plan.status !== 'ok') break;
+    state = commitRound(state, plan);
+    guard += 1;
+    assert.ok(guard < 60, 'ciclo infinito');
+  }
+  const league = currentLeague(state);
+  assert.equal(league.matches.every((m) => m[4] !== null && m[5] !== null), true);
+  // La cronologia contiene solo le partite del club che non avevano un risultato nella fonte.
+  const original = LEAGUES.find((l) => l.id === 'it-1');
+  const idx = original.teams.findIndex((t) => t.id === 'ssc-napoli');
+  const unplayedForClub = original.matches.filter((m) => m[4] === null && (m[2] === idx || m[3] === idx)).length;
+  assert.equal(state.history.length, unplayedForClub);
+});
+
+test('stagione: la stessa carriera dà sempre gli stessi risultati', () => {
+  const run = () => {
+    let st = createCareer({ clubId: 'torino-fc', managerName: 'Mister Ripetibile', seed: 808 });
+    for (let i = 0; i < 40; i++) {
+      const p = planRound(st);
+      if (p.status !== 'ok') break;
+      st = commitRound(st, p);
+    }
+    return st.results;
+  };
+  assert.deepEqual(run(), run());
+});
+
+test('prossima partita: il club la trova e non la considera giocata', () => {
+  const state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Prossimo', seed: 99 });
+  const f = nextUserFixture(state);
+  assert.ok(f);
+  assert.ok(f.opponent && f.roundLabel);
+  assert.equal(typeof f.isHome, 'boolean');
+});
+
+test('carriera v3: campi di risultati e cronologia presenti', () => {
+  const s = createCareer({ clubId: 'torino-fc', managerName: 'Mister Versione', seed: 1 });
+  assert.equal(s.version, 3);
+  assert.deepEqual(s.results, {});
+  assert.deepEqual(s.history, []);
+  assert.ok(validateCareer(s));
+});
+
+test('squadre: un club non giocatore ha una rosa stabile per la carriera', () => {
+  const state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Rosa', seed: 4 });
+  const a = teamFor(state, 'juventus-fc');
+  const b = teamFor(state, 'juventus-fc');
+  assert.deepEqual(a.squad, b.squad);
+  assert.equal(teamFor(state, 'torino-fc').squad, state.squad);
 });
 
 console.log(`\n${passed} controlli superati.`);
