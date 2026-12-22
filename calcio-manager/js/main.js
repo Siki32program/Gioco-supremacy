@@ -1,6 +1,7 @@
 // Interfaccia della fase 1: menu, scelta del club, cruscotto minimo e salvataggi.
-import { CLUBS, findClub } from './data/clubs.js';
+import { LEAGUE_LIST, findClub, findLeague, clubsOfLeague } from './data/clubs.js';
 import { createCareer } from './engine/state.js';
+import { computeStandings, countPlayed } from './engine/standings.js';
 import {
   autosave, loadAutosave, listSlots, saveSlot, loadSlot, exportJson, importJson,
 } from './storage/saves.js';
@@ -44,16 +45,29 @@ function menu() {
   ));
 }
 
-function chooseClub() {
-  const list = el('div', { class: 'club-grid' }, ...CLUBS.map((club) =>
+function chooseClub(leagueId = null) {
+  if (!leagueId) {
+    render(el('section', { class: 'card wide' },
+      el('h2', {}, 'Scegli il campionato'),
+      el('div', { class: 'club-grid' }, ...LEAGUE_LIST.map((l) =>
+        el('button', { class: 'club', onclick: () => chooseClub(l.id) },
+          el('strong', {}, l.name),
+          el('span', { class: 'muted' }, `${l.country} · ${l.clubCount} club`),
+        ))),
+      el('button', { onclick: menu }, 'Indietro'),
+    ));
+    return;
+  }
+  const league = findLeague(leagueId);
+  const list = el('div', { class: 'club-grid' }, ...clubsOfLeague(leagueId).map((club) =>
     el('button', { class: 'club', onclick: () => askManager(club.id) },
       el('strong', {}, club.name),
-      el('span', { class: 'muted' }, `${club.league} · ${club.city}`),
+      el('span', { class: 'muted' }, `Reputazione ${club.reputation}`),
     )));
   render(el('section', { class: 'card wide' },
-    el('h2', {}, 'Scegli il club'),
+    el('h2', {}, `${league.name} · scegli il club`),
     list,
-    el('button', { onclick: menu }, 'Indietro'),
+    el('button', { onclick: () => chooseClub() }, 'Altri campionati'),
   ));
 }
 
@@ -90,12 +104,19 @@ function openCareer(state) {
 
 function dashboard() {
   const club = findClub(current.clubId);
+  const league = findLeague(club.leagueId);
   const msg = el('p', { class: 'muted', id: 'msg' });
   const say = (t) => { msg.textContent = t; };
+  const table = standingsTable(league, club.id);
+  const squad = squadList(current.squad);
   render(el('section', { class: 'card wide' },
     el('h1', {}, club.name),
     el('p', {}, `Allenatore: ${current.manager.name} · Stagione ${current.season} · Giornata ${current.matchday}`),
-    el('p', { class: 'muted' }, `${club.league} · ${club.stadium}`),
+    el('p', { class: 'muted' }, `${league.name} · ${countPlayed(league)} partite giocate su ${league.matches.length}`),
+    el('div', { class: 'split' },
+      el('div', {}, el('h2', {}, 'Classifica'), table),
+      el('div', {}, el('h2', {}, 'Rosa'), squad),
+    ),
     el('div', { class: 'stack' },
       el('button', { class: 'primary', onclick: () => { saveMenu(); } }, 'Salvataggi'),
       el('button', { onclick: () => { exportFile(); } }, 'Esporta in file'),
@@ -104,6 +125,28 @@ function dashboard() {
     msg,
   ));
   window.__say = say;
+}
+
+function standingsTable(league, clubId) {
+  const rows = computeStandings(league);
+  return el('table', { class: 'table' },
+    el('thead', {}, el('tr', {},
+      ...['#', 'Squadra', 'G', 'V', 'N', 'P', 'Pt'].map((h) => el('th', {}, h)))),
+    el('tbody', {}, ...rows.map((r) => el('tr', { class: r.teamId === clubId ? 'mine' : '' },
+      el('td', {}, String(r.position)),
+      el('td', {}, r.name),
+      el('td', {}, String(r.played)),
+      el('td', {}, String(r.won)),
+      el('td', {}, String(r.drawn)),
+      el('td', {}, String(r.lost)),
+      el('td', {}, String(r.points)),
+    ))),
+  );
+}
+
+function squadList(players) {
+  return el('ul', { class: 'squad' }, ...players.map((p) =>
+    el('li', {}, el('span', { class: 'role' }, p.role), ` ${p.name}`, el('span', { class: 'muted' }, ` · ${p.age} anni · ${p.overall}`))));
 }
 
 function saveMenu() {
