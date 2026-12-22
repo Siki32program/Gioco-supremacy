@@ -1,0 +1,11 @@
+{
+  "name": "calcio-manager",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Calcio Manager: gestionale di calcio in italiano, per uso personale, gira nel browser.",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node tests/run.js"
+  }
+}
