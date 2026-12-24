@@ -156,3 +156,7 @@ select { font: inherit; background: #1c3527; color: var(--text); border: 1px sol
 .idea p { margin: .25rem 0 .5rem; }
 form.hire { display: grid; gap: .5rem; }
 form.hire label { display: grid; gap: .25rem; }
+
+/* Fase 5.1: tabelle con scorrimento orizzontale su schermi stretti */
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.tactics-scroll { overflow-x: auto; max-width: 100%; }

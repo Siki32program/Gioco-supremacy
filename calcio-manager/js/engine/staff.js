@@ -1,84 +1,127 @@
-// Staff tecnico e gestionale: assunzioni, stipendi, contratti, crepe da troppi addetti, idee dello staff,
-// bilancio e forza della squadra. Funzioni pure: nessun accesso al DOM né allo storage.
-import { makeRng } from './rng.js';
+// Staff, bilancio, prestiti, idee dello staff e forza della squadra.
+// Funzioni pure: nessun accesso al DOM né allo storage.
+// Versione 5.1: effetti distinti per ruolo, duplicati limitati, prestiti bancari, rinnovi a pagamento,
+// idee rare con anti-ripetizione e talento limitato.
+import { makeRng, hashSeed } from './rng.js';
 import { slotValues } from './match.js';
 
-export const ROUNDS_PER_SEASON = 38; // stipendi e incassi sono ripartiti sulle giornate
+export const ROUNDS_PER_SEASON = 38; // stipendi, incassi e interessi sono ripartiti sulle giornate
 export const DEPARTMENTS = {
   tecnico: 'Area tecnica',
   medico: 'Area medica',
   gestionale: 'Area gestionale',
 };
+// Canali di effetto: attacco, centrocampo e difesa agiscono sulla partita, l'incasso sul bilancio.
+export const CHANNELS = ['attack', 'midfield', 'defense', 'income'];
+export const CHANNEL_LABEL = { attack: 'Attacco', midfield: 'Centrocampo', defense: 'Difesa', income: 'Incasso' };
 
-// Ruoli dello staff. pct = stipendio annuo in percentuale del budget annuo del club.
+// Ruoli dello staff. pct = stipendio annuo in percentuale del budget annuo.
+// channels = peso dell'addetto su ciascun canale (il secondo addetto dello stesso ruolo vale la metà).
 export const STAFF_ROLES = {
-  allenatore: { label: 'Allenatore', dept: 'tecnico', pct: 1.5 },
-  vice_allenatore: { label: 'Vice allenatore', dept: 'tecnico', pct: 0.8 },
-  preparatore: { label: 'Preparatore atletico', dept: 'tecnico', pct: 1.0 },
-  scout: { label: 'Scout', dept: 'tecnico', pct: 0.7 },
-  match_analyst: { label: 'Match analyst', dept: 'tecnico', pct: 0.6 },
-  medico: { label: 'Medico sociale', dept: 'medico', pct: 1.0 },
-  fisioterapista: { label: 'Fisioterapista', dept: 'medico', pct: 0.6 },
-  nutrizionista: { label: 'Nutrizionista', dept: 'medico', pct: 0.5 },
-  psicologo: { label: 'Psicologo sportivo', dept: 'medico', pct: 0.5 },
-  responsabile_finanziario: { label: 'Responsabile finanziario', dept: 'gestionale', pct: 1.0 },
-  settore_giovanile: { label: 'Responsabile settore giovanile', dept: 'gestionale', pct: 0.7 },
-  addetto_stampa: { label: 'Addetto stampa', dept: 'gestionale', pct: 0.5 },
-  responsabile_logistica: { label: 'Responsabile logistica', dept: 'gestionale', pct: 0.5 },
+  allenatore: { label: 'Allenatore', dept: 'tecnico', pct: 1.5, channels: { attack: 1, defense: 1 } },
+  vice_allenatore: { label: 'Vice allenatore', dept: 'tecnico', pct: 0.8, channels: { attack: 0.5, defense: 0.5 } },
+  preparatore: { label: 'Preparatore atletico', dept: 'tecnico', pct: 1.0, channels: { midfield: 1 } },
+  scout: { label: 'Scout', dept: 'tecnico', pct: 0.7, channels: { attack: 0.5 } },
+  match_analyst: { label: 'Analista di partita', dept: 'tecnico', pct: 0.6, channels: { defense: 0.5 } },
+  medico: { label: 'Medico sociale', dept: 'medico', pct: 1.0, channels: { defense: 1 } },
+  fisioterapista: { label: 'Fisioterapista', dept: 'medico', pct: 0.6, channels: { defense: 0.5 } },
+  nutrizionista: { label: 'Nutrizionista', dept: 'medico', pct: 0.5, channels: { midfield: 0.5 } },
+  psicologo: { label: 'Psicologo sportivo', dept: 'medico', pct: 0.5, channels: { midfield: 0.5 } },
+  responsabile_finanziario: { label: 'Responsabile finanziario', dept: 'gestionale', pct: 1.0, channels: { income: 1 } },
+  settore_giovanile: { label: 'Responsabile settore giovanile', dept: 'gestionale', pct: 0.7, channels: { income: 0.5 } },
+  addetto_stampa: { label: 'Addetto stampa', dept: 'gestionale', pct: 0.5, channels: { income: 0.5 } },
+  responsabile_logistica: { label: 'Responsabile logistica', dept: 'gestionale', pct: 0.5, channels: { income: 0.5 } },
 };
 export const STAFF_ROLE_IDS = Object.keys(STAFF_ROLES);
+export const MAX_PER_ROLE = 2;
+export const SECOND_COPY_FACTOR = 0.5; // peso e costo relativo del secondo addetto dello stesso ruolo: peso 0,5, costo doppio
 
 export const CONTRACT_YEARS = { min: 1, max: 3 };
 export const SIGNING_FRACTION = 0.5; // quota del primo stipendio annuo pagata alla firma
 export const FIRING_FRACTION = 0.5; // penale: quota di stipendio per ogni anno di contratto residuo
 export const RENEW_YEARS = 2;
+export const RENEW_FEE_FRACTION = 0.5; // rinnovo: quota dello stipendio annuo pagata una volta
+export const MAX_CONTRACT_AHEAD = 2; // un contratto non può superare la stagione corrente + 2
 
-// Soglie delle idee dello staff (scelte: forza 58, budget sopra il 10%, almeno 2 vittorie nelle ultime 5).
+// Prestiti bancari: si chiedono quando la cassa è scarsa, e pagano interessi ogni giornata.
+export const LOAN = { maxShare: 0.30, annualRate: 0.06 };
+// Bilancio operativo del club (senza staff): incassi e costi di gestione si compensano, così lo staff pesa davvero.
+export const OPERATING = { incomeShare: 0.85, costShare: 0.85 };
+
+// Idee dello staff: rare e geniali (probabilità 7% per giornata quando le condizioni sono vere).
 export const IDEA_RULES = {
-  minStrength: 58,
+  minStrength: 62,
   minCashShare: 0.10,
-  minWinsLast5: 2,
-  chancePerRound: 0.25,
+  minWinsLast5: 3,
+  chancePerRound: 0.07,
   maxPerSeason: 2,
   lifetimeRounds: 3,
+  boostCap: 0.03,
 };
 
+const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const round2 = (v) => Math.round(v * 100) / 100;
 
-// Budget annuo del club: proporzionale alla reputazione (in migliaia di euro).
+export function roleOf(id) {
+  return has(STAFF_ROLES, id) ? STAFF_ROLES[id] : null;
+}
+
+// Budget annuo del club: proporzionale alla reputazione (migliaia di euro).
 export function annualBudgetOf(reputation) {
   return Math.round(reputation * 100);
 }
 
-// Moltiplicatore di un reparto con n addetti.
-// Fino a 3 addetti collaborano: +1% ciascuno. Oltre, ogni addetto in più fa perdere il 2% (crepe).
-// Minimo 0,90.
+// Moltiplicatore di un canale con somma di pesi S.
+// Fino a 3 unità collaborano: +1% ciascuna. Oltre, ogni unità in più fa perdere il 2% (crepe). Minimo 0,90.
+export function channelMultiplier(S) {
+  if (S <= 0) return 1;
+  const m = S <= 3 ? 1 + 0.01 * S : clamp(1.03 - 0.02 * (S - 3), 0.9, 1.03);
+  return round2(m);
+}
+
+// Moltiplicatore per numero di addetti (uso semplice e test): equivale a un canale con peso 1 per addetto.
 export function departmentMultiplier(n) {
-  if (n <= 0) return 1;
-  const m = n <= 3 ? 1 + 0.01 * n : clamp(1.03 - 0.02 * (n - 3), 0.9, 1.03);
-  return Math.round(m * 100) / 100;
+  return channelMultiplier(n);
+}
+
+// Peso di ciascun addetto, con il fattore del secondo addetto dello stesso ruolo.
+function memberWeights(staff) {
+  const seen = new Map();
+  return (staff || []).map((s) => {
+    const count = seen.get(s.roleId) || 0;
+    seen.set(s.roleId, count + 1);
+    const factor = count === 0 ? 1 : SECOND_COPY_FACTOR;
+    return { member: s, factor };
+  });
 }
 
 export function countByDept(staff) {
   const counts = { tecnico: 0, medico: 0, gestionale: 0 };
-  for (const s of staff || []) counts[STAFF_ROLES[s.roleId].dept] += 1;
+  for (const s of staff || []) {
+    const role = roleOf(s.roleId);
+    if (role) counts[role.dept] += 1;
+  }
   return counts;
 }
 
-// Effetti dello staff sulla squadra: moltiplicatori per reparto, incasso e avvisi.
+// Somme dei pesi per canale e relativi moltiplicatori, con avvisi.
 export function staffEffects(staff) {
+  const sums = { attack: 0, midfield: 0, defense: 0, income: 0 };
+  for (const { member, factor } of memberWeights(staff)) {
+    const role = roleOf(member.roleId);
+    if (!role) continue;
+    for (const [ch, w] of Object.entries(role.channels)) sums[ch] += w * factor;
+  }
+  const mult = {};
+  for (const ch of CHANNELS) mult[ch] = channelMultiplier(round2(sums[ch]));
   const counts = countByDept(staff);
-  const mult = {
-    tecnico: departmentMultiplier(counts.tecnico),
-    medico: departmentMultiplier(counts.medico),
-    gestionale: departmentMultiplier(counts.gestionale),
-  };
   const warnings = [];
-  for (const [dept, n] of Object.entries(counts)) {
-    if (n > 3) warnings.push(`${DEPARTMENTS[dept]}: ${n} addetti, crepe (efficacia ${Math.round((mult[dept] - 1) * 100)}%)`);
+  for (const ch of CHANNELS) {
+    if (sums[ch] > 3) warnings.push(`${CHANNEL_LABEL[ch]}: troppi addetti, crepe (efficacia ${Math.round((mult[ch] - 1) * 100)}%)`);
   }
   if (!(staff || []).some((s) => s.roleId === 'allenatore')) warnings.push('Nessun allenatore assunto');
-  return { counts, mult, warnings };
+  return { counts, sums, mult, warnings };
 }
 
 // Forza della squadra: media delle valutazioni effettive dei titolari (fuori ruolo incluso). Numero visibile.
@@ -91,14 +134,14 @@ export function teamStrength(squad, tactics) {
   return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 }
 
-// Stipendio annuo di un ruolo (migliaia di euro), arrotondato a 5.
-export function salaryFor(roleId, reputation) {
-  const role = STAFF_ROLES[roleId];
+// Stipendio annuo di un ruolo (migliaia di euro), arrotondato a 5. Il secondo addetto costa il doppio.
+export function salaryFor(roleId, reputation, copy = 1) {
+  const role = roleOf(roleId);
   if (!role) throw new Error(`Ruolo sconosciuto: ${roleId}`);
-  return Math.max(5, Math.round((annualBudgetOf(reputation) * role.pct / 100) / 5) * 5);
+  const base = Math.max(5, Math.round((annualBudgetOf(reputation) * role.pct / 100) / 5) * 5);
+  return copy > 1 ? base * 2 : base;
 }
 
-// Costo annuo totale dello staff, in migliaia di euro.
 export function annualWages(staff) {
   return (staff || []).reduce((sum, s) => sum + s.salary, 0);
 }
@@ -111,19 +154,30 @@ function newId(staff) {
   return `s${n}`;
 }
 
-// Assunzione: restituisce { state, error }. Paga la quota di firma dal budget.
+// Bilancio: cassa, budget annuo e debito. Predefinito per le carriere senza il campo.
+export function budgetOf(state, club) {
+  const annual = annualBudgetOf(club.reputation);
+  const b = state.budget || {};
+  return { annual: b.annual ?? annual, cash: b.cash ?? Math.round(annual * 0.5), debt: state.debt ?? 0 };
+}
+
+// Assunzione. Regole: cassa non negativa, massimo due per ruolo, durata 1-3 anni.
 export function hireStaff(state, { roleId, name, years, season }, club) {
-  if (!STAFF_ROLES[roleId]) return { error: 'ruolo non valido' };
+  const role = roleOf(roleId);
+  if (!role) return { error: 'ruolo non valido' };
   const y = Math.round(Number(years));
   if (!(y >= CONTRACT_YEARS.min && y <= CONTRACT_YEARS.max)) return { error: 'durata del contratto non valida' };
-  const salary = salaryFor(roleId, club.reputation);
-  const signing = Math.round(salary * SIGNING_FRACTION);
   const budget = budgetOf(state, club);
+  if (budget.cash < 0) return { error: 'cassa negativa: chiedi un prestito o attendi prima di assumere' };
+  const copies = (state.staff || []).filter((s) => s.roleId === roleId).length;
+  if (copies >= MAX_PER_ROLE) return { error: `${role.label}: al massimo ${MAX_PER_ROLE} addetti per ruolo` };
+  const salary = salaryFor(roleId, club.reputation, copies + 1);
+  const signing = Math.round(salary * SIGNING_FRACTION);
   if (budget.cash - signing < 0) return { error: `servono ${signing} mila € per la firma` };
   const member = {
     id: newId(state.staff),
     roleId,
-    name: String(name || '').trim() || STAFF_ROLES[roleId].label,
+    name: String(name || '').trim() || role.label,
     salary,
     years: y,
     expiresSeason: season + y - 1,
@@ -134,10 +188,11 @@ export function hireStaff(state, { roleId, name, years, season }, club) {
       staff: [...(state.staff || []), member],
       budget: { ...budget, cash: budget.cash - signing },
     },
+    cost: { salary, signing },
   };
 }
 
-// Licenziamento: paga la penale sugli anni di contratto residui.
+// Licenziamento: paga la penale sugli anni di contratto residui. È sempre possibile.
 export function dismissStaff(state, id, club, season) {
   const staff = state.staff || [];
   const m = staff.find((s) => s.id === id);
@@ -155,67 +210,103 @@ export function dismissStaff(state, id, club, season) {
   };
 }
 
-// Rinnovo: estende il contratto di RENEW_YEARS a partire dalla stagione corrente.
-export function renewStaff(state, id, season) {
+// Rinnovo: estende il contratto di RENEW_YEARS, con tetto a due anni oltre la stagione corrente, e paga una quota.
+export function renewStaff(state, id, season, club) {
   const staff = state.staff || [];
   const m = staff.find((s) => s.id === id);
   if (!m) return { error: 'membro dello staff non trovato' };
-  const base = Math.max(m.expiresSeason, season - 1);
-  const updated = { ...m, years: RENEW_YEARS, expiresSeason: base + RENEW_YEARS };
-  return { state: { ...state, staff: staff.map((s) => (s.id === id ? updated : s)) } };
+  const budget = budgetOf(state, club);
+  if (budget.cash < 0) return { error: 'cassa negativa: rinnovo non possibile' };
+  const cap = season + MAX_CONTRACT_AHEAD;
+  const target = Math.min(Math.max(m.expiresSeason, season - 1) + RENEW_YEARS, cap);
+  if (target <= m.expiresSeason) return { error: 'contratto già al massimo della durata' };
+  const fee = Math.round(m.salary * RENEW_FEE_FRACTION);
+  if (budget.cash - fee < 0) return { error: `servono ${fee} mila € per il rinnovo` };
+  const updated = { ...m, years: target - season + 1, expiresSeason: target };
+  return {
+    state: {
+      ...state,
+      staff: staff.map((s) => (s.id === id ? updated : s)),
+      budget: { ...budget, cash: budget.cash - fee },
+    },
+    fee,
+  };
 }
 
-// Bilancio: cassa e budget annuo. Predefinito per le carriere senza il campo.
-export function budgetOf(state, club) {
-  const annual = annualBudgetOf(club.reputation);
-  const b = state.budget || {};
-  return { annual: b.annual ?? annual, cash: b.cash ?? Math.round(annual * 0.5) };
+// Prestito bancario: solo entro il limite del 30% del budget annuo (debito compreso).
+export function takeLoan(state, amount, club) {
+  const n = Math.round(Number(amount));
+  if (!Number.isFinite(n) || n <= 0) return { error: 'importo del prestito non valido' };
+  const budget = budgetOf(state, club);
+  const limit = Math.round(budget.annual * LOAN.maxShare);
+  if (budget.debt + n > limit) return { error: `limite dei prestiti: ${limit - budget.debt} mila € disponibili` };
+  return { state: { ...state, debt: budget.debt + n, budget: { ...budget, cash: budget.cash + n } } };
 }
 
-// Incasso e stipendi di una giornata. Il responsabile finanziario aumenta l'incasso.
+// Rimborso di una parte del debito, se la cassa lo permette.
+export function repayLoan(state, amount, club) {
+  const n = Math.round(Number(amount));
+  if (!Number.isFinite(n) || n <= 0) return { error: 'importo non valido' };
+  const budget = budgetOf(state, club);
+  const pay = Math.min(n, budget.debt);
+  if (pay <= 0) return { error: 'nessun debito da rimborsare' };
+  if (budget.cash - pay < 0) return { error: 'la cassa non copre il rimborso' };
+  return { state: { ...state, debt: budget.debt - pay, budget: { ...budget, cash: budget.cash - pay } } };
+}
+
+// Incasso, costi di gestione, stipendi e interessi di una giornata.
 export function roundFinance(state, club) {
   const budget = budgetOf(state, club);
   const { mult } = staffEffects(state.staff);
-  const income = Math.round((budget.annual / ROUNDS_PER_SEASON) * mult.gestionale);
+  const perRound = budget.annual / ROUNDS_PER_SEASON;
+  const income = Math.round(perRound * OPERATING.incomeShare * mult.income);
+  const operating = Math.round(perRound * OPERATING.costShare);
   const wages = Math.round(annualWages(state.staff) / ROUNDS_PER_SEASON);
-  return { income, wages, net: income - wages };
+  const interest = Math.round((budget.debt * LOAN.annualRate) / ROUNDS_PER_SEASON);
+  return { income, operating, wages, interest, net: income - operating - wages - interest };
 }
 
-// Applica l'incasso e gli stipendi di una giornata alla cassa.
+// Applica incasso, stipendi e interessi di una giornata alla cassa.
 export function applyRoundFinance(state, club) {
   const f = roundFinance(state, club);
   const budget = budgetOf(state, club);
   return { ...state, budget: { ...budget, cash: budget.cash + f.net } };
 }
 
-// Idee dello staff.
-const IDEA_KINDS = [
-  {
-    id: 'lavoro_mirato',
+// Idee dello staff. Il tipo determina l'effetto: lo stato salva solo l'identificativo, mai l'effetto.
+export const IDEA_KINDS = {
+  lavoro_mirato: {
     title: 'Lavoro mirato sulla condizione',
-    text: 'Il preparatore propone un ciclo di lavoro: per cinque giornate l\'area tecnica rende un po\' di più.',
-    effect: { kind: 'boost_tecnico', amount: 0.02, rounds: 5 },
+    text: 'Il preparatore propone un ciclo di lavoro: per le prossime cinque giornate i reparti rendono un po\' di più.',
+    effect: { kind: 'boost', amount: 0.02, rounds: 5 },
   },
-  {
-    id: 'bonus_sponsor',
+  bonus_sponsor: {
     title: 'Accordo con uno sponsor locale',
-    text: 'L\'addetto stampa ha trovato uno sponsor: un incasso una tantum pari al 2% del budget annuo.',
+    text: 'L\'addetto stampa ha trovato uno sponsor: incasso una tantum pari al 2% del budget annuo.',
     effect: { kind: 'cash', share: 0.02 },
   },
-  {
-    id: 'talento_panchina',
+  talento_panchina: {
     title: 'Un giovane dalla panchina',
-    text: 'Il settore giovanile segnala una riserva da far crescere: +2 di valutazione.',
-    effect: { kind: 'bench_up', amount: 2 },
+    text: 'Il settore giovanile segnala la riserva più promettente: +1 di valutazione, senza superare il suo potenziale. Un solo giocatore per carriera.',
+    effect: { kind: 'talent', amount: 1 },
   },
-];
+};
+export const IDEA_KIND_IDS = Object.keys(IDEA_KINDS);
 
-// Controlla le condizioni globali per proporre un'idea.
+// Bersaglio del talento: la riserva migliore che non ha ancora ricevuto l'idea e può crescere.
+export function talentTarget(state) {
+  const done = new Set(state.ideas?.talentDone || []);
+  const starters = new Set(state.tactics?.starters || []);
+  const candidates = (state.squad || []).filter((p) => !starters.has(p.id) && !done.has(p.id) && p.overall < (p.potential ?? p.overall));
+  if (!candidates.length) return null;
+  return [...candidates].sort((a, b) => b.overall - a.overall || a.id.localeCompare(b.id))[0];
+}
+
+// Condizioni globali per proporre un'idea.
 export function ideaEligible(state, club, strength, winsLast5) {
   const ideas = state.ideas || { pending: [], seasonCount: {}, boosts: [] };
   if ((ideas.pending || []).length > 0) return false;
-  const seasonKey = String(state.season);
-  if ((ideas.seasonCount?.[seasonKey] || 0) >= IDEA_RULES.maxPerSeason) return false;
+  if ((ideas.seasonCount?.[String(state.season)] || 0) >= IDEA_RULES.maxPerSeason) return false;
   if (strength === null || strength < IDEA_RULES.minStrength) return false;
   const budget = budgetOf(state, club);
   if (budget.cash / budget.annual <= IDEA_RULES.minCashShare) return false;
@@ -223,55 +314,64 @@ export function ideaEligible(state, club, strength, winsLast5) {
   return true;
 }
 
-// Eventuale nuova idea, con probabilità per giornata. Seme dalla carriera e dalla giornata: stessa carriera, stesse idee.
+// Eventuale nuova idea. Il seme dipende da carriera, stagione e giornata; niente ripetizioni dello stesso tipo.
 export function maybeProposeIdea(state, club, strength, winsLast5) {
   if (!ideaEligible(state, club, strength, winsLast5)) return state;
-  const rng = makeRng(((state.seed ^ (state.matchday * 2654435761)) >>> 0) || 1);
+  const rng = makeRng(hashSeed(state.seed, 'idea', state.season, state.matchday));
   if (rng() >= IDEA_RULES.chancePerRound) return state;
-  const kind = IDEA_KINDS[Math.floor(rng() * IDEA_KINDS.length)];
   const ideas = state.ideas || { pending: [], seasonCount: {}, boosts: [] };
+  const allowed = IDEA_KIND_IDS.filter((k) => k !== ideas.lastKind && (k !== 'talento_panchina' || talentTarget(state)));
+  if (!allowed.length) return state;
+  const kindId = allowed[Math.floor(rng() * allowed.length)];
   const seasonKey = String(state.season);
   return {
     ...state,
     ideas: {
       ...ideas,
-      pending: [...(ideas.pending || []), { id: `${kind.id}-${state.matchday}`, kindId: kind.id, title: kind.title, text: kind.text, effect: kind.effect, expiresMatchday: state.matchday + IDEA_RULES.lifetimeRounds }],
+      lastKind: kindId,
+      pending: [...(ideas.pending || []), {
+        id: `${kindId}-${state.season}-${state.matchday}`,
+        kindId,
+        expiresMatchday: state.matchday + IDEA_RULES.lifetimeRounds,
+      }],
       seasonCount: { ...(ideas.seasonCount || {}), [seasonKey]: (ideas.seasonCount?.[seasonKey] || 0) + 1 },
     },
   };
 }
 
-// Accetta o rifiuta un'idea. Accettandola applica l'effetto.
+// Accetta o rifiuta un'idea. Accettandola applica l'effetto canonico del suo tipo.
 export function answerIdea(state, id, accept, club, squad) {
-  const ideas = state.ideas || { pending: [], seasonCount: {}, boosts: [] };
+  const ideas = state.ideas || { pending: [], seasonCount: {}, boosts: [], talentDone: [] };
   const idea = (ideas.pending || []).find((i) => i.id === id);
   if (!idea) return { error: 'idea non trovata' };
   const rest = { ...ideas, pending: ideas.pending.filter((i) => i.id !== id) };
-  if (!accept) return { state: { ...state, ideas: rest } };
-  const e = idea.effect;
   let next = { ...state, ideas: rest };
-  if (e.kind === 'boost_tecnico') {
-    next.ideas = { ...rest, boosts: [...(rest.boosts || []), { dept: 'tecnico', amount: e.amount, untilMatchday: state.matchday + e.rounds }] };
+  if (!accept) return { state: next };
+  const e = IDEA_KINDS[idea.kindId].effect;
+  if (e.kind === 'boost') {
+    rest.boosts = [...(rest.boosts || []), { dept: 'tecnico', amount: e.amount, untilMatchday: state.matchday + e.rounds }];
   } else if (e.kind === 'cash') {
     const budget = budgetOf(state, club);
     next.budget = { ...budget, cash: budget.cash + Math.round(budget.annual * e.share) };
-  } else if (e.kind === 'bench_up') {
-    const bench = (squad || []).filter((p) => !(state.tactics?.starters || []).includes(p.id));
-    if (bench.length) {
-      const target = [...bench].sort((a, b) => b.overall - a.overall)[0];
-      next.squad = (state.squad || []).map((p) => (p.id === target.id ? { ...p, overall: Math.min(99, p.overall + e.amount) } : p));
+  } else if (e.kind === 'talent') {
+    const target = talentTarget({ ...state, squad: squad || state.squad, ideas: rest });
+    if (target) {
+      next.squad = (state.squad || []).map((p) => (p.id === target.id ? { ...p, overall: Math.min(p.potential ?? p.overall, p.overall + e.amount) } : p));
+      rest.talentDone = [...(rest.talentDone || []), target.id];
     }
   }
+  next.ideas = rest;
   return { state: next };
 }
 
-// Bonus attivi per il reparto tecnico alla giornata indicata.
+// Bonus tecnico attivo alla giornata indicata: per le giornate m..m+rounds-1 (rounds partite esatte), con tetto.
 export function activeTechBoost(state) {
   const boosts = state.ideas?.boosts || [];
-  return boosts.filter((b) => b.dept === 'tecnico' && state.matchday <= b.untilMatchday).reduce((s, b) => s + b.amount, 0);
+  const sum = boosts.filter((b) => state.matchday < b.untilMatchday).reduce((s, b) => s + b.amount, 0);
+  return Math.min(IDEA_RULES.boostCap, sum);
 }
 
-// Rimuove le idee scadute.
+// Rimuove le idee scadute e i bonus conclusi.
 export function expireIdeas(state) {
   const ideas = state.ideas;
   if (!ideas) return state;
@@ -279,25 +379,66 @@ export function expireIdeas(state) {
     ...state,
     ideas: {
       ...ideas,
-      pending: (ideas.pending || []).filter((i) => i.expiresMatchday >= state.matchday),
-      boosts: (ideas.boosts || []).filter((b) => state.matchday <= b.untilMatchday),
+      pending: (ideas.pending || []).filter((i) => state.matchday < i.expiresMatchday),
+      boosts: (ideas.boosts || []).filter((b) => state.matchday < b.untilMatchday),
     },
   };
 }
 
-// Controllo dello staff e del bilancio per la validazione del salvataggio.
-export function staffProblem(state) {
-  if (state.staff !== undefined && !Array.isArray(state.staff)) return 'staff non valido';
-  for (const s of state.staff || []) {
-    if (!s || typeof s !== 'object') return 'membro dello staff non valido';
-    if (!STAFF_ROLES[s.roleId]) return `ruolo dello staff sconosciuto: ${s.roleId}`;
+// Validazione profonda dello staff, del bilancio, dei prestiti e delle idee.
+// Ogni campo è controllato: whitelist per ruoli e tipi di idea, limiti numerici, ID unici, riferimenti esistenti.
+export function staffProblem(state, club) {
+  const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  const staff = state.staff ?? [];
+  if (!Array.isArray(staff) || staff.length > 40) return 'staff non valido';
+  const ids = new Set();
+  const perRole = {};
+  for (const s of staff) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return 'membro dello staff non valido';
+    if (typeof s.id !== 'string' || !/^s\d{1,4}$/.test(s.id) || ids.has(s.id)) return 'identificativo dello staff non valido o duplicato';
+    ids.add(s.id);
+    if (!roleOf(s.roleId)) return `ruolo dello staff sconosciuto: ${String(s.roleId).slice(0, 30)}`;
+    perRole[s.roleId] = (perRole[s.roleId] || 0) + 1;
+    if (perRole[s.roleId] > MAX_PER_ROLE) return `troppi addetti per il ruolo ${roleOf(s.roleId).label}`;
     if (typeof s.name !== 'string' || s.name.length < 1 || s.name.length > 60) return 'nome dello staff non valido';
-    if (!Number.isInteger(s.salary) || s.salary < 0) return 'stipendio dello staff non valido';
-    if (!Number.isInteger(s.expiresSeason)) return 'contratto dello staff non valido';
+    if (!isInt(s.salary, 1, 1000)) return 'stipendio dello staff non valido';
+    if (!isInt(s.years, CONTRACT_YEARS.min, CONTRACT_YEARS.max)) return 'durata del contratto non valida';
+    if (!isInt(s.expiresSeason, 1, 99)) return 'contratto dello staff non valido';
   }
   if (state.budget !== undefined) {
     const b = state.budget;
-    if (!b || !Number.isFinite(b.cash) || !Number.isFinite(b.annual) || b.annual <= 0) return 'bilancio non valido';
+    if (!b || typeof b !== 'object') return 'bilancio non valido';
+    if (club && b.annual !== undefined && b.annual !== annualBudgetOf(club.reputation)) return 'budget annuo non coerente con il club';
+    if (!isInt(b.cash, -1_000_000, 1_000_000)) return 'cassa non valida';
+  }
+  const debt = state.debt ?? 0;
+  if (!isInt(debt, 0, 1_000_000)) return 'debito non valido';
+  if (club && debt > Math.round(annualBudgetOf(club.reputation) * LOAN.maxShare)) return 'debito oltre il limite dei prestiti';
+  if (state.ideas !== undefined) {
+    const i = state.ideas;
+    if (!i || typeof i !== 'object' || Array.isArray(i)) return 'idee dello staff non valide';
+    if (!Array.isArray(i.pending) || i.pending.length > 1) return 'idee in attesa non valide';
+    for (const idea of i.pending) {
+      if (!idea || typeof idea !== 'object') return 'idea non valida';
+      if (!has(IDEA_KINDS, idea.kindId)) return 'tipo di idea sconosciuto';
+      if (typeof idea.id !== 'string' || idea.id.length > 80) return 'identificativo di idea non valido';
+      if (!isInt(idea.expiresMatchday, 0, 400)) return 'scadenza di idea non valida';
+    }
+    if (!Array.isArray(i.boosts) || i.boosts.length > 10) return 'bonus delle idee non validi';
+    for (const b of i.boosts) {
+      if (!b || b.dept !== 'tecnico' || b.amount !== 0.02 || !isInt(b.untilMatchday, 0, 400)) return 'bonus delle idee non validi';
+    }
+    if (!i.seasonCount || typeof i.seasonCount !== 'object' || Array.isArray(i.seasonCount)) return 'conteggio idee non valido';
+    for (const [k, v] of Object.entries(i.seasonCount)) {
+      if (!/^\d{1,2}$/.test(k) || !isInt(v, 0, IDEA_RULES.maxPerSeason)) return 'conteggio idee non valido';
+    }
+    if (i.lastKind !== undefined && !has(IDEA_KINDS, i.lastKind)) return 'ultimo tipo di idea non valido';
+    const done = i.talentDone ?? [];
+    if (!Array.isArray(done) || done.length > 40 || done.some((id) => !(state.squad || []).some((p) => p.id === id))) {
+      return 'talento già assegnato non valido';
+    }
   }
   return null;
 }
+
+// Gli ID dei bonus e degli stili sono controllati con has(); questo file non usa mai in su oggetti generici.

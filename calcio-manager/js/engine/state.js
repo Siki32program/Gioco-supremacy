@@ -3,10 +3,12 @@ import { findClub, findLeague } from '../data/clubs.js';
 import { makeRng } from './rng.js';
 import { generateSquad } from './squads.js';
 import { tacticsProblem } from './tactics.js';
-import { staffProblem, budgetOf, annualBudgetOf } from './staff.js';
+import { staffProblem, annualBudgetOf, IDEA_KINDS, budgetOf } from './staff.js';
 
-export const SAVE_VERSION = 3;
+// Versione 4: staff, bilancio, prestiti, idee. La versione 3 viene migrata (vedi migrateCareer).
+export const SAVE_VERSION = 4;
 export const MAX_SAVE_CHARS = 5_000_000;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
   const club = findClub(clubId);
@@ -15,6 +17,7 @@ export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
   if (name.length < 2) throw new Error('Il nome dell\'allenatore deve avere almeno 2 caratteri');
   if (name.length > 40) throw new Error('Il nome dell\'allenatore può avere al massimo 40 caratteri');
   const rng = makeRng(seed >>> 0);
+  const annual = annualBudgetOf(club.reputation);
   return {
     version: SAVE_VERSION,
     seed: seed >>> 0,
@@ -26,20 +29,60 @@ export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
     history: [],
     squad: generateSquad({ reputation: club.reputation, rng }),
     staff: [],
-    budget: { annual: annualBudgetOf(club.reputation), cash: Math.round(annualBudgetOf(club.reputation) * 0.5) },
-    ideas: { pending: [], seasonCount: {}, boosts: [] },
+    budget: { annual, cash: Math.round(annual * 0.5) },
+    debt: 0,
+    ideas: { pending: [], seasonCount: {}, boosts: [], talentDone: [] },
     createdAt: new Date().toISOString(),
   };
 }
 
-const ROLES = new Set(['PO', 'DF', 'CC', 'AT']);
-const MIN_ROLE = { PO: 1, DF: 4, CC: 4, AT: 2 };
+// Porta una carriera salvata con la versione 3 alla 4, con i valori predefiniti dei campi nuovi.
+export function migrateCareer(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  if (raw.version !== 3) return raw;
+  const club = findClub(raw.clubId);
+  if (!club) return raw;
+  const annual = annualBudgetOf(club.reputation);
+  return {
+    ...raw,
+    version: SAVE_VERSION,
+    staff: [],
+    budget: { annual, cash: Math.round(annual * 0.5) },
+    debt: 0,
+    ideas: { pending: [], seasonCount: {}, boosts: [], talentDone: [] },
+  };
+}
+
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const isText = (v, max) => typeof v === 'string' && v.length >= 1 && v.length <= max;
+const ROLES = new Set(['PO', 'DF', 'CC', 'AT']);
+const MIN_ROLE = { PO: 1, DF: 4, CC: 4, AT: 2 };
+
+// Scansione ricorsiva: chiavi che aprono la strada alla contaminazione del prototipo, numeri non finiti, profondità eccessiva.
+function structureProblem(value, depth = 0) {
+  if (depth > 12) return 'struttura troppo profonda';
+  if (typeof value === 'number') return Number.isFinite(value) ? null : 'numero non valido (infinito o NaN)';
+  if (value === null || typeof value !== 'object') return null;
+  if (Array.isArray(value)) {
+    for (const v of value) {
+      const p = structureProblem(v, depth + 1);
+      if (p) return p;
+    }
+    return null;
+  }
+  for (const key of Object.keys(value)) {
+    if (FORBIDDEN_KEYS.has(key)) return 'chiave non consentita nel salvataggio';
+    const p = structureProblem(value[key], depth + 1);
+    if (p) return p;
+  }
+  return null;
+}
 
 // Motivo per cui uno stato non è valido (in italiano), oppure null se è valido.
 export function careerProblem(state) {
   if (!state || typeof state !== 'object' || Array.isArray(state)) return 'il contenuto non è una carriera';
+  const structural = structureProblem(state);
+  if (structural) return structural;
   if (state.version !== SAVE_VERSION) return `versione ${state.version} non supportata (serve ${SAVE_VERSION})`;
   if (!isInt(state.seed, 0, 0xffffffff)) return 'seme della carriera mancante o non valido';
   const club = findClub(state.clubId);
@@ -48,14 +91,17 @@ export function careerProblem(state) {
     return 'nome dell\'allenatore non valido';
   }
   if (!isInt(state.season, 1, 50)) return 'stagione non valida';
-  if (!isInt(state.matchday, 0, 200)) return 'giornata non valida';
   if (!Array.isArray(state.squad) || state.squad.length < 15 || state.squad.length > 40) return 'rosa non valida';
   const counts = { PO: 0, DF: 0, CC: 0, AT: 0 };
+  const squadIds = new Set();
   for (const p of state.squad) {
     if (!p || typeof p !== 'object') return 'giocatore non valido nella rosa';
+    if (typeof p.id !== 'string' || squadIds.has(p.id) || p.id.length > 20) return 'identificativo di giocatore non valido o duplicato';
+    squadIds.add(p.id);
     if (!isText(p.name, 60)) return 'nome di un giocatore non valido';
     if (!ROLES.has(p.role)) return `ruolo non valido per ${p.name}`;
     if (!isInt(p.overall, 1, 99)) return `valutazione non valida per ${p.name}`;
+    if (p.potential !== undefined && (!isInt(p.potential, p.overall, 99))) return `potenziale non valido per ${p.name}`;
     if (!isInt(p.age, 15, 45)) return `età non valida per ${p.name}`;
     counts[p.role] += 1;
   }
@@ -63,10 +109,11 @@ export function careerProblem(state) {
     if (counts[role] < MIN_ROLE[role]) return 'rosa senza giocatori sufficienti per ruolo';
   }
   if (!state.results || typeof state.results !== 'object' || Array.isArray(state.results)) return 'risultati non validi';
-  const leagueId = club.leagueId;
+  const league = findLeague(club.leagueId);
+  const roundCount = league.matches.reduce((max, m) => Math.max(max, m[0] + 1), 0);
+  if (!isInt(state.matchday, 0, roundCount)) return 'giornata non valida per il campionato';
   for (const [lid, res] of Object.entries(state.results)) {
-    if (lid !== leagueId) return 'risultati di un campionato diverso dal tuo';
-    const league = findLeague(lid);
+    if (lid !== club.leagueId) return 'risultati di un campionato diverso dal tuo';
     if (!res || typeof res !== 'object' || Array.isArray(res)) return 'risultati non validi';
     for (const [idx, pair] of Object.entries(res)) {
       if (!/^\d+$/.test(idx) || Number(idx) >= league.matches.length) return 'partita inesistente nei risultati';
@@ -77,18 +124,17 @@ export function careerProblem(state) {
   for (const h of state.history) {
     if (!h || typeof h !== 'object') return 'cronologia non valida';
     if (!isInt(h.hg, 0, 30) || !isInt(h.ag, 0, 30) || !isText(h.home, 60) || !isText(h.away, 60)) return 'cronologia non valida';
+    if (h.scorers !== undefined && (!Array.isArray(h.scorers) || h.scorers.length > 60 || h.scorers.some((x) => typeof x !== 'string' || x.length > 80))) {
+      return 'marcatori nella cronologia non validi';
+    }
   }
   if (typeof state.createdAt !== 'string') return 'data di creazione mancante';
-  const staffIssue = staffProblem(state);
-  if (staffIssue) return staffIssue;
-  if (state.ideas !== undefined) {
-    const i = state.ideas;
-    if (!i || !Array.isArray(i.pending) || !Array.isArray(i.boosts) || typeof i.seasonCount !== 'object') return 'idee dello staff non valide';
-  }
   if (state.tactics !== undefined && state.tactics !== null) {
     const problem = tacticsProblem(state.squad, state.tactics);
     if (problem) return `formazione non valida: ${problem}`;
   }
+  const staffIssue = staffProblem(state, club);
+  if (staffIssue) return staffIssue;
   return null;
 }
 
@@ -110,3 +156,4 @@ export function careerSummary(state) {
   };
 }
 
+export { budgetOf, IDEA_KINDS };

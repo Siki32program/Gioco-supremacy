@@ -3,6 +3,8 @@
 
 export const SLOTS = { PO: 1, DF: 4, CC: 4, AT: 2 };
 export const ROLE_LABEL = { PO: 'Portiere', DF: 'Difensore', CC: 'Centrocampista', AT: 'Attaccante' };
+export const ROLE_PLURAL = { PO: 'portieri', DF: 'difensori', CC: 'centrocampisti', AT: 'attaccanti' };
+export const ROLE_SINGULAR = { PO: 'portiere', DF: 'difensore', CC: 'centrocampista', AT: 'attaccante' };
 export const MAX_BENCH = 7;
 export const OUT_OF_ROLE_FACTOR = 0.8; // valutazione effettiva di un giocatore fuori ruolo
 
@@ -35,7 +37,7 @@ export function tacticsProblem(squad, t) {
   if (!Array.isArray(t.bench) || t.bench.length > MAX_BENCH) return `la panchina ha al massimo ${MAX_BENCH} giocatori`;
   if (new Set(t.bench).size !== t.bench.length || t.bench.some((id) => !ids.has(id))) return 'riserve duplicate o non in rosa';
   if (t.bench.some((id) => t.starters.includes(id))) return 'un giocatore non può essere titolare e riserva';
-  if (!(t.style in STYLES)) return 'stile di gioco non valido';
+  if (typeof t.style !== 'string' || !Object.prototype.hasOwnProperty.call(STYLES, t.style)) return 'stile di gioco non valido';
   if (!squad.some((p) => p.role === 'PO' && t.starters.includes(p.id))) return 'serve un portiere titolare';
   return null;
 }
@@ -59,7 +61,9 @@ export function tacticWarnings(squad, t) {
     const natural = starters.filter((p) => p.role === role).length;
     const missing = SLOTS[role] - natural;
     if (missing > 0) {
-      warnings.push(`${missing} ${ROLE_LABEL[role].toLowerCase()}${missing > 1 ? 'i' : 'e'} in meno: ${missing > 1 ? 'verranno coperti' : 'verrà coperto'} da giocatori fuori ruolo (valutazione ridotta del 20%).`);
+      warnings.push(missing > 1
+        ? `${missing} ${ROLE_PLURAL[role]} in meno: verranno coperti da giocatori fuori ruolo (valutazione ridotta del 20%).`
+        : `1 ${ROLE_SINGULAR[role]} in meno: verrà coperto da un giocatore fuori ruolo (valutazione ridotta del 20%).`);
     }
   }
   const benchGk = t.bench.some((id) => byId.get(id)?.role === 'PO');
