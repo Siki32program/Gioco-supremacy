@@ -1,6 +1,6 @@
 import { TERMS, requestLoan, acceptLoanProposal, repayLoan, answerClubRequest, riskLabel } from './engine/loans.js';
 import { SPONSOR_KINDS, OBJECTIVES, acceptSponsorOffer, rejectSponsorOffer } from './engine/sponsors.js';
-import { STAFF_ROLES, STAFF_ROLE_IDS, DEPARTMENTS, CONTRACT_YEARS, CHANNELS, CHANNEL_LABEL, MAX_PER_ROLE, FIRING_FRACTION, RENEW_FEE_FRACTION, SIGNING_FRACTION, IDEA_KINDS, IDEA_RULES, salaryFor, staffEffects, roundFinance, budgetOf, teamStrength, hireStaff, dismissStaff, renewStaff, answerIdea, talentTarget, activeTechBoost, roleOf } from './engine/staff.js';
+import { hirePreview, STAFF_ROLES, STAFF_ROLE_IDS, DEPARTMENTS, CONTRACT_YEARS, CHANNELS, CHANNEL_LABEL, MAX_PER_ROLE, FIRING_FRACTION, RENEW_FEE_FRACTION, SIGNING_FRACTION, IDEA_KINDS, IDEA_RULES, salaryFor, staffEffects, roundFinance, budgetOf, teamStrength, hireStaff, dismissStaff, renewStaff, answerIdea, talentTarget, activeTechBoost, roleOf } from './engine/staff.js';
 // Interfaccia: menu, scelta del club, cruscotto, partita live e salvataggi.
 // Regola: ogni callback chiama una funzione senza argomenti (mai direttamente un evento DOM).
 import { LEAGUE_LIST, findClub, findLeague, clubsOfLeague } from './data/clubs.js';
@@ -61,8 +61,11 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// Avviso persistente se l'ultimo salvataggio è fallito: mai silenzioso.
+let saveError = '';
 function render(...nodes) {
-  app.replaceChildren(...nodes);
+  const warn = saveError ? [el('p', { class: 'error', role: 'alert', text: saveError })] : [];
+  app.replaceChildren(...warn, ...nodes);
 }
 
 // Lettura di un file come testo (FileReader: funziona anche dove File.text() non esiste).
@@ -76,12 +79,17 @@ function readFileText(file) {
 }
 
 // Salvataggio automatico: dopo ogni azione che cambia la carriera.
+// Ritorna false se il salvataggio non riesce: l'utente vede l'avviso e può esportare il salvataggio.
 function persist() {
-  if (!current) return;
+  if (!current) return true;
   try {
     autosave(store, current);
+    saveError = '';
+    return true;
   } catch (err) {
     console.error(err);
+    saveError = 'Salvataggio automatico non riuscito: la carriera non è stata salvata sul dispositivo. Esporta il salvataggio in JSON dalla schermata Salvataggi.';
+    return false;
   }
 }
 
@@ -564,6 +572,12 @@ function financeScreen(note = '') {
   const notice = note ? el('p', { class: 'note', role: 'status', text: note }) : null;
   const act = (fn, message) => {
     const r = fn();
+    if (r.state && r.error) { // richiesta chiusa con un rifiuto: lo stato cambia comunque
+      current = r.state;
+      persist();
+      financeScreen(r.error);
+      return;
+    }
     if (r.error) { error.textContent = r.error; return; }
     current = r.state;
     persist();
@@ -714,7 +728,11 @@ function staffScreen(note = '') {
     const sal = salaryFor(roleSelect.value, club.reputation, copies + 1);
     const sign = Math.round(sal * SIGNING_FRACTION);
     const after = budget.cash - sign;
-    costBox.textContent = `Stipendio annuo ${money(sal)}${copies ? ' (secondo addetto: costo doppio, effetto dimezzato)' : ''} · firma ${money(sign)} · cassa dopo la firma ${money(after)}${after < 0 ? ' (non possibile)' : ''}`;
+    const pv = hirePreview(current.staff, roleSelect.value, club.reputation);
+    const effectText = pv ? pv.rows.map((r) => `${r.label} ${r.before.toFixed(2).replace('.', ',')} → ${r.after.toFixed(2).replace('.', ',')}`).join(' · ') : '';
+    costBox.textContent = `Stipendio annuo ${money(sal)}${copies ? ' (secondo addetto: costo doppio, effetto dimezzato)' : ''} · firma ${money(sign)} · cassa dopo la firma ${money(after)}${after < 0 ? ' (non possibile)' : ''}`
+      + (effectText ? ` · effetto sul moltiplicatore: ${effectText}` : '')
+      + (pv && pv.warning ? ` · ${pv.warning}` : '');
   }
   preview();
 

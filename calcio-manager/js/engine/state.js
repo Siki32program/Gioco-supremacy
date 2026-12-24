@@ -133,6 +133,67 @@ function structureProblem(value, depth = 0) {
 // Campi ammessi al primo livello del salvataggio: tutto il resto è rifiutato, non ignorato.
 const CAREER_KEYS = new Set(['budget', 'clubId', 'createdAt', 'debt', 'history', 'ideas', 'lent', 'lentDone', 'loanBoard', 'loans', 'manager', 'matchday', 'results', 'season', 'seed', 'sponsors', 'squad', 'staff', 'tactics', 'version', 'savedAt']);
 
+// Campi ammessi dentro gli oggetti annidati: tutto il resto è rifiutato con il nome del campo.
+const ALLOWED = {
+  player: ['id', 'name', 'role', 'age', 'number', 'overall', 'potential', 'value', 'wage'],
+  budget: ['annual', 'cash', 'debt'],
+  staff: ['id', 'roleId', 'name', 'salary', 'years', 'expiresSeason'],
+  sponsorOffer: ['id', 'kind', 'sponsorName', 'expiresMatchday', 'amount', 'duration', 'total', 'perRound', 'perWin', 'objective'],
+  sponsorActive: ['id', 'kind', 'sponsorName', 'startMatchday', 'roundsLeft', 'perRound', 'perWin', 'objective', 'amount', 'total'],
+  sponsorHistory: ['name', 'kind', 'amount', 'matchday', 'note'],
+  sponsors: ['offers', 'active', 'settled', 'history', 'lastAdvanceMatchday'],
+  loan: ['id', 'lenderKind', 'lenderId', 'lenderName', 'principal', 'rate', 'takenMatchday', 'dueMatchday', 'extended', 'extensions'],
+  lent: ['id', 'borrowerName', 'principal', 'rate', 'startMatchday', 'dueMatchday', 'defaultChance'],
+  lentDone: ['borrowerName', 'principal', 'recovered', 'status', 'matchday'],
+  loanBoard: ['myRequest', 'clubRequests'],
+  loanRequest: ['id', 'amount', 'rounds', 'matchday', 'expiresMatchday', 'proposals', 'capLeft'],
+  loanProposal: ['id', 'lenderKind', 'lenderId', 'lenderName', 'rate', 'ok', 'reason'],
+  clubRequest: ['id', 'borrowerName', 'amount', 'rate', 'maxRate', 'rounds', 'defaultChance', 'expiresMatchday'],
+  ideas: ['pending', 'seasonCount', 'boosts', 'lastKind', 'talentDone'],
+  idea: ['id', 'kindId', 'expiresMatchday'],
+  boost: ['dept', 'amount', 'untilMatchday'],
+  tactics: ['starters', 'bench', 'style'],
+};
+
+// Primo campo non ammesso in un oggetto, oppure null. Un solo controllo per ogni tipo di oggetto.
+function extraField(obj, kind) {
+  if (!obj || typeof obj !== 'object') return null;
+  const allowed = new Set(ALLOWED[kind]);
+  const bad = Object.keys(obj).find((k) => !allowed.has(k));
+  return bad ? `campo non riconosciuto (${kind}): ${bad}` : null;
+}
+
+function nestedFieldProblem(state) {
+  for (const p of state.squad || []) { const e = extraField(p, 'player'); if (e) return e; }
+  if (state.budget !== undefined) { const e = extraField(state.budget, 'budget'); if (e) return e; }
+  for (const m of state.staff || []) { const e = extraField(m, 'staff'); if (e) return e; }
+  if (state.sponsors && typeof state.sponsors === 'object') {
+    const e = extraField(state.sponsors, 'sponsors'); if (e) return e;
+    for (const o of state.sponsors.offers || []) { const x = extraField(o, 'sponsorOffer'); if (x) return x; }
+    for (const c of state.sponsors.active || []) { const x = extraField(c, 'sponsorActive'); if (x) return x; }
+    for (const h of state.sponsors.history || []) { const x = extraField(h, 'sponsorHistory'); if (x) return x; }
+  }
+  for (const l of state.loans || []) { const e = extraField(l, 'loan'); if (e) return e; }
+  for (const l of state.lent || []) { const e = extraField(l, 'lent'); if (e) return e; }
+  for (const l of state.lentDone || []) { const e = extraField(l, 'lentDone'); if (e) return e; }
+  if (state.loanBoard && typeof state.loanBoard === 'object') {
+    const e = extraField(state.loanBoard, 'loanBoard'); if (e) return e;
+    const req = state.loanBoard.myRequest;
+    if (req) {
+      const r = extraField(req, 'loanRequest'); if (r) return r;
+      for (const p of req.proposals || []) { const x = extraField(p, 'loanProposal'); if (x) return x; }
+    }
+    for (const c of state.loanBoard.clubRequests || []) { const x = extraField(c, 'clubRequest'); if (x) return x; }
+  }
+  if (state.ideas && typeof state.ideas === 'object') {
+    const e = extraField(state.ideas, 'ideas'); if (e) return e;
+    for (const i of state.ideas.pending || []) { const x = extraField(i, 'idea'); if (x) return x; }
+    for (const b of state.ideas.boosts || []) { const x = extraField(b, 'boost'); if (x) return x; }
+  }
+  if (state.tactics && typeof state.tactics === 'object') { const e = extraField(state.tactics, 'tactics'); if (e) return e; }
+  return null;
+}
+
 export function careerProblem(state) {
   if (!state || typeof state !== 'object' || Array.isArray(state)) return 'il contenuto non è una carriera';
   const structural = structureProblem(state);
@@ -140,6 +201,8 @@ export function careerProblem(state) {
   const unknown = Object.keys(state).find((k) => !CAREER_KEYS.has(k));
   if (unknown) return `campo non riconosciuto nel salvataggio: ${unknown}`;
   if (state.version !== SAVE_VERSION) return `versione ${state.version} non supportata (serve ${SAVE_VERSION})`;
+  const nested = nestedFieldProblem(state);
+  if (nested) return nested;
   if (!isInt(state.seed, 0, 0xffffffff)) return 'seme della carriera mancante o non valido';
   const club = findClub(state.clubId);
   if (!club) return 'club sconosciuto';
