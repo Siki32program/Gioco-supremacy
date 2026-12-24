@@ -165,6 +165,22 @@ check(txt().includes('Avversario:') && txt().includes('Forza reparti'), 'report 
 check(btn('Avvia') !== undefined, 'la partita aspetta l\'avvio');
 await click('Torna alla carriera', 20).catch(() => {});
 
+log('Staff: assunzione, licenziamento, ritorno al cruscotto');
+await click('Indietro', 30);
+await click('Staff e bilancio', 30);
+check(txt().includes('Staff e bilancio') && txt().includes('Cassa:') && txt().includes('Staff (0)'), 'schermata staff con bilancio e nessun membro');
+const nameField = document.querySelector('input[aria-label="Nome del nuovo membro"]');
+nameField.value = 'Gianni Bello';
+nameField.dispatchEvent(new window.Event('input', { bubbles: true }));
+await click('Assumi', 30);
+check(txt().includes('Staff (1)') && txt().includes('Gianni Bello'), 'assunzione registrata nello staff');
+const saved1 = JSON.parse(window.localStorage.getItem('calcio-manager:auto'));
+check(saved1.staff && saved1.staff.length === 1, 'lo staff è nel salvataggio automatico');
+await click('Licenzia', 30);
+check(txt().includes('Staff (0)'), 'licenziamento confermato e membro rimosso');
+await click('Indietro', 30);
+check(txt().includes('Forza squadra:'), 'ritorno al cruscotto con forza della squadra');
+
 log('');
 log(fails.length ? `FALLITI: ${fails.length}` : 'Tutti i controlli di interfaccia superati.');
 process.exit(fails.length ? 1 : 0);

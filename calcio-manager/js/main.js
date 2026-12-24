@@ -1,3 +1,4 @@
+import { STAFF_ROLES, STAFF_ROLE_IDS, DEPARTMENTS, CONTRACT_YEARS, salaryFor, staffEffects, roundFinance, budgetOf, teamStrength, hireStaff, dismissStaff, renewStaff, answerIdea } from './engine/staff.js';
 // Interfaccia: menu, scelta del club, cruscotto, partita live e salvataggi.
 // Regola: ogni callback chiama una funzione senza argomenti (mai direttamente un evento DOM).
 import { LEAGUE_LIST, findClub, findLeague, clubsOfLeague } from './data/clubs.js';
@@ -184,6 +185,7 @@ function dashboard(note = '') {
   render(el('section', { class: 'card wide' },
     el('h1', { text: club.name }),
     el('p', { text: `Allenatore: ${current.manager.name} · Stagione ${current.season} · Reputazione ${club.reputation}` }),
+    el('p', { class: 'strength', text: `Forza squadra: ${teamStrength(current.squad, current.tactics || defaultTactics(current.squad)) ?? 'n.d.'} · Cassa: ${budgetOf(current, club).cash} mila €` }),
     el('p', { class: 'muted', text: `${league.name} (${league.country}) · ${played} partite giocate su ${league.matches.length}` }),
     warnings.length ? el('ul', { class: 'warnings', 'aria-label': 'Avvisi del campionato' }, ...warnings) : null,
     fixtureBox,
@@ -203,6 +205,7 @@ function dashboard(note = '') {
     ),
     el('div', { class: 'stack' },
       el('button', { onclick: () => tacticsScreen() }, 'Formazione e stile'),
+      el('button', { onclick: () => staffScreen() }, `Staff e bilancio${current.ideas?.pending?.length ? ' (idea in attesa)' : ''}`),
       el('button', { onclick: () => saveScreen(false) }, 'Salvataggi'),
       el('button', { onclick: () => exportFile() }, 'Esporta in file'),
       el('button', { onclick: () => menu() }, 'Menu principale'),
@@ -525,3 +528,103 @@ function exportFile() {
 }
 
 menu();
+
+
+// Staff e bilancio: assunzioni, contratti, crepe, bilancio e idee dello staff.
+function staffScreen(note = '') {
+  const club = findClub(current.clubId);
+  const budget = budgetOf(current, club);
+  const fin = roundFinance(current, club);
+  const effects = staffEffects(current.staff);
+  const strength = teamStrength(current.squad, current.tactics || defaultTactics(current.squad));
+  const season = current.season;
+  const error = el('p', { class: 'error' });
+  const notice = note ? el('p', { class: 'note', text: note }) : null;
+
+  const act = (fn) => {
+    const r = fn();
+    if (r.error) { error.textContent = r.error; return; }
+    current = r.state;
+    persist();
+    staffScreen(r.penalty !== undefined ? `Licenziamento: penale di ${r.penalty} mila €.` : 'Fatto.');
+  };
+
+  const roleSelect = el('select', { 'aria-label': 'Ruolo da assumere', onchange: () => preview() },
+    ...STAFF_ROLE_IDS.map((id) => el('option', { value: id, text: `${STAFF_ROLES[id].label} (${DEPARTMENTS[STAFF_ROLES[id].dept]})` })));
+  const nameInput = el('input', { type: 'text', 'aria-label': 'Nome del nuovo membro', placeholder: 'Nome (facoltativo)', maxlength: '60' });
+  const yearsSelect = el('select', { 'aria-label': 'Durata del contratto', onchange: () => preview() },
+    ...Array.from({ length: CONTRACT_YEARS.max - CONTRACT_YEARS.min + 1 }, (_, i) => CONTRACT_YEARS.min + i)
+      .map((y) => el('option', { value: String(y), text: `${y} ${y === 1 ? 'anno' : 'anni'}` })));
+  const costBox = el('p', { class: 'muted' });
+  function preview() {
+    const sal = salaryFor(roleSelect.value, club.reputation);
+    costBox.textContent = `Stipendio annuo ${sal} mila € · firma ${Math.round(sal * 0.5)} mila €`;
+  }
+  preview();
+
+  const rows = (current.staff || []).map((m) => {
+    const left = Math.max(0, m.expiresSeason - season + 1);
+    const penalty = Math.round(m.salary * 0.5 * left);
+    return el('tr', {},
+      el('td', { text: m.name }),
+      el('td', { text: STAFF_ROLES[m.roleId].label }),
+      el('td', { text: DEPARTMENTS[STAFF_ROLES[m.roleId].dept] }),
+      el('td', { text: `${m.salary} mila €` }),
+      el('td', { text: left > 0 ? `${left} ${left === 1 ? 'anno' : 'anni'}` : 'in scadenza' }),
+      el('td', {},
+        el('button', { onclick: () => act(() => renewStaff(current, m.id, season)) }, 'Rinnova'),
+        ' ',
+        el('button', { onclick: () => {
+          if (!window.confirm(`Licenziare ${m.name}? Penale stimata: ${penalty} mila €.`)) return;
+          act(() => dismissStaff(current, m.id, club, season));
+        } }, 'Licenzia')));
+  });
+
+  const ideas = (current.ideas?.pending || []).map((idea) => el('li', { class: 'idea' },
+    el('strong', { text: idea.title }),
+    el('p', { class: 'muted', text: idea.text }),
+    el('button', { class: 'primary', onclick: () => act(() => answerIdea(current, idea.id, true, club, current.squad)) }, 'Accetta'),
+    ' ',
+    el('button', { onclick: () => act(() => answerIdea(current, idea.id, false, club, current.squad)) }, 'Rifiuta')));
+
+  render(el('section', { class: 'card wide' },
+    el('h1', { text: 'Staff e bilancio' }),
+    notice, error,
+    el('div', { class: 'split' },
+      el('div', {},
+        el('h2', { text: 'Bilancio' }),
+        el('ul', { class: 'finance' },
+          el('li', {}, `Cassa: ${budget.cash} mila €`),
+          el('li', {}, `Budget annuo: ${budget.annual} mila €`),
+          el('li', {}, `Incasso per giornata: +${fin.income} mila €`),
+          el('li', {}, `Stipendi per giornata: -${fin.wages} mila €`),
+          el('li', {}, `Saldo per giornata: ${fin.net >= 0 ? '+' : ''}${fin.net} mila €`),
+          el('li', {}, `Forza squadra: ${strength ?? 'n.d.'}`)),
+        el('h2', { text: 'Reparti' }),
+        el('ul', { class: 'finance' },
+          ...Object.entries(DEPARTMENTS).map(([k, label]) => el('li', {},
+            `${label}: ${effects.counts[k]} addetti · efficacia ${Math.round((effects.mult[k] - 1) * 100)}%`))),
+        effects.warnings.length ? el('ul', { class: 'warnings', 'aria-label': 'Avvisi dello staff' }, ...effects.warnings.map((w) => el('li', { text: w }))) : null,
+        el('h2', { text: 'Idee dello staff' }),
+        ideas.length ? el('ul', { class: 'ideas' }, ...ideas) : el('p', { class: 'muted', text: 'Nessuna idea in attesa.' })),
+      el('div', {},
+        el('h2', { text: `Staff (${(current.staff || []).length})` }),
+        rows.length
+          ? el('table', { class: 'table' },
+            el('thead', {}, el('tr', {}, ...['Nome', 'Ruolo', 'Area', 'Stipendio', 'Contratto', ''].map((h) => el('th', { text: h })))),
+            el('tbody', {}, ...rows))
+          : el('p', { class: 'muted', text: 'Nessun membro dello staff.' }),
+        el('h2', { text: 'Assumi' }),
+        el('form', { class: 'hire', onsubmit: (e) => {
+          e.preventDefault();
+          act(() => hireStaff(current, { roleId: roleSelect.value, name: nameInput.value, years: yearsSelect.value, season }, club));
+        } },
+        el('label', {}, 'Ruolo ', roleSelect),
+        el('label', {}, 'Nome ', nameInput),
+        el('label', {}, 'Contratto ', yearsSelect),
+        costBox,
+        el('button', { class: 'primary', type: 'submit' }, 'Assumi'))),
+    ),
+    el('div', { class: 'stack' }, el('button', { onclick: () => dashboard() }, 'Indietro')),
+  ));
+}

@@ -47,6 +47,13 @@ Specifica completa: [PROGETTO.md](PROGETTO.md).
   - stili di gioco Equilibrato, Offensivo, Difensivo, con effetti misurabili su tiri, possesso e occasioni concesse, e un costo difensivo per lo stile offensivo;
   - report avversario prima della partita: forza dei reparti (la tua e la sua), forma delle ultime cinque, giocatori chiave;
   - cambi durante la partita automatici, come prima. I cambi manuali sono rimandati.
+- **Passo 5** (staff e bilancio), in corso:
+  - 13 ruoli in tre aree (tecnica, medica, gestionale), assumibili senza limite fisso, con stipendio e contratto di 1-3 anni; firma pari al 50% del primo stipendio, penale di licenziamento pari al 50% dello stipendio per anno residuo;
+  - crepe: fino a 3 addetti per area collaborano (+1% ciascuno); oltre, ogni addetto in più fa perdere il 2% (minimo -10%). L'area tecnica agisce su attacco, centrocampo e difesa; la medica sulla difesa; la gestionale sull'incasso;
+  - bilancio: cassa, budget annuo (100 mila € per punto di reputazione), incasso e stipendi per giornata;
+  - idee dello staff da accettare o rifiutare, con soglie: forza 58, cassa sopra il 10%, almeno 2 vittorie nelle ultime 5; al massimo 2 per stagione; scadono dopo 3 giornate;
+  - forza della squadra come numero visibile (media delle valutazioni dei titolari).
+  - limiti: il passaggio di stagione non esiste ancora, quindi i contratti non scadono né si rinnovano automaticamente; le coppe non sono ancora giocate; la Serie C è esclusa.
 - **Stabilizzazione 3.1** (dal playtest):
   - avvio con file singolo, senza server;
   - reputazioni derivate dalla classifica 2025-26, nessun valore casuale per hash;

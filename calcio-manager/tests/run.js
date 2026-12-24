@@ -789,4 +789,129 @@ test('stili: l\'offensivo tira di più e il difensivo subisce meno tiri, senza d
   assert.ok(Object.keys(STYLES).length === 3);
 });
 
+// ---------- Passo 5: staff, crepe, bilancio, idee dello staff ----------
+
+import {
+  departmentMultiplier, hireStaff, dismissStaff, renewStaff, teamStrength, salaryFor, staffEffects,
+  roundFinance, applyRoundFinance, ideaEligible, maybeProposeIdea, answerIdea, activeTechBoost,
+  staffProblem, STAFF_ROLES, IDEA_RULES,
+} from '../js/engine/staff.js';
+import { findClub as _fc } from '../js/data/clubs.js';
+
+const TORINO = _fc('torino-fc');
+const freshState = (seed = 61) => createCareer({ clubId: 'torino-fc', managerName: 'Mister Staff', seed });
+
+test('staff: moltiplicatori di reparto con crepe oltre i 3 addetti', () => {
+  assert.equal(departmentMultiplier(0), 1);
+  assert.equal(departmentMultiplier(1), 1.01);
+  assert.equal(departmentMultiplier(3), 1.03);
+  assert.ok(departmentMultiplier(4) < departmentMultiplier(3), 'il quarto addetto deve creare crepe');
+  assert.ok(departmentMultiplier(9) >= 0.9, 'il minimo è 0,90');
+  assert.ok(staffEffects([{ roleId: 'allenatore' }, { roleId: 'preparatore' }, { roleId: 'scout' }, { roleId: 'match_analyst' }, { roleId: 'vice_allenatore' }]).warnings.some((w) => /crepe/.test(w)));
+});
+
+test('staff: assunzione paga la firma, rifiuta cassa insufficiente e durata non valida', () => {
+  const st = freshState();
+  const cash0 = st.budget.cash;
+  const r = hireStaff(st, { roleId: 'allenatore', name: 'Gianni Bello', years: 2, season: 1 }, TORINO);
+  assert.ok(r.state, r.error);
+  const salary = salaryFor('allenatore', TORINO.reputation);
+  assert.equal(r.state.staff.length, 1);
+  assert.equal(r.state.staff[0].salary, salary);
+  assert.equal(r.state.budget.cash, cash0 - Math.round(salary * 0.5));
+  assert.equal(r.state.staff[0].expiresSeason, 2);
+  assert.match(hireStaff(st, { roleId: 'scout', name: 'X', years: 5, season: 1 }, TORINO).error, /durata/);
+  const broke = { ...st, budget: { ...st.budget, cash: 0 } };
+  assert.match(hireStaff(broke, { roleId: 'scout', name: 'X', years: 1, season: 1 }, TORINO).error, /firma/);
+});
+
+test('staff: licenziamento con penale sugli anni residui, rinnovo estende il contratto', () => {
+  let st = freshState();
+  st = hireStaff(st, { roleId: 'medico', name: 'Anna Sole', years: 3, season: 1 }, TORINO).state;
+  const id = st.staff[0].id;
+  const renewed = renewStaff(st, id, 1).state;
+  assert.equal(renewed.staff[0].expiresSeason, 3 + 2, "il rinnovo parte dalla scadenza");
+  const fired = dismissStaff(st, id, TORINO, 1);
+  assert.equal(fired.state.staff.length, 0);
+  assert.equal(fired.penalty, Math.round(st.staff[0].salary * 0.5 * 3));
+});
+
+test('staff: stipendi e incassi per giornata; la cassa cambia dopo una giornata giocata', () => {
+  let st = freshState();
+  st = hireStaff(st, { roleId: 'responsabile_finanziario', name: 'Carlo Fin', years: 1, season: 1 }, TORINO).state;
+  const f = roundFinance(st, TORINO);
+  assert.ok(f.income > 0 && f.wages > 0);
+  const plan = planRound(st);
+  assert.equal(plan.status, 'ok');
+  const after = commitRound(st, plan);
+  assert.equal(after.budget.cash, st.budget.cash + f.net);
+  assert.notEqual(after.budget.cash, st.budget.cash);
+});
+
+test('forza squadra: numero visibile tra 1 e 99, null senza formazione completa', () => {
+  const st = freshState();
+  const t = defaultTactics(st.squad);
+  const f = teamStrength(st.squad, t);
+  assert.ok(f >= 1 && f <= 99);
+  assert.equal(teamStrength(st.squad, null), null);
+});
+
+test('idee: condizioni globali (forza 58, cassa >10%, 2 vittorie su 5) e massimo per stagione', () => {
+  const st = freshState();
+  assert.equal(ideaEligible(st, TORINO, IDEA_RULES.minStrength - 1, 5), false);
+  assert.equal(ideaEligible({ ...st, budget: { ...st.budget, cash: 0 } }, TORINO, 70, 5), false);
+  assert.equal(ideaEligible(st, TORINO, 70, 1), false);
+  assert.equal(ideaEligible(st, TORINO, 70, 2), true);
+  const capped = { ...st, ideas: { pending: [], seasonCount: { '1': IDEA_RULES.maxPerSeason }, boosts: [] } };
+  assert.equal(ideaEligible(capped, TORINO, 70, 5), false);
+});
+
+test('idee: accettare applica l\'effetto, rifiutare lo elimina senza costi', () => {
+  let st = freshState();
+  st = { ...st, ideas: { pending: [{ id: 'bonus-1', kindId: 'bonus_sponsor', title: 'Sponsor', text: '', effect: { kind: 'cash', share: 0.02 }, expiresMatchday: 9 }], seasonCount: {}, boosts: [] } };
+  const cash = st.budget?.cash ?? Math.round(TORINO.reputation * 100 * 0.5);
+  const acc = answerIdea(st, 'bonus-1', true, TORINO, st.squad);
+  assert.equal(acc.state.ideas.pending.length, 0);
+  assert.equal(acc.state.budget.cash, cash + Math.round(TORINO.reputation * 100 * 0.02));
+  const rej = answerIdea(st, 'bonus-1', false, TORINO, st.squad);
+  assert.equal(rej.state.ideas.pending.length, 0);
+  assert.equal(rej.state.budget.cash, cash);
+  assert.match(answerIdea(st, 'inesistente', true, TORINO, st.squad).error, /non trovata/);
+});
+
+test('idee: il bonus tecnico dura per le giornate indicate', () => {
+  let st = freshState();
+  st = { ...st, matchday: 4, ideas: { pending: [{ id: 'lav-4', kindId: 'lavoro_mirato', title: 'L', text: '', effect: { kind: 'boost_tecnico', amount: 0.02, rounds: 5 }, expiresMatchday: 9 }], seasonCount: {}, boosts: [] } };
+  const acc = answerIdea(st, 'lav-4', true, TORINO, st.squad).state;
+  assert.equal(activeTechBoost({ ...acc, matchday: 6 }), 0.02);
+  assert.equal(activeTechBoost({ ...acc, matchday: 10 }), 0);
+});
+
+test('staff: stato con staff o bilancio non validi viene rifiutato', () => {
+  const st = freshState();
+  assert.ok(validateCareer({ ...st, staff: [] }));
+  assert.match(careerProblem({ ...st, staff: [{ roleId: 'inventato', name: 'X', salary: 10, expiresSeason: 1 }] }), /ruolo dello staff/);
+  assert.match(careerProblem({ ...st, budget: { annual: 0, cash: 10 } }), /bilancio/);
+  assert.ok(validateCareer({ ...st, staff: undefined, budget: undefined, ideas: undefined }), 'carriere senza campi nuovi restano valide');
+});
+
+test('staff: un reparto tecnico con più addetti non domina (Monte Carlo)', () => {
+  const sqA = generateSquad({ reputation: 55, rng: makeRng(71) });
+  const sqB = generateSquad({ reputation: 55, rng: makeRng(72) });
+  const N = 400;
+  const winsWith = (mult) => {
+    let w = 0;
+    for (let i = 0; i < N; i++) {
+      const home = { name: 'T', squad: sqA, tactics: defaultTactics(sqA), staffMult: { tecnico: mult, medico: 1 } };
+      const m = simulateMatch({ home, away: { name: 'A', squad: sqB }, rng: makeRng(12000 + i) });
+      if (m.hg > m.ag) w += 1;
+    }
+    return w / N;
+  };
+  const base = winsWith(1);
+  const boosted = winsWith(departmentMultiplier(3));
+  assert.ok(boosted >= base - 0.05, `il reparto tecnico non deve peggiorare: ${boosted} vs ${base}`);
+  assert.ok(boosted < 0.6, `il reparto tecnico non deve dominare: ${boosted}`);
+});
+
 console.log(`\n${passed} controlli superati.`);

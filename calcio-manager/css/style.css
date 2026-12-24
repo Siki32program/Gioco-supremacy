@@ -146,3 +146,13 @@ select { font: inherit; background: #1c3527; color: var(--text); border: 1px sol
 .table.tactics td:first-child, .table.tactics td:nth-child(2) { text-align: center; }
 .table.tactics th:first-child, .table.tactics th:nth-child(2) { text-align: center; }
 .table.tactics th:nth-child(3), .table.tactics td:nth-child(3) { text-align: left; }
+
+/* Passo 5: staff e bilancio */
+.strength { font-weight: 600; }
+.finance { list-style: none; padding: 0; margin: 0 0 .75rem; }
+.finance li { padding: .15rem 0; }
+.ideas { list-style: none; padding: 0; }
+.idea { border: 1px solid currentColor; border-radius: 8px; padding: .6rem .8rem; margin-bottom: .6rem; }
+.idea p { margin: .25rem 0 .5rem; }
+form.hire { display: grid; gap: .5rem; }
+form.hire label { display: grid; gap: .25rem; }

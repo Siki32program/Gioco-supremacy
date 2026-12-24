@@ -106,7 +106,20 @@ function makeSide(team, side) {
     entered: new Set(lu.starters),
     startSet: new Set(lu.starters),
     style,
-    ...strengths(lu.starters),
+    staffMult: team.staffMult || null,
+    ...withStaff(team, strengths(lu.starters)),
+  };
+}
+
+// Effetto dello staff sulle forze di reparto: il reparto tecnico agisce su attacco, centrocampo e difesa,
+// il reparto medico solo sulla difesa. Senza staff (squadre generate) i moltiplicatori valgono 1.
+function withStaff(team, f) {
+  const m = team.staffMult;
+  if (!m) return f;
+  return {
+    attack: f.attack * m.tecnico,
+    midfield: f.midfield * m.tecnico,
+    defense: f.defense * m.tecnico * m.medico,
   };
 }
 
@@ -266,7 +279,7 @@ export function simulateMatch({ home, away, rng, homeAdvantage = 2 }) {
           log(minute, extra, 'ammonizione', team.side, `Secondo giallo per ${p.name}.`);
           team.pitch = team.pitch.filter((x) => x !== p);
           sentOff.add(p);
-          Object.assign(team, strengths(team.pitch));
+          Object.assign(team, withStaff(team, strengths(team.pitch)));
           log(minute, extra, 'espulsione', team.side, `${p.name} espulso! ${lineText(team)}`);
         }
       }
@@ -275,7 +288,7 @@ export function simulateMatch({ home, away, rng, homeAdvantage = 2 }) {
         stats[team.side].red += 1;
         team.pitch = team.pitch.filter((x) => x !== p);
         sentOff.add(p);
-        Object.assign(team, strengths(team.pitch));
+        Object.assign(team, withStaff(team, strengths(team.pitch)));
         log(minute, extra, 'espulsione', team.side, `Rosso diretto per ${p.name}: espulso! ${lineText(team)}`);
       }
       if (rng() < TUNING.injuryPerMinute && team.pitch.length) {
@@ -287,7 +300,7 @@ export function simulateMatch({ home, away, rng, homeAdvantage = 2 }) {
         if (team.subsLeft > 0 && inn) {
           doSub(team, p, inn, minute, extra, 'sostituzione per infortunio');
         } else {
-          Object.assign(team, strengths(team.pitch));
+          Object.assign(team, withStaff(team, strengths(team.pitch)));
         }
       }
     }
@@ -319,7 +332,7 @@ export function simulateMatch({ home, away, rng, homeAdvantage = 2 }) {
     team.entered.add(inn);
     team.subsLeft -= 1;
     stats[team.side].subs += 1;
-    Object.assign(team, strengths(team.pitch));
+    Object.assign(team, withStaff(team, strengths(team.pitch)));
     const text = kind === 'cambio'
       ? `Cambio per ${team.name}: entra ${inn.name}, esce ${out.name}.`
       : `${team.name}: ${out.name} esce per infortunio, entra ${inn.name}.`;
