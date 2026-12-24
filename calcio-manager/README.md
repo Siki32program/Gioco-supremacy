@@ -34,12 +34,19 @@ Specifica completa: [PROGETTO.md](PROGETTO.md).
 - **Partite rinviate**: si giocano nella prima giornata utile, senza risultato reale, e il campionato le segnala.
 - **Coppe europee e Coppa Italia**: non ancora nel gioco.
 - **Rose**: generate con nomi di fantasia, anche per i club stranieri reali.
+- **Cambi manuali**: non ancora disponibili: i cambi sono automatici.
+- **Stile degli avversari**: il report mostra sempre il modulo di base 1-4-4-2 e lo stile equilibrato.
 
 ## Stato
 
 - **Fase 1**: menu, scelta del club, nome dell'allenatore, salvataggio automatico, slot manuali, esportazione e importazione JSON.
 - **Fase 2**: 13 campionati con calendari e risultati reali, classifiche calcolate dai risultati, rose generate.
 - **Fase 3**: partita minuto per minuto con un tick per ogni minuto (ritmo lento, normale, veloce, o salto alla fine), statistiche live, pagelle, marcatori, formazioni, stagione simulata per le partite senza risultato, cronologia completa dei risultati del club.
+- **Passo 4** (rosa e tattica):
+  - formazione 1-4-4-2 scelta dall'utente: 11 titolari, fino a 7 riserve, avvisi per ruoli scoperti (un fuori ruolo vale l'80% della sua valutazione);
+  - stili di gioco Equilibrato, Offensivo, Difensivo, con effetti misurabili su tiri, possesso e occasioni concesse, e un costo difensivo per lo stile offensivo;
+  - report avversario prima della partita: forza dei reparti (la tua e la sua), forma delle ultime cinque, giocatori chiave;
+  - cambi durante la partita automatici, come prima. I cambi manuali sono rimandati.
 - **Stabilizzazione 3.1** (dal playtest):
   - avvio con file singolo, senza server;
   - reputazioni derivate dalla classifica 2025-26, nessun valore casuale per hash;

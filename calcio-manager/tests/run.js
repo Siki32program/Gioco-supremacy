@@ -12,6 +12,7 @@ import {
 } from '../js/engine/season.js';
 import { parseFootballTxt, splitLeagueName } from '../tools/parse-footballtxt.mjs';
 import { createCareer, validateCareer, careerProblem, careerSummary } from '../js/engine/state.js';
+
 import { fmtDate, ROLE_NAMES } from '../js/ui/format.js';
 import {
   saveSlot, loadSlot, autosave, loadAutosave, listSlots, exportJson, importJson, parseImport,
@@ -684,5 +685,108 @@ test('avvisi: campionati con playoff mancanti e partite rinviate hanno una nota'
   assert.ok(en.notes.some((n) => /help#81/.test(n)));
 });
 
+
+// ---------- Passo 4: formazione, stile di gioco, report avversario, taratura ----------
+
+import { defaultTactics, tacticsProblem, lineupFromTactics, STYLES, tacticWarnings } from '../js/engine/tactics.js';
+import { strengths } from '../js/engine/match.js';
+import { opponentReport, formOf } from '../js/engine/season.js';
+
+test('formazione: quella automatica è valida e ha 11 titolari, 1 portiere', () => {
+  const sq = generateSquad({ reputation: 60, rng: makeRng(31) });
+  const t = defaultTactics(sq);
+  assert.equal(tacticsProblem(sq, t), null);
+  assert.equal(t.starters.length, 11);
+  assert.ok(t.bench.length <= 7 && t.bench.length >= 3);
+});
+
+test('formazione: rifiuta titolari insufficienti, duplicati, senza portiere, stile sconosciuto', () => {
+  const sq = generateSquad({ reputation: 60, rng: makeRng(32) });
+  const t = defaultTactics(sq);
+  assert.match(tacticsProblem(sq, { ...t, starters: t.starters.slice(0, 10) }), /11 titolari/);
+  assert.match(tacticsProblem(sq, { ...t, starters: [...t.starters.slice(0, 10), t.starters[0]] }), /duplicati/);
+  const noGk = sq.filter((p) => p.role === 'PO').map((p) => p.id);
+  const withoutGk = [...t.starters.filter((id) => !noGk.includes(id)), t.bench.find((id) => !noGk.includes(id)) || sq.find((p) => p.role === 'DF' && !t.starters.includes(p.id)).id];
+  const cleaned = [...new Set(withoutGk)];
+  if (cleaned.length === 11) assert.match(tacticsProblem(sq, { ...t, starters: cleaned, bench: [] }), /portiere/);
+  assert.match(tacticsProblem(sq, { ...t, style: 'caotico' }), /stile/);
+  const overlap = { ...t, bench: [t.starters[0]] };
+  assert.match(tacticsProblem(sq, overlap), /titolare e riserva/);
+});
+
+test('formazione: un difensore al centrocampo abbassa la forza del centrocampo e genera un avviso', () => {
+  const sq = generateSquad({ reputation: 60, rng: makeRng(33) });
+  const base = defaultTactics(sq);
+  const cc = base.starters.filter((id) => sq.find((p) => p.id === id).role === 'CC');
+  const df = sq.filter((p) => p.role === 'DF' && !base.starters.includes(p.id)).map((p) => p.id);
+  const swapped = { ...base, starters: base.starters.map((id) => (id === cc[0] ? df[0] : id)), bench: base.bench.filter((id) => id !== df[0]).concat(cc[0]).slice(0, 7) };
+  assert.equal(tacticsProblem(sq, swapped), null);
+  const ours = strengths(lineupFromTactics(sq, base).starters).midfield;
+  const theirs = strengths(lineupFromTactics(sq, swapped).starters).midfield;
+  assert.ok(theirs < ours, `centrocampo ${theirs} doveva essere sotto ${ours}`);
+  assert.ok(tacticWarnings(sq, swapped).some((w) => /centrocampista/.test(w)));
+});
+
+test('formazione: salvata nella carriera, validata al caricamento', () => {
+  const state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Tattica', seed: 40 });
+  const withT = { ...state, tactics: { ...defaultTactics(state.squad), style: 'offensivo' } };
+  assert.ok(validateCareer(withT));
+  assert.ok(!validateCareer({ ...state, tactics: { starters: ['x'], bench: [], style: 'equilibrato' } }));
+  assert.match(careerProblem({ ...state, tactics: { starters: [], bench: [], style: 'equilibrato' } }), /formazione non valida/);
+});
+
+test('partita: la formazione dell\'utente viene usata nella simulazione', () => {
+  const state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Uso', seed: 41 });
+  const t = { ...defaultTactics(state.squad), style: 'difensivo' };
+  const team = { name: 'Torino', squad: state.squad, tactics: t };
+  const m = simulateMatch({ home: team, away: teamOf('Avversario', 60, 42), rng: makeRng(7) });
+  const used = new Set(m.ratings.filter((r) => r.side === 'home' && r.starter).map((r) => r.name));
+  const expect = new Set(t.starters.map((id) => state.squad.find((p) => p.id === id).name));
+  assert.deepEqual([...used].sort(), [...expect].sort());
+});
+
+test('report avversario: forze di reparto, forma (V/P/S) e giocatori chiave', () => {
+  let state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Report', seed: 43 });
+  const rep = opponentReport(state);
+  assert.ok(rep, 'il Torino ha una prossima partita');
+  for (const k of ['attacco', 'centrocampo', 'difesa']) assert.ok(rep.forza[k] > 0 && rep.forza[k] <= 99, k);
+  assert.equal(rep.chiave.length, 3);
+  assert.equal(rep.modulo, '1-4-4-2');
+  for (let i = 0; i < 6; i++) {
+    const p = planRound(state);
+    if (p.status !== 'ok') break;
+    state = commitRound(state, p);
+  }
+  const f = formOf(state, rep.opponentId);
+  assert.ok(f.length <= 5 && f.every((x) => ['V', 'P', 'S'].includes(x)));
+});
+
+test('stili: l\'offensivo tira di più e il difensivo subisce meno tiri, senza dominare', () => {
+  const N = 500;
+  const sqA = generateSquad({ reputation: 55, rng: makeRng(51) });
+  const sqB = generateSquad({ reputation: 55, rng: makeRng(52) });
+  const run = (style) => {
+    let shots = 0; let conceded = 0; let wins = 0;
+    for (let i = 0; i < N; i++) {
+      const t = { ...defaultTactics(sqA), style };
+      const home = { name: 'T', squad: sqA, tactics: t };
+      const away = { name: 'A', squad: sqB };
+      const m = simulateMatch({ home, away, rng: makeRng(9000 + i) });
+      shots += m.stats.home.shots;
+      conceded += m.stats.away.shots;
+      if (m.hg > m.ag) wins += 1;
+    }
+    return { shots: shots / N, conceded: conceded / N, wins: wins / N };
+  };
+  const off = run('offensivo');
+  const eq = run('equilibrato');
+  const def = run('difensivo');
+  assert.ok(off.shots > eq.shots, `tiri offensivo ${off.shots} vs equilibrato ${eq.shots}`);
+  assert.ok(def.conceded < off.conceded, `tiri subiti difensivo ${def.conceded} vs offensivo ${off.conceded}`);
+  // Nessuno stile domina: la vittoria in casa resta sotto il 60%.
+  assert.ok(off.wins < 0.6, `offensivo vince troppo: ${off.wins}`);
+  assert.ok(def.wins > 0.2, `difensivo vince troppo poco: ${def.wins}`);
+  assert.ok(Object.keys(STYLES).length === 3);
+});
 
 console.log(`\n${passed} controlli superati.`);

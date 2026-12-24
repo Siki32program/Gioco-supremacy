@@ -23,6 +23,8 @@ export const TUNING = {
   subChance: 0.35,
 };
 
+import { STYLES, SLOTS, OUT_OF_ROLE_FACTOR, lineupFromTactics } from './tactics.js';
+
 const MISSING = 35; // valutazione assegnata a uno slot vuoto (giocatore espulso o non disponibile)
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const avg = (arr) => (arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : MISSING);
@@ -59,22 +61,39 @@ export function lineupOf(squad) {
   };
 }
 
-// Forze di reparto calcolate sui giocatori in campo: uno slot vuoto pesa come MISSING.
-function strengths(pitch) {
-  const slot = (role, n) => {
-    const list = pitch.filter((p) => p.role === role).map((p) => p.overall).sort((a, b) => b - a).slice(0, n);
-    while (list.length < n) list.push(MISSING);
-    return list;
+// Assegna i giocatori in campo agli slot del 1-4-4-2: prima i ruoli naturali, poi i fuori ruolo
+// (valutazione ridotta), infine MISSING per gli slot vuoti (espulsi, infortunati, rosa corta).
+export function slotValues(pitch) {
+  const used = new Set();
+  const take = (role, n) => {
+    const natural = pitch.filter((p) => p.role === role && !used.has(p)).sort((a, b) => b.overall - a.overall).slice(0, n);
+    natural.forEach((p) => used.add(p));
+    return natural.map((p) => p.overall);
   };
+  const values = { PO: take('PO', SLOTS.PO), DF: take('DF', SLOTS.DF), CC: take('CC', SLOTS.CC), AT: take('AT', SLOTS.AT) };
+  const spare = pitch.filter((p) => !used.has(p)).sort((a, b) => b.overall - a.overall);
+  for (const role of ['PO', 'DF', 'CC', 'AT']) {
+    while (values[role].length < SLOTS[role] && spare.length) {
+      values[role].push(spare.shift().overall * OUT_OF_ROLE_FACTOR);
+    }
+    while (values[role].length < SLOTS[role]) values[role].push(MISSING);
+  }
+  return values;
+}
+
+// Forze di reparto calcolate sui giocatori in campo.
+export function strengths(pitch) {
+  const v = slotValues(pitch);
   return {
-    attack: avg(slot('AT', 2)),
-    midfield: avg(slot('CC', 4)),
-    defense: avg([...slot('DF', 4), ...slot('PO', 1)]),
+    attack: avg(v.AT),
+    midfield: avg(v.CC),
+    defense: avg([...v.DF, ...v.PO]),
   };
 }
 
 function makeSide(team, side) {
-  const lu = lineupOf(team.squad);
+  const lu = (team.tactics && lineupFromTactics(team.squad, team.tactics)) || lineupOf(team.squad);
+  const style = STYLES[team.tactics?.style] || STYLES.equilibrato;
   return {
     side,
     name: team.name,
@@ -85,6 +104,8 @@ function makeSide(team, side) {
     yellow: new Map(),
     ticks: new Map(), // giocatore -> minuti giocati
     entered: new Set(lu.starters),
+    startSet: new Set(lu.starters),
+    style,
     ...strengths(lu.starters),
   };
 }
@@ -186,7 +207,7 @@ export function simulateMatch({ home, away, rng, homeAdvantage = 2 }) {
     for (const team of [H, A]) for (const p of team.pitch) team.ticks.set(p, (team.ticks.get(p) || 0) + 1);
 
     // Possesso: dipende dal centrocampo e dal fattore campo.
-    const pHome = clamp(0.5 + (H.midfield + homeAdvantage - A.midfield) / 120, 0.3, 0.7);
+    const pHome = clamp(0.5 + (H.midfield + H.style.possession + homeAdvantage - A.midfield - A.style.possession) / 120, 0.3, 0.7);
     const attackingHome = rng() < pHome;
     const ATT = attackingHome ? H : A;
     const DEF = attackingHome ? A : H;
@@ -194,10 +215,10 @@ export function simulateMatch({ home, away, rng, homeAdvantage = 2 }) {
     trail.push(ATT.side);
 
     // Azione offensiva in circa metà dei minuti.
-    if (rng() < TUNING.attackChance && ATT.pitch.length && DEF.pitch.length) {
+    if (rng() < TUNING.attackChance + ATT.style.attackChance + DEF.style.exposure && ATT.pitch.length && DEF.pitch.length) {
       const side = ATT.side;
       const bonus = side === 'home' ? TUNING.homeShotBonus : 0;
-      const ratio = clamp(0.5 + bonus + (ATT.attack - DEF.defense) / 80, 0.1, 0.9);
+      const ratio = clamp(0.5 + bonus + (ATT.attack + ATT.style.attack - DEF.defense - DEF.style.defense) / 80, 0.1, 0.9);
       if (rng() < TUNING.shotBase + TUNING.shotRatio * ratio) {
         stats[side].shots += 1;
         const shooter = scorerOf(ATT);
@@ -333,7 +354,7 @@ export function simulateMatch({ home, away, rng, homeAdvantage = 2 }) {
       rawRatings.push({
         name: p.name, role: p.role, side: team.side, rating: clamp(r, 3, 10),
         goals: g, assists: a, yellow: yc, red: red ? 1 : 0, played,
-        starter: team.squadAll && lineupOf(team.squadAll).starters.includes(p),
+        starter: team.startSet.has(p),
       });
     }
   }
