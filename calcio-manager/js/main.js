@@ -4,9 +4,13 @@ import { LEAGUE_LIST, findClub, findLeague, clubsOfLeague } from './data/clubs.j
 import { createCareer } from './engine/state.js';
 import { computeStandings, countPlayed } from './engine/standings.js';
 import {
-  planRound, commitRound, currentLeague, nextUserFixture, clubResults, openMatchesCount,
+  planRound, commitRound, currentLeague, nextUserFixture, clubResults, openMatchesCount, opponentReport,
 } from './engine/season.js';
 import { renderLiveMatch } from './ui/matchView.js';
+import { lineupOf, strengths } from './engine/match.js';
+import {
+  STYLES, ROLE_LABEL, MAX_BENCH, defaultTactics, tacticsProblem, tacticWarnings, lineupFromTactics,
+} from './engine/tactics.js';
 import { fmtDate, fmtDateTime, ROLE_NAMES, roleOrder, plural } from './ui/format.js';
 import {
   autosave, loadAutosave, replaceAutosave, listSlots, saveSlot, loadSlot, deleteSlot,
@@ -198,6 +202,7 @@ function dashboard(note = '') {
         squadList(current.squad)),
     ),
     el('div', { class: 'stack' },
+      el('button', { onclick: () => tacticsScreen() }, 'Formazione e stile'),
       el('button', { onclick: () => saveScreen(false) }, 'Salvataggi'),
       el('button', { onclick: () => exportFile() }, 'Esporta in file'),
       el('button', { onclick: () => menu() }, 'Menu principale'),
@@ -218,6 +223,7 @@ function startRound() {
   let committed = false;
   renderLiveMatch(app, {
     match: u,
+    preview: reportNode(opponentReport(current), current),
     roundLabel: `${plan.roundLabel}${carried} · ${fmtDate(u.date)} · ${u.home} – ${u.away}`,
     onBack: () => dashboard(),
     onFinish: () => {
@@ -228,6 +234,127 @@ function startRound() {
       dashboard(`${plan.roundLabel}: ${u.home} ${u.hg}-${u.ag} ${u.away}`);
     },
   });
+}
+
+// Report prima della partita: avversario, forza dei reparti, forma, giocatori chiave, la nostra forza.
+function reportNode(rep, state) {
+  if (!rep) return null;
+  const ours = lineupFromTactics(state.squad, state.tactics || {}) || lineupOf(state.squad);
+  const s = strengths(ours.starters);
+  const f = (v) => String(Math.round(v));
+  const formBadges = rep.forma.length
+    ? el('span', { class: 'form' }, ...rep.forma.map((r) => el('span', { class: `form-${r}`, text: r })))
+    : el('span', { class: 'muted', text: 'nessuna partita giocata' });
+  return el('div', { class: 'report', 'aria-label': 'Report avversario' },
+    el('h3', { text: `Avversario: ${rep.name} · ${rep.isHome ? 'in trasferta per te' : 'in casa per te'}` }),
+    el('p', { class: 'muted small', text: `Reputazione ${rep.reputation} · modulo di base ${rep.modulo} · stile abituale ${rep.stile.toLowerCase()}` }),
+    el('p', {}, el('strong', { text: 'Forza reparti: ' }),
+      `attacco ${f(rep.forza.attacco)} · centrocampo ${f(rep.forza.centrocampo)} · difesa ${f(rep.forza.difesa)}`),
+    el('p', {}, el('strong', { text: 'Tu: ' }),
+      `attacco ${f(s.attack)} · centrocampo ${f(s.midfield)} · difesa ${f(s.defense)} · stile ${STYLES[state.tactics?.style || 'equilibrato'].label.toLowerCase()}`),
+    el('p', {}, el('strong', { text: 'Forma recente: ' }), formBadges),
+    el('p', {}, el('strong', { text: 'Giocatori chiave: ' }),
+      rep.chiave.map((p) => `${p.name} (${ROLE_LABEL[p.role]}, ${p.overall})`).join(' · ')),
+  );
+}
+
+// Schermata della formazione: 11 titolari, panchina, stile di gioco e avvisi sui ruoli.
+function tacticsScreen() {
+  const squad = current.squad;
+  const base = current.tactics || defaultTactics(squad);
+  const draft = { starters: [...base.starters], bench: [...base.bench], style: base.style };
+  const error = el('p', { class: 'error' });
+  const warnBox = el('ul', { class: 'warnings', 'aria-live': 'polite' });
+  const strengthBox = el('p', { class: 'muted' });
+  const countBox = el('p', { class: 'muted' });
+  const styleSelect = el('select', {
+    'aria-label': 'Stile di gioco',
+    onchange: (e) => { draft.style = e.target.value; refresh(); },
+  }, ...Object.entries(STYLES).map(([k, v]) => {
+    const opt = el('option', { value: k, text: v.label });
+    if (k === draft.style) opt.selected = true;
+    return opt;
+  }));
+  const checks = [];
+  const byId = new Map(squad.map((p) => [p.id, p]));
+  const sorted = [...squad].sort((a, b) => ['PO', 'DF', 'CC', 'AT'].indexOf(a.role) - ['PO', 'DF', 'CC', 'AT'].indexOf(b.role) || b.overall - a.overall);
+  const table = el('table', { class: 'table tactics' },
+    el('thead', {}, el('tr', {},
+      ...['Titolare', 'Riserva', 'Ruolo', 'Giocatore', 'Età', 'Valutazione'].map((h) => el('th', { text: h })))),
+    el('tbody', {}, ...sorted.map((p) => {
+      const start = el('input', { type: 'checkbox', 'aria-label': `Titolare: ${p.name}`, onchange: (e) => toggle(p.id, 'starters', e.target.checked) });
+      const bench = el('input', { type: 'checkbox', 'aria-label': `Riserva: ${p.name}`, onchange: (e) => toggle(p.id, 'bench', e.target.checked) });
+      checks.push({ id: p.id, start, bench });
+      return el('tr', {},
+        el('td', {}, start), el('td', {}, bench),
+        el('td', { text: ROLE_LABEL[p.role] }), el('td', { text: p.name }),
+        el('td', { text: String(p.age) }), el('td', { text: String(p.overall) }));
+    })));
+
+  function toggle(id, list, on) {
+    error.textContent = '';
+    const other = list === 'starters' ? 'bench' : 'starters';
+    if (on) {
+      const max = list === 'starters' ? 11 : MAX_BENCH;
+      if (draft[list].length >= max) {
+        error.textContent = list === 'starters' ? 'Hai già 11 titolari: toglierne uno prima di aggiungerne un altro.' : `La panchina ha al massimo ${MAX_BENCH} giocatori.`;
+        refresh();
+        return;
+      }
+      draft[list] = [...draft[list], id];
+      draft[other] = draft[other].filter((x) => x !== id);
+    } else {
+      draft[list] = draft[list].filter((x) => x !== id);
+    }
+    refresh();
+  }
+
+  function refresh() {
+    for (const c of checks) {
+      c.start.checked = draft.starters.includes(c.id);
+      c.bench.checked = draft.bench.includes(c.id);
+    }
+    const n = draft.starters.length;
+    countBox.textContent = `Titolari: ${n}/11 · Riserve: ${draft.bench.length}/${MAX_BENCH}`;
+    const starters = draft.starters.map((id) => byId.get(id)).filter(Boolean);
+    const s = strengths(starters);
+    strengthBox.textContent = starters.length
+      ? `Forza reparti: attacco ${Math.round(s.attack)} · centrocampo ${Math.round(s.midfield)} · difesa ${Math.round(s.defense)}`
+      : '';
+    const problem = n === 11 ? tacticsProblem(squad, draft) : null;
+    const warnings = n === 11 ? tacticWarnings(squad, draft) : [];
+    if (n !== 11) warnings.unshift(`Seleziona ${11 - n > 0 ? `altri ${11 - n}` : 'nessun altro'} titolari: servono esattamente 11.`);
+    if (problem) warnings.unshift(problem[0].toUpperCase() + problem.slice(1) + '.');
+    warnBox.replaceChildren(...warnings.map((w) => el('li', { text: w })));
+    saveBtn.disabled = Boolean(problem) || n !== 11;
+  }
+
+  const saveBtn = el('button', { class: 'primary', onclick: () => {
+    const problem = tacticsProblem(squad, draft);
+    if (problem) { error.textContent = problem; return; }
+    current = { ...current, tactics: { starters: [...draft.starters], bench: [...draft.bench], style: draft.style } };
+    persist();
+    dashboard('Formazione salvata: sarà usata nella prossima partita.');
+  } }, 'Salva formazione');
+
+  render(el('section', { class: 'card wide' },
+    el('h1', { text: 'Formazione e stile di gioco' }),
+    el('p', { class: 'muted', text: 'Scegli 11 titolari e fino a 7 riserve. I cambi durante la partita restano automatici.' }),
+    el('label', { class: 'speed' }, 'Stile ', styleSelect),
+    countBox, strengthBox, warnBox, error,
+    el('div', { class: 'tactics-scroll' }, table),
+    el('div', { class: 'stack' },
+      saveBtn,
+      el('button', { onclick: () => {
+        const d = defaultTactics(squad);
+        draft.starters = d.starters; draft.bench = d.bench; draft.style = d.style;
+        styleSelect.value = d.style;
+        error.textContent = '';
+        refresh();
+      } }, 'Formazione automatica'),
+      el('button', { onclick: () => dashboard() }, 'Indietro')),
+  ));
+  refresh();
 }
 
 function simulateLeftovers() {

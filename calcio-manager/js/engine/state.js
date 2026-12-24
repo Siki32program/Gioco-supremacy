@@ -2,6 +2,7 @@
 import { findClub, findLeague } from '../data/clubs.js';
 import { makeRng } from './rng.js';
 import { generateSquad } from './squads.js';
+import { tacticsProblem } from './tactics.js';
 
 export const SAVE_VERSION = 3;
 export const MAX_SAVE_CHARS = 5_000_000;
@@ -74,6 +75,10 @@ export function careerProblem(state) {
     if (!isInt(h.hg, 0, 30) || !isInt(h.ag, 0, 30) || !isText(h.home, 60) || !isText(h.away, 60)) return 'cronologia non valida';
   }
   if (typeof state.createdAt !== 'string') return 'data di creazione mancante';
+  if (state.tactics !== undefined && state.tactics !== null) {
+    const problem = tacticsProblem(state.squad, state.tactics);
+    if (problem) return `formazione non valida: ${problem}`;
+  }
   return null;
 }
 

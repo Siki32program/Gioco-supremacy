@@ -42,7 +42,7 @@ function count(c, e) {
 }
 
 // Vista della partita dentro `container`. Chiama onFinish quando l'utente torna alla carriera.
-export function renderLiveMatch(container, { match, roundLabel, onFinish, onBack }) {
+export function renderLiveMatch(container, { match, roundLabel, onFinish, onBack, preview = null }) {
   const ticks = match.ticks;
   const trail = match.trail || [];
   const events = match.events;
@@ -108,6 +108,7 @@ export function renderLiveMatch(container, { match, roundLabel, onFinish, onBack
 
   const root = el('section', { class: 'card wide live' },
     el('h2', { text: roundLabel }),
+    preview,
     scoreboard,
     status,
     controls,
@@ -171,6 +172,7 @@ export function renderLiveMatch(container, { match, roundLabel, onFinish, onBack
     if (finished) return;
     running = true;
     if (backBtn) backBtn.hidden = true;
+    if (preview) preview.hidden = true;
     startBtn.textContent = 'Pausa';
     status.textContent = 'Partita in corso.';
     if (shown < 0) reveal(0);

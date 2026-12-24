@@ -5,7 +5,7 @@ import { findClub, findLeague } from '../data/clubs.js';
 import { isPlayed } from './standings.js';
 import { makeRng, hashSeed } from './rng.js';
 import { generateSquad } from './squads.js';
-import { simulateMatch } from './match.js';
+import { simulateMatch, lineupOf, strengths } from './match.js';
 
 // Il campionato del club dell'utente.
 export function leagueOfClub(clubId) {
@@ -27,7 +27,7 @@ export function withResults(league, leagueResults = {}) {
 // Rosa di un club: quella salvata per il club dell'utente, altrimenti una generata con il seme della carriera.
 export function teamFor(state, clubId) {
   const club = findClub(clubId);
-  if (clubId === state.clubId) return { name: club.name, squad: state.squad };
+  if (clubId === state.clubId) return { name: club.name, squad: state.squad, tactics: state.tactics || null };
   const rng = makeRng(hashSeed(state.seed, 'rosa', clubId));
   return { name: club.name, squad: generateSquad({ reputation: club.reputation, rng }) };
 }
@@ -190,10 +190,55 @@ export function nextUserFixture(state) {
     round: m[0],
     roundLabel: roundLabelOf(league, m[0]),
     date: m[1],
+    homeId: home.id,
+    awayId: away.id,
     homeName: home.name,
     awayName: away.name,
     isHome: home.id === state.clubId,
     opponent: home.id === state.clubId ? away.name : home.name,
+  };
+}
+
+// Ultime cinque partite di un club (dalla più recente), come W/P/S.
+export function formOf(state, clubId) {
+  const club = findClub(clubId);
+  const league = findLeague(club.leagueId);
+  const merged = withResults(league, state.results?.[league.id] || {});
+  const played = merged.matches
+    .filter((m) => isPlayed(m) && involvesClub(league, m, clubId))
+    .sort((a, b) => a[0] - b[0]);
+  return played.slice(-5).map((m) => {
+    const home = league.teams[m[2]].id === clubId;
+    const mine = home ? m[4] : m[5];
+    const theirs = home ? m[5] : m[4];
+    return mine > theirs ? 'V' : mine === theirs ? 'P' : 'S';
+  });
+}
+
+// Report essenziale sull'avversario della prossima partita del club.
+export function opponentReport(state) {
+  const f = nextUserFixture(state);
+  if (!f) return null;
+  const oppId = f.isHome ? f.awayId : f.homeId;
+  const team = teamFor(state, oppId);
+  const lu = lineupOf(team.squad);
+  const s = strengths(lu.starters);
+  const key = [...team.squad].sort((a, b) => b.overall - a.overall).slice(0, 3)
+    .map((p) => ({ name: p.name, role: p.role, overall: p.overall }));
+  return {
+    opponentId: oppId,
+    name: team.name,
+    reputation: findClub(oppId).reputation,
+    isHome: f.isHome,
+    forza: {
+      attacco: Math.round(s.attack),
+      centrocampo: Math.round(s.midfield),
+      difesa: Math.round(s.defense),
+    },
+    forma: formOf(state, oppId),
+    modulo: '1-4-4-2',
+    stile: 'Equilibrato',
+    chiave: key,
   };
 }
 
