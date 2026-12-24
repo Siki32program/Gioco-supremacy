@@ -43,8 +43,6 @@ export const RENEW_YEARS = 2;
 export const RENEW_FEE_FRACTION = 0.5; // rinnovo: quota dello stipendio annuo pagata una volta
 export const MAX_CONTRACT_AHEAD = 2; // un contratto non può superare la stagione corrente + 2
 
-// Prestiti bancari: si chiedono quando la cassa è scarsa, e pagano interessi ogni giornata.
-export const LOAN = { maxShare: 0.30, annualRate: 0.06 };
 // Bilancio operativo del club (senza staff): incassi e costi di gestione si compensano, così lo staff pesa davvero.
 export const OPERATING = { incomeShare: 0.85, costShare: 0.85 };
 
@@ -233,26 +231,8 @@ export function renewStaff(state, id, season, club) {
   };
 }
 
-// Prestito bancario: solo entro il limite del 30% del budget annuo (debito compreso).
-export function takeLoan(state, amount, club) {
-  const n = Math.round(Number(amount));
-  if (!Number.isFinite(n) || n <= 0) return { error: 'importo del prestito non valido' };
-  const budget = budgetOf(state, club);
-  const limit = Math.round(budget.annual * LOAN.maxShare);
-  if (budget.debt + n > limit) return { error: `limite dei prestiti: ${limit - budget.debt} mila € disponibili` };
-  return { state: { ...state, debt: budget.debt + n, budget: { ...budget, cash: budget.cash + n } } };
-}
-
-// Rimborso di una parte del debito, se la cassa lo permette.
-export function repayLoan(state, amount, club) {
-  const n = Math.round(Number(amount));
-  if (!Number.isFinite(n) || n <= 0) return { error: 'importo non valido' };
-  const budget = budgetOf(state, club);
-  const pay = Math.min(n, budget.debt);
-  if (pay <= 0) return { error: 'nessun debito da rimborsare' };
-  if (budget.cash - pay < 0) return { error: 'la cassa non copre il rimborso' };
-  return { state: { ...state, debt: budget.debt - pay, budget: { ...budget, cash: budget.cash - pay } } };
-}
+// Interesse della giornata su un capitale a tasso annuo.
+export const roundInterest = (principal, rate) => Math.round((principal * rate) / ROUNDS_PER_SEASON);
 
 // Incasso, costi di gestione, stipendi e interessi di una giornata.
 export function roundFinance(state, club) {
@@ -262,8 +242,9 @@ export function roundFinance(state, club) {
   const income = Math.round(perRound * OPERATING.incomeShare * mult.income);
   const operating = Math.round(perRound * OPERATING.costShare);
   const wages = Math.round(annualWages(state.staff) / ROUNDS_PER_SEASON);
-  const interest = Math.round((budget.debt * LOAN.annualRate) / ROUNDS_PER_SEASON);
-  return { income, operating, wages, interest, net: income - operating - wages - interest };
+  const interest = (state.loans || []).reduce((sum, l) => sum + roundInterest(l.principal, l.rate), 0);
+  const lentIncome = (state.lent || []).reduce((sum, l) => sum + roundInterest(l.principal, l.rate), 0);
+  return { income, operating, wages, interest, lentIncome, net: income + lentIncome - operating - wages - interest };
 }
 
 // Applica incasso, stipendi e interessi di una giornata alla cassa.
@@ -411,9 +392,7 @@ export function staffProblem(state, club) {
     if (club && b.annual !== undefined && b.annual !== annualBudgetOf(club.reputation)) return 'budget annuo non coerente con il club';
     if (!isInt(b.cash, -1_000_000, 1_000_000)) return 'cassa non valida';
   }
-  const debt = state.debt ?? 0;
-  if (!isInt(debt, 0, 1_000_000)) return 'debito non valido';
-  if (club && debt > Math.round(annualBudgetOf(club.reputation) * LOAN.maxShare)) return 'debito oltre il limite dei prestiti';
+  if (!isInt(state.debt ?? 0, 0, 1_000_000)) return 'debito non valido';
   if (state.ideas !== undefined) {
     const i = state.ideas;
     if (!i || typeof i !== 'object' || Array.isArray(i)) return 'idee dello staff non valide';
