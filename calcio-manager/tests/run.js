@@ -638,7 +638,7 @@ test('prossima partita: il club la trova e non la considera giocata', () => {
 
 test('carriera: versione corrente 4 con campi di risultati e cronologia', () => {
   const s = createCareer({ clubId: 'torino-fc', managerName: 'Mister Versione', seed: 1 });
-  assert.equal(s.version, 4);
+  assert.equal(s.version, 5);
   assert.deepEqual(s.results, {});
   assert.deepEqual(s.history, []);
   assert.ok(validateCareer(s));
@@ -924,7 +924,8 @@ test('staff: un reparto tecnico con più addetti non domina (Monte Carlo)', () =
 
 // ---------- Fase 5.1: affidabilità, validazione, economia, idee, numeri ----------
 
-import { takeLoan, repayLoan, budgetOf, talentTarget } from '../js/engine/staff.js';
+import { budgetOf, talentTarget } from '../js/engine/staff.js';
+import { takeLoan, repayLoan, bankTerms, maybeOfferLoan, answerLoanOffer, tickLent, BANKS, LENDING } from '../js/engine/loans.js';
 import { migrateCareer } from '../js/engine/state.js';
 import { readSaveStatus, CORRUPT_KEY } from '../js/storage/saves.js';
 
@@ -1042,10 +1043,10 @@ test('5.1 staff: cassa negativa blocca assunzioni e rinnovi; prestito entro il l
   let st = freshState();
   st = { ...st, budget: { ...st.budget, cash: -10 } };
   assert.match(hireStaff(st, { roleId: 'medico', name: 'X', years: 1, season: 1 }, TORINO).error, /cassa negativa/);
-  const loan = takeLoan(freshState(), 500, TORINO);
+  const loan = takeLoan(freshState(), { bankId: 'rivalto', amount: 500 }, TORINO);
   assert.equal(loan.state.debt, 500);
-  assert.match(takeLoan(freshState(), 999999, TORINO).error, /limite/);
-  const back = repayLoan(loan.state, 200, TORINO);
+  assert.match(takeLoan(freshState(), { bankId: 'rivalto', amount: 999999 }, TORINO).error, /disponibile/);
+  const back = repayLoan(loan.state, { loanId: loan.state.loans[0].id, amount: 200 }, TORINO);
   assert.equal(back.state.debt, 300);
   assert.ok(roundFinance(loan.state, TORINO).interest > 0);
 });
@@ -1059,12 +1060,12 @@ test('5.1 staff: il rinnovo ha un costo e non supera due anni oltre la stagione'
   assert.ok(ok.fee > 0);
 });
 
-test('5.1 migrazione: una carriera versione 3 diventa versione 4 con valori predefiniti', () => {
+test('5.1 migrazione: una carriera versione 3 diventa versione 5 con valori predefiniti', () => {
   const v4 = createCareer({ clubId: 'ssc-napoli', managerName: 'Vecchio Salvataggio', seed: 211 });
   const { staff, budget, debt, ideas, ...rest } = v4;
   const old = { ...rest, version: 3 };
   const migrated = migrateCareer(old);
-  assert.equal(migrated.version, 4);
+  assert.equal(migrated.version, 5);
   assert.ok(validateCareer(migrated));
   assert.deepEqual(migrated.staff, []);
 });
@@ -1081,6 +1082,101 @@ test('5.1 report avversario: la frase indica chiaramente chi gioca in casa', () 
   const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Report Test', seed: 212 });
   const rep = opponentReport(st);
   assert.equal(typeof rep.isHome, 'boolean');
+});
+
+// ---------- Prestiti 5.2: tasso e limite variabili, banche, offerte dei club, rimborso libero ----------
+
+test('5.2 prestiti: tasso sempre tra 2% e 8%, più basso per club solido e con cassa piena', () => {
+  const weak = { ...freshState(), budget: { annual: 4000, cash: 0 } };
+  const solid = { ...freshState(), budget: { annual: 4000, cash: 4000 } };
+  const low = { reputation: 75 };
+  const high = { reputation: 38 };
+  for (const b of BANKS) {
+    const w = bankTerms(weak, high, b.id);
+    const s = bankTerms(solid, low, b.id);
+    assert.ok(w.rate >= 0.02 && w.rate <= 0.08, `${b.id} fuori intervallo: ${w.rate}`);
+    assert.ok(s.rate >= 0.02 && s.rate <= 0.08);
+    assert.ok(s.rate < w.rate, `${b.id}: il club solido deve pagare meno`);
+    assert.ok(w.available > 0, 'il prestito è sempre disponibile');
+  }
+});
+
+test('5.2 prestiti: il tasso si blocca alla firma e il limite segue reputazione e liquidità', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Tasso Fisso', seed: 301 });
+  const club = findClub('ssc-napoli');
+  const before = bankTerms(st, club, 'rivalto');
+  const loan = takeLoan(st, { bankId: 'rivalto', amount: 100 }, club).state;
+  const later = { ...loan, budget: { ...loan.budget, cash: 0 } };
+  assert.equal(later.loans[0].rate, before.rate);
+  const rich = bankTerms({ ...st, budget: { ...st.budget, cash: st.budget.annual } }, club, 'rivalto');
+  assert.ok(rich.limit > before.limit, 'più liquidità, più limite');
+});
+
+test('5.2 prestiti: rimborso anticipato libero, senza penale, fino al capitale residuo', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Rimborso', seed: 302 });
+  const club = findClub('ssc-napoli');
+  const t = takeLoan(st, { bankId: 'lerici', amount: 300 }, club).state;
+  const cashBefore = t.budget.cash;
+  const r = repayLoan(t, { loanId: t.loans[0].id, amount: 300 }, club);
+  assert.equal(r.paid, 300);
+  assert.equal(r.state.budget.cash, cashBefore - 300, 'nessuna penale');
+  assert.equal(r.state.loans.length, 0);
+  assert.equal(r.state.debt, 0);
+});
+
+test('5.2 prestiti: le offerte dei club sono una alla volta, con scadenza, e l\'accettazione paga la cassa', () => {
+  const st = { ...createCareer({ clubId: 'ssc-napoli', managerName: 'Offerte', seed: 303 }), matchday: 5 };
+  const club = findClub('ssc-napoli');
+  const others = clubsOfLeague(club.leagueId).filter((c) => c.id !== club.id);
+  let found = null;
+  for (let md = 2; md < 300 && !found; md++) {
+    const next = maybeOfferLoan({ ...st, matchday: md }, others);
+    if (next.loanOffers?.length) found = next;
+  }
+  assert.ok(found, 'almeno un\'offerta nell\'arco di una stagione');
+  const offer = found.loanOffers[0];
+  assert.ok(offer.amount > 0 && offer.rate >= 0.03 && offer.rate <= 0.07);
+  assert.ok(others.some((c) => c.name === offer.borrowerName), 'il richiedente è un club della lega');
+  const again = maybeOfferLoan(found, others);
+  assert.equal(again.loanOffers.length, 1, 'una sola offerta aperta');
+  const acc = answerLoanOffer(found, offer.id, true, club);
+  assert.equal(acc.state.budget.cash, found.budget.cash - offer.amount);
+  assert.equal(acc.state.lent.length, 1);
+  assert.equal(answerLoanOffer(acc.state, offer.id, true, club).error, 'offerta non più disponibile');
+});
+
+test('5.2 prestiti concessi: interessi ogni giornata, capitale a scadenza, insolvenza possibile', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Concessi', seed: 304 });
+  const club = findClub('ssc-napoli');
+  const lent = { ...st, matchday: 3, lent: [{ id: 'x-1', borrowerName: 'Club Test', principal: 2000, rate: 0.05, startMatchday: 1, dueMatchday: 5, defaultChance: 0 }] };
+  assert.ok(roundFinance(lent, club).lentIncome > 0);
+  const ended = tickLent({ ...lent, matchday: 5 }, club);
+  assert.equal(ended.lent.length, 0);
+  assert.equal(ended.lentDone[0].status, 'rimborsato');
+  assert.equal(ended.budget.cash, lent.budget.cash + 2000);
+  const bad = tickLent({ ...lent, matchday: 5, lent: [{ ...lent.lent[0], defaultChance: 1 }] }, club);
+  assert.equal(bad.lentDone[0].status, 'insolvente');
+  assert.equal(bad.budget.cash, lent.budget.cash, 'il capitale è perso');
+});
+
+test('5.2 prestiti: validazione del debito coerente con i prestiti', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Valida Prestiti', seed: 305 });
+  const t = takeLoan(st, { bankId: 'rivalto', amount: 100 }, findClub('ssc-napoli')).state;
+  assert.equal(careerProblem(t), null);
+  assert.match(careerProblem({ ...t, debt: 50 }), /debito non coerente/);
+  assert.match(careerProblem({ ...t, loans: [{ ...t.loans[0], bankId: 'inventata' }] }), /banca/);
+  assert.match(careerProblem({ ...t, loans: [{ ...t.loans[0], rate: 0.5 }] }), /tasso/);
+});
+
+test('5.2 migrazione: il debito della versione 4 diventa un prestito a 6% presso Monte Ferrante', () => {
+  const v4 = { ...createCareer({ clubId: 'ssc-napoli', managerName: 'V4', seed: 306 }), version: 4, debt: 120 };
+  delete v4.loans; delete v4.lent; delete v4.lentDone; delete v4.loanOffers;
+  const m = migrateCareer(v4);
+  assert.equal(m.version, 5);
+  assert.equal(m.loans.length, 1);
+  assert.equal(m.loans[0].principal, 120);
+  assert.equal(m.loans[0].rate, 0.06);
+  assert.equal(careerProblem(m), null);
 });
 
 console.log(`\n${passed} controlli superati.`);

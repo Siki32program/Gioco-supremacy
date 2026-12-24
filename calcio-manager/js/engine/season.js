@@ -1,13 +1,14 @@
 // Stagione: giornate, risultati e avanzamento della carriera. Funzioni pure.
 // I risultati reali della fonte (openfootball) restano validi; le partite senza risultato
 // vengono simulate con il motore, con un seme fisso per partita (stessa carriera = stessi risultati).
-import { findClub, findLeague } from '../data/clubs.js';
+import { findClub, findLeague, clubsOfLeague } from '../data/clubs.js';
 import { isPlayed } from './standings.js';
 import { makeRng, hashSeed } from './rng.js';
 import { generateSquad } from './squads.js';
 import { simulateMatch, lineupOf, strengths } from './match.js';
 import { defaultTactics } from './tactics.js';
 import { staffEffects, activeTechBoost, applyRoundFinance, maybeProposeIdea, expireIdeas, teamStrength } from './staff.js';
+import { tickLent, maybeOfferLoan } from './loans.js';
 
 // Il campionato del club dell'utente.
 export function leagueOfClub(clubId) {
@@ -156,6 +157,8 @@ export function commitRound(state, plan) {
   // Bilancio e staff: incasso e stipendi della giornata, idee dello staff, scadenza dei bonus.
   const club = findClub(state.clubId);
   next = applyRoundFinance(next, club);
+  next = tickLent(next, club);
+  next = maybeOfferLoan(next, clubsOfLeague(club.leagueId).filter((c) => c.id !== club.id));
   next = expireIdeas(next);
   const last5 = clubResults(next).slice(-5);
   const wins = last5.filter((m) => (m.isHome ? m.hg > m.ag : m.ag > m.hg)).length;

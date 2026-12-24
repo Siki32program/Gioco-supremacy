@@ -1,4 +1,5 @@
-import { STAFF_ROLES, STAFF_ROLE_IDS, DEPARTMENTS, CONTRACT_YEARS, CHANNELS, CHANNEL_LABEL, MAX_PER_ROLE, LOAN, FIRING_FRACTION, RENEW_FEE_FRACTION, SIGNING_FRACTION, IDEA_KINDS, IDEA_RULES, salaryFor, staffEffects, roundFinance, budgetOf, teamStrength, hireStaff, dismissStaff, renewStaff, takeLoan, repayLoan, answerIdea, talentTarget, activeTechBoost, roleOf } from './engine/staff.js';
+import { BANKS, bankTerms, takeLoan, repayLoan, answerLoanOffer, riskLabel } from './engine/loans.js';
+import { STAFF_ROLES, STAFF_ROLE_IDS, DEPARTMENTS, CONTRACT_YEARS, CHANNELS, CHANNEL_LABEL, MAX_PER_ROLE, FIRING_FRACTION, RENEW_FEE_FRACTION, SIGNING_FRACTION, IDEA_KINDS, IDEA_RULES, salaryFor, staffEffects, roundFinance, budgetOf, teamStrength, hireStaff, dismissStaff, renewStaff, answerIdea, talentTarget, activeTechBoost, roleOf } from './engine/staff.js';
 // Interfaccia: menu, scelta del club, cruscotto, partita live e salvataggi.
 // Regola: ogni callback chiama una funzione senza argomenti (mai direttamente un evento DOM).
 import { LEAGUE_LIST, findClub, findLeague, clubsOfLeague } from './data/clubs.js';
@@ -633,16 +634,51 @@ function staffScreen(note = '') {
     el('button', { onclick: () => act(() => answerIdea(current, idea.id, false, club, current.squad), () => 'Idea rifiutata.') }, 'Rifiuta')));
   const boost = activeTechBoost(current);
 
-  // Prestiti: importo libero entro il limite.
-  const loanLimit = Math.round(budget.annual * LOAN.maxShare) - budget.debt;
-  const loanInput = el('input', { type: 'number', min: '1', step: '1', 'aria-label': 'Importo del prestito in migliaia di euro' });
-  const repayInput = el('input', { type: 'number', min: '1', step: '1', 'aria-label': 'Importo da rimborsare in migliaia di euro' });
+  // Prestiti: banche con tasso e limite variabili, prestiti attivi, offerte dei club e prestiti concessi.
+  const amountInput = el('input', { type: 'number', min: '1', step: '1', 'aria-label': 'Importo del prestito in migliaia di euro' });
+  const bankRows = BANKS.map((b) => {
+    const t = bankTerms(current, club, b.id);
+    return el('li', { class: 'bank' },
+      el('strong', { text: b.name }),
+      el('span', { class: 'small', text: ` · tasso ${(t.rate * 100).toFixed(1).replace('.', ',')}% annuo · disponibile ${money(t.available)}` }),
+      ' ',
+      el('button', { disabled: t.available > 0 ? null : '', onclick: () => {
+        const n = Math.round(Number(amountInput.value));
+        if (!Number.isFinite(n) || n <= 0) { error.textContent = 'Inserisci un importo in migliaia di euro.'; return; }
+        act(() => takeLoan(current, { bankId: b.id, amount: n }, club), () => `Prestito da ${b.name}: ${money(n)} al ${(t.rate * 100).toFixed(1).replace('.', ',')}%.`);
+      } }, 'Chiedi'));
+  });
+  const loanRows = (current.loans || []).map((l) => {
+    const bank = BANKS.find((b) => b.id === l.bankId);
+    const repay = el('input', { type: 'number', min: '1', step: '1', max: String(l.principal), 'aria-label': `Importo da rimborsare a ${bank.name}` });
+    return el('li', { class: 'loan' },
+      el('strong', { text: `${bank.name}` }),
+      el('span', { class: 'small', text: ` · residuo ${money(l.principal)} · ${(l.rate * 100).toFixed(1).replace('.', ',')}% annuo` }),
+      el('div', { class: 'repay' }, el('label', {}, 'Rimborso ', repay),
+        el('button', { onclick: () => act(() => repayLoan(current, { loanId: l.id, amount: repay.value }, club), (r) => `Rimborsati ${money(r.paid)} a ${bank.name}.`) }, 'Rimborsa'),
+        ' ',
+        el('button', { onclick: () => act(() => repayLoan(current, { loanId: l.id, amount: l.principal }, club), () => `Prestito a ${bank.name} estinto.`) }, 'Estingui')));
+  });
+  const offer = (current.loanOffers || [])[0];
+  const offerBox = offer ? el('div', { class: 'offer' },
+    el('strong', { text: `${offer.borrowerName} chiede un prestito` }),
+    el('p', { class: 'small', text: `Importo ${money(offer.amount)} · interesse ${(offer.rate * 100).toFixed(1).replace('.', ',')}% annuo · durata ${offer.rounds} giornate · rischio di insolvenza ${riskLabel(offer.defaultChance)}` }),
+    el('p', { class: 'muted small', text: 'Se il club non rimborsa, perdi il capitale ma gli interessi già incassati restano tuoi.' }),
+    el('button', { class: 'primary', onclick: () => act(() => answerLoanOffer(current, offer.id, true, club), () => `Prestito concesso a ${offer.borrowerName}.`) }, 'Accetta'),
+    ' ',
+    el('button', { onclick: () => act(() => answerLoanOffer(current, offer.id, false, club), () => 'Offerta rifiutata.') }, 'Rifiuta'),
+    el('p', { class: 'muted small', text: `Scade dopo la giornata ${offer.expiresMatchday}.` })) : null;
+  const lentRows = (current.lent || []).map((l) => el('li', { class: 'loan' },
+    el('strong', { text: l.borrowerName }),
+    el('span', { class: 'small', text: ` · capitale ${money(l.principal)} · ${(l.rate * 100).toFixed(1).replace('.', ',')}% annuo · scadenza giornata ${l.dueMatchday}` })));
+  const doneRows = (current.lentDone || []).slice().reverse().map((l) => el('li', { class: 'small' },
+    `${l.borrowerName}: ${money(l.principal)} · ${l.status === 'insolvente' ? 'insolvente, capitale perso' : 'rimborsato'}`));
 
   render(el('section', { class: 'card wide' },
     el('h1', { text: 'Staff e bilancio' }),
     notice, error,
     el('p', { class: 'strength', text: `Forza squadra: ${strength ?? 'n.d.'} · Cassa: ${money(budget.cash)} · Debito: ${money(budget.debt)}` }),
-    negative ? el('p', { class: 'warn', role: 'alert', text: '⚠ Cassa negativa: assunzioni e rinnovi sono bloccati. Chiedi un prestito o attendi gli incassi.' }) : null,
+    negative ? el('p', { class: 'warn', role: 'alert', text: '⚠ Cassa negativa: assunzioni e rinnovi sono bloccati. Puoi chiedere un prestito.' }) : null,
     el('div', { class: 'split' },
       el('div', {},
         el('h2', { text: 'Bilancio' }),
@@ -650,17 +686,22 @@ function staffScreen(note = '') {
           el('li', {}, `Budget annuo: ${money(budget.annual)}`),
           el('li', {}, `Incasso per giornata: +${money(fin.income)}`),
           el('li', {}, `Stipendi per giornata: -${money(fin.wages)}`),
-          el('li', {}, `Interessi per giornata: -${money(fin.interest)}`),
+          el('li', {}, `Interessi sui prestiti per giornata: -${money(fin.interest)}`),
+          fin.lentIncome ? el('li', {}, `Interessi dai prestiti concessi: +${money(fin.lentIncome)}`) : null,
           el('li', {}, `Saldo per giornata: ${fin.net >= 0 ? '+' : ''}${money(fin.net)}`)),
         el('h2', { text: 'Canali di effetto' }),
         el('ul', { class: 'finance' }, ...channelRows),
         effects.warnings.length ? el('ul', { class: 'warnings', 'aria-label': 'Avvisi dello staff' }, ...effects.warnings.map((w) => el('li', { text: w }))) : null,
         el('h2', { text: 'Prestiti bancari' }),
-        el('p', { class: 'muted small', text: `Limite disponibile: ${money(Math.max(0, loanLimit))}. Interesse ${Math.round(LOAN.annualRate * 100)}% annuo, pagato ogni giornata.` }),
-        el('form', { class: 'hire', onsubmit: (e) => { e.preventDefault(); act(() => takeLoan(current, loanInput.value, club), (r) => `Prestito ricevuto: ${money(Math.round(loanInput.value))}.`); } },
-          el('label', {}, 'Importo ', loanInput), el('button', { type: 'submit' }, 'Chiedi prestito')),
-        el('form', { class: 'hire', onsubmit: (e) => { e.preventDefault(); act(() => repayLoan(current, repayInput.value, club), () => 'Rimborso effettuato.'); } },
-          el('label', {}, 'Rimborso ', repayInput), el('button', { type: 'submit', disabled: budget.debt > 0 ? null : '' }, 'Rimborsa')),
+        el('p', { class: 'muted small', text: 'Tasso e limite dipendono da reputazione e liquidità: più sei solido, meno paghi. Il tasso resta fisso dalla firma; il rimborso anticipato è libero.' }),
+        el('label', { class: 'hire' }, 'Importo ', amountInput),
+        el('ul', { class: 'banks' }, ...bankRows),
+        el('h3', { text: 'Prestiti in corso' }),
+        loanRows.length ? el('ul', {}, ...loanRows) : el('p', { class: 'muted', text: 'Nessun prestito in corso.' }),
+        el('h2', { text: 'Prestiti ai club' }),
+        offerBox || el('p', { class: 'muted', text: 'Nessuna richiesta di prestito in questo momento.' }),
+        lentRows.length ? el('ul', {}, ...lentRows) : null,
+        doneRows.length ? el('details', {}, el('summary', { text: 'Prestiti conclusi' }), el('ul', {}, ...doneRows)) : null,
         el('h2', { text: 'Idee dello staff' }),
         boost > 0 ? el('p', { class: 'muted small', text: `Bonus tecnico attivo: +${Math.round(boost * 100)}%.` }) : null,
         ideas.length ? el('ul', { class: 'ideas' }, ...ideas) : el('p', { class: 'muted', text: 'Nessuna idea in attesa.' })),

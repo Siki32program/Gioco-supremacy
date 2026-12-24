@@ -178,6 +178,16 @@ const saved1 = JSON.parse(window.localStorage.getItem('calcio-manager:auto'));
 check(saved1.staff && saved1.staff.length === 1, 'lo staff è nel salvataggio automatico');
 await click('Licenzia', 30);
 check(txt().includes('Staff (0)'), 'licenziamento confermato e membro rimosso');
+log('Prestiti: banca, rimborso libero, ritorno al cruscotto');
+const amountField = document.querySelector('input[aria-label="Importo del prestito in migliaia di euro"]');
+amountField.value = '200';
+amountField.dispatchEvent(new window.Event('input', { bubbles: true }));
+await click('Chiedi', 30);
+check(txt().includes('Prestito da') && txt().includes('Prestiti in corso'), 'prestito da banca registrato');
+const saved2 = JSON.parse(window.localStorage.getItem('calcio-manager:auto'));
+check(saved2.loans && saved2.loans.length === 1 && saved2.loans[0].rate >= 0.02 && saved2.loans[0].rate <= 0.08, 'il prestito con tasso tra 2% e 8% è nel salvataggio');
+await click('Estingui', 30);
+check(txt().includes('estinto'), 'rimborso anticipato senza penale');
 await click('Indietro', 30);
 check(txt().includes('Forza squadra:'), 'ritorno al cruscotto con forza della squadra');
 

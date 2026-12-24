@@ -4,9 +4,10 @@ import { makeRng } from './rng.js';
 import { generateSquad } from './squads.js';
 import { tacticsProblem } from './tactics.js';
 import { staffProblem, annualBudgetOf, IDEA_KINDS, budgetOf } from './staff.js';
+import { loansProblem } from './loans.js';
 
 // Versione 4: staff, bilancio, prestiti, idee. La versione 3 viene migrata (vedi migrateCareer).
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const MAX_SAVE_CHARS = 5_000_000;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -31,26 +32,46 @@ export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
     staff: [],
     budget: { annual, cash: Math.round(annual * 0.5) },
     debt: 0,
+    loans: [],
+    lent: [],
+    lentDone: [],
+    loanOffers: [],
     ideas: { pending: [], seasonCount: {}, boosts: [], talentDone: [] },
     createdAt: new Date().toISOString(),
   };
 }
 
-// Porta una carriera salvata con la versione 3 alla 4, con i valori predefiniti dei campi nuovi.
+// Porta una carriera salvata alla versione corrente, passo per passo.
+// v3 → v4: bilancio, staff e idee con valori predefiniti.
+// v4 → v5: il debito diventa un prestito a tasso 6% presso una banca di fantasia (Monte Ferrante).
 export function migrateCareer(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
-  if (raw.version !== 3) return raw;
-  const club = findClub(raw.clubId);
-  if (!club) return raw;
-  const annual = annualBudgetOf(club.reputation);
-  return {
-    ...raw,
-    version: SAVE_VERSION,
-    staff: [],
-    budget: { annual, cash: Math.round(annual * 0.5) },
-    debt: 0,
-    ideas: { pending: [], seasonCount: {}, boosts: [], talentDone: [] },
-  };
+  let state = raw;
+  if (state.version === 3) {
+    const club = findClub(raw.clubId);
+    if (!club) return raw;
+    const annual = annualBudgetOf(club.reputation);
+    state = {
+      ...raw,
+      version: 4,
+      staff: [],
+      budget: { annual, cash: Math.round(annual * 0.5) },
+      debt: 0,
+      ideas: { pending: [], seasonCount: {}, boosts: [], talentDone: [] },
+    };
+  }
+  if (state.version === 4) {
+    const debt = Number.isInteger(state.debt) ? state.debt : 0;
+    state = {
+      ...state,
+      version: SAVE_VERSION,
+      loans: debt > 0 ? [{ id: 'prestito-migrato', bankId: 'ferrante', principal: debt, rate: 0.06, takenMatchday: state.matchday ?? 0 }] : [],
+      lent: [],
+      lentDone: [],
+      loanOffers: [],
+    };
+  }
+  return state;
 }
 
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -135,6 +156,8 @@ export function careerProblem(state) {
   }
   const staffIssue = staffProblem(state, club);
   if (staffIssue) return staffIssue;
+  const loanIssue = loansProblem(state, club);
+  if (loanIssue) return loanIssue;
   return null;
 }
 
