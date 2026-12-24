@@ -30,6 +30,9 @@ export const EXTENSION = { rounds: 10, penalty: 0.02 };
 // Club che chiedono prestiti al giocatore.
 export const CLUB_LENDING = { limitShare: 0.2, top: 0.07, slope: 0.03, min: 0.03, max: 0.07 };
 export const BOARD = { requestTtl: 3, clubChance: 0.25, maxClubRequests: 3, clubTtl: 4, cushion: 0.015 };
+// Rischio d'insolvenza dei club richiedenti: da 1% (club forte) a 6% (club debole). In caso di insolvenza si recupera la metà del capitale.
+export const DEFAULT_RISK = { base: 0.01, span: 0.05 };
+export const RECOVERY = 0.5;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -174,7 +177,7 @@ export function maybeOfferLoan(state, clubs) {
   const rb = repScore(borrower);
   const rate = roundRate(Math.round((0.03 + 0.04 * (1 - rb)) * 200) / 200); // 3%–7%, a passi dello 0,5%
   const rounds = TERM_ROUNDS[Math.floor(rng() * TERM_ROUNDS.length)];
-  const defaultChance = roundRate(0.02 + 0.18 * (1 - rb));
+  const defaultChance = roundRate(DEFAULT_RISK.base + DEFAULT_RISK.span * (1 - rb));
   const request = {
     id: `club-${state.season}-${state.matchday}-${open.length}`,
     borrowerName: borrower.name,
@@ -241,8 +244,9 @@ export function tickLoans(state, club) {
     if (state.matchday < l.dueMatchday) { lent.push(l); continue; }
     const rng = makeRng(hashSeed(state.seed, 'insolvenza', l.id));
     const defaulted = rng() < l.defaultChance;
-    if (!defaulted) budget = { ...budget, cash: budget.cash + l.principal };
-    done.push({ borrowerName: l.borrowerName, principal: l.principal, status: defaulted ? 'insolvente' : 'rimborsato', matchday: state.matchday });
+    const back = defaulted ? Math.round(l.principal * RECOVERY) : l.principal;
+    budget = { ...budget, cash: budget.cash + back };
+    done.push({ borrowerName: l.borrowerName, principal: l.principal, recovered: back, status: defaulted ? 'insolvente' : 'rimborsato', matchday: state.matchday });
   }
   const clubRequests = (board.clubRequests || []).filter((r) => r.expiresMatchday > state.matchday);
   const myRequest = board.myRequest && board.myRequest.expiresMatchday > state.matchday ? board.myRequest : null;
@@ -302,6 +306,10 @@ export function loansProblem(state, club) {
       const m = board.myRequest;
       if (typeof m !== 'object' || !Array.isArray(m.proposals) || m.proposals.length > 10) return 'richiesta del giocatore non valida';
       if (!isInt(m.amount, 1, 1_000_000) || !TERM_ROUNDS.includes(m.rounds)) return 'richiesta del giocatore non valida';
+      for (const p of m.proposals) {
+        if (!p || typeof p !== 'object' || typeof p.rate !== 'number' || !(p.rate >= RATE.min - 1e-9 && p.rate <= RATE.max + 1e-9)) return 'proposta di prestito con tasso fuori dall\'intervallo';
+        if (typeof p.ok !== 'boolean' || typeof p.lenderName !== 'string' || p.lenderName.length > 80) return 'proposta di prestito non valida';
+      }
     }
   }
   return null;

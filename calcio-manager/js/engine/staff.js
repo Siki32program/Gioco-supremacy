@@ -52,6 +52,8 @@ export const IDEA_RULES = {
   minCashShare: 0.10,
   minWinsLast5: 3,
   chancePerRound: 0.07,
+  // Le squadre piccole ricevono più idee: la probabilità cresce con la distanza dalla reputazione massima.
+  smallClubBoost: 1.5,
   maxPerSeason: 2,
   lifetimeRounds: 3,
   boostCap: 0.03,
@@ -262,9 +264,9 @@ export const IDEA_KINDS = {
     effect: { kind: 'boost', amount: 0.02, rounds: 5 },
   },
   bonus_sponsor: {
-    title: 'Accordo con uno sponsor locale',
-    text: 'L\'addetto stampa ha trovato uno sponsor: incasso una tantum pari al 2% del budget annuo.',
-    effect: { kind: 'cash', share: 0.02 },
+    title: 'Visibilità da uno sponsor locale',
+    text: 'L\'addetto stampa ottiene un servizio sui giornali locali: per tre giornate i reparti rendono un po\' di più. Nessun incasso.',
+    effect: { kind: 'boost', amount: 0.01, rounds: 3 },
   },
   talento_panchina: {
     title: 'Un giovane dalla panchina',
@@ -295,11 +297,17 @@ export function ideaEligible(state, club, strength, winsLast5) {
   return true;
 }
 
+// Probabilità per giornata: più alta per le squadre con reputazione bassa (sotto 55); le grandi restano invariate.
+export function ideaChance(club) {
+  const small = Math.min(1, Math.max(0, (55 - club.reputation) / 17)); // pieno sotto 38, nullo da 55 in su
+  return Math.min(0.2, IDEA_RULES.chancePerRound * (1 + IDEA_RULES.smallClubBoost * small));
+}
+
 // Eventuale nuova idea. Il seme dipende da carriera, stagione e giornata; niente ripetizioni dello stesso tipo.
 export function maybeProposeIdea(state, club, strength, winsLast5) {
   if (!ideaEligible(state, club, strength, winsLast5)) return state;
   const rng = makeRng(hashSeed(state.seed, 'idea', state.season, state.matchday));
-  if (rng() >= IDEA_RULES.chancePerRound) return state;
+  if (rng() >= ideaChance(club)) return state;
   const ideas = state.ideas || { pending: [], seasonCount: {}, boosts: [] };
   const allowed = IDEA_KIND_IDS.filter((k) => k !== ideas.lastKind && (k !== 'talento_panchina' || talentTarget(state)));
   if (!allowed.length) return state;

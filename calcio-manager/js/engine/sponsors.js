@@ -16,7 +16,9 @@ export const SPONSOR_KINDS = {
   bonus: { title: 'Bonus vittoria', text: 'Una somma per ogni vittoria nel periodo del contratto. Se non vinci, non ricevi nulla.' },
   obiettivo: { title: 'Obiettivo di stagione', text: 'Una somma a fine stagione, solo se raggiungi l\'obiettivo.' },
 };
-export const SPONSOR_RULES = { offerTtl: 5, maxOffers: 3, maxActive: 3, inSeasonChance: 0.15, durations: [10, 20, 38] };
+export const SPONSOR_RULES = { offerTtl: 5, maxOffers: 3, maxActive: 3, inSeasonChance: 0.15, durations: [10, 20, 38], advanceCooldown: 10 };
+// Taratura: con la strategia "accetta tutto" il Napoli incassava circa 31% del budget annuo; questo fattore porta la media intorno al 15%.
+export const SPONSOR_SCALE = 0.5;
 // Obiettivi: valore in quota del budget annuo, prova sul risultato a fine stagione.
 export const OBJECTIVES = {
   salvezza: { title: 'Salvezza', share: 0.05, label: 'evitare gli ultimi tre posti', test: (c) => c.position <= c.teams - 3 },
@@ -33,12 +35,18 @@ const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // Moltiplicatore del valore: da 0,6 (club più piccolo) a 1,4 (club più grande).
 export const valueScale = (club) => 0.6 + 0.8 * clamp((club.reputation - 38) / 37, 0, 1);
 
+// Giornate totali del campionato del club (andata e ritorno).
+export const totalRoundsOf = (club) => 2 * ((LEAGUE_LIST.find((l) => l.id === club.leagueId)?.clubCount ?? 20) - 1);
+
+// Le offerte scadute non si possono più accettare: si tolgono ad ogni giornata.
+const pruneOffers = (sp, matchday) => ({ ...sp, offers: sp.offers.filter((o) => o.expiresMatchday >= matchday) });
+
 const tierOf = (club) => LEAGUE_LIST.find((l) => l.id === club.leagueId)?.tier ?? 1;
 
 // Un'offerta, con importi calcolati dal budget annuo e dalla reputazione.
 export function makeSponsorOffer(state, club, rng) {
   const annual = budgetOf(state, club).annual;
-  const scale = valueScale(club);
+  const scale = valueScale(club) * SPONSOR_SCALE;
   const kind = KIND_IDS[Math.floor(rng() * KIND_IDS.length)];
   const sponsorName = SPONSOR_NAMES[Math.floor(rng() * SPONSOR_NAMES.length)];
   const base = {
@@ -68,15 +76,21 @@ export function initialSponsors(state, club) {
 }
 
 const sponsorsOf = (state) => state.sponsors || { offers: [], active: [], settled: false, history: [] };
+// Quota del premio di un obiettivo accettato a una data giornata: pro-rata sulle giornate ancora da giocare.
+export const objectiveShare = (club, matchday) => {
+  const total = totalRoundsOf(club);
+  return clamp((total - matchday) / total, 0, 1);
+};
 const pushHistory = (list, entry) => [...list, entry].slice(-12);
 
 // Una nuova offerta in corso, con probabilità per giornata, se ce ne sono meno di tre.
 export function maybeSponsorOffer(state, club) {
   const sp = sponsorsOf(state);
-  if (sp.settled || sp.offers.length >= SPONSOR_RULES.maxOffers || state.matchday < 1) return state;
+  const live = pruneOffers(sp, state.matchday);
+  if (sp.settled || live.offers.length >= SPONSOR_RULES.maxOffers || state.matchday < 1) return { ...state, sponsors: live };
   const rng = makeRng(hashSeed(state.seed, 'sponsor-stagione', state.season, state.matchday));
-  if (rng() >= SPONSOR_RULES.inSeasonChance) return state;
-  return { ...state, sponsors: { ...sp, offers: [...sp.offers, makeSponsorOffer(state, club, rng)] } };
+  if (rng() >= SPONSOR_RULES.inSeasonChance) return { ...state, sponsors: live };
+  return { ...state, sponsors: { ...live, offers: [...live.offers, makeSponsorOffer(state, club, rng)] } };
 }
 
 // Accetta un'offerta. L'anticipato paga subito; gli altri entrano tra i contratti attivi (massimo tre).
@@ -85,18 +99,22 @@ export function acceptSponsorOffer(state, offerId, club) {
   if (sp.settled) return { error: 'stagione conclusa: nessun nuovo sponsor' };
   const offer = sp.offers.find((o) => o.id === offerId);
   if (!offer) return { error: 'offerta scaduta o non più disponibile' };
+  if (offer.expiresMatchday < state.matchday) return { error: 'offerta scaduta' };
   const offers = sp.offers.filter((o) => o.id !== offerId);
   if (offer.kind === 'anticipato') {
+    const last = sp.lastAdvanceMatchday;
+    if (last !== undefined && state.matchday - last < SPONSOR_RULES.advanceCooldown) return { error: `un solo pagamento anticipato ogni ${SPONSOR_RULES.advanceCooldown} giornate` };
     const budget = budgetOf(state, club);
     return {
       state: {
         ...state,
         budget: { ...budget, cash: budget.cash + offer.amount },
-        sponsors: { ...sp, offers, history: pushHistory(sp.history, { name: offer.sponsorName, kind: 'anticipato', amount: offer.amount, matchday: state.matchday, note: 'pagato alla firma' }) },
+        sponsors: { ...sp, offers, lastAdvanceMatchday: state.matchday, history: pushHistory(sp.history, { name: offer.sponsorName, kind: 'anticipato', amount: offer.amount, matchday: state.matchday, note: 'pagato alla firma' }) },
       },
     };
   }
   if (sp.active.length >= SPONSOR_RULES.maxActive) return { error: `hai già ${SPONSOR_RULES.maxActive} sponsor attivi` };
+  const share = offer.kind === 'obiettivo' ? objectiveShare(club, state.matchday) : 1;
   const contract = {
     id: offer.id,
     kind: offer.kind,
@@ -106,7 +124,7 @@ export function acceptSponsorOffer(state, offerId, club) {
     perRound: offer.perRound ?? null,
     perWin: offer.perWin ?? null,
     objective: offer.objective ?? null,
-    amount: offer.amount ?? null,
+    amount: offer.amount === undefined ? null : Math.round(offer.amount * share),
     total: offer.total ?? null,
   };
   return { state: { ...state, sponsors: { ...sp, offers, active: [...sp.active, contract] } } };
@@ -119,8 +137,8 @@ export function rejectSponsorOffer(state, offerId) {
 
 // Ogni giornata: pagamenti a rate, bonus per vittoria, scadenza dei contratti a durata.
 export function sponsorsRound(state, club, won) {
-  const sp = sponsorsOf(state);
-  if (!sp.active.length) return state;
+  const sp = pruneOffers(sponsorsOf(state), state.matchday);
+  if (!sp.active.length) return { ...state, sponsors: sp };
   const budget = budgetOf(state, club);
   let cash = budget.cash;
   let history = sp.history;
@@ -161,8 +179,11 @@ export function sponsorIncomePerRound(state) {
 }
 
 // Validazione degli sponsor per il caricamento.
-export function sponsorsProblem(state) {
+// Importi massimi di uno sponsor: nessun contratto o offerta supera la metà del budget annuo del club.
+export function sponsorsProblem(state, club) {
   const sp = state.sponsors;
+  const cap = club ? budgetOf(state, club).annual * 0.5 : Infinity;
+  const money = (v) => v === null || v === undefined || (Number.isInteger(v) && v >= 0 && v <= cap);
   if (sp === undefined) return null;
   if (!sp || typeof sp !== 'object') return 'sponsor non validi';
   if (!Array.isArray(sp.offers) || sp.offers.length > SPONSOR_RULES.maxOffers) return 'offerte di sponsor non valide';
@@ -173,11 +194,13 @@ export function sponsorsProblem(state) {
     if (!KIND_IDS.includes(o.kind)) return 'tipo di sponsor sconosciuto';
     if (typeof o.sponsorName !== 'string' || o.sponsorName.length > 80) return 'nome di sponsor non valido';
     if (!isInt(o.expiresMatchday, 0, 600)) return 'scadenza di sponsor non valida';
+    if (!money(o.amount) || !money(o.total) || !money(o.perRound) || !money(o.perWin)) return 'importo di sponsor fuori dai limiti';
   }
   for (const c of sp.active) {
     if (!c || typeof c !== 'object' || !KIND_IDS.includes(c.kind)) return 'contratto di sponsor non valido';
     if (c.kind === 'obiettivo' && !OBJECTIVES[c.objective]) return 'obiettivo di sponsor sconosciuto';
     if (c.kind !== 'obiettivo' && !isInt(c.roundsLeft, 1, 38)) return 'durata del contratto sponsor non valida';
+    if (!money(c.amount) || !money(c.total) || !money(c.perRound) || !money(c.perWin)) return 'importo del contratto sponsor fuori dai limiti';
   }
   return null;
 }

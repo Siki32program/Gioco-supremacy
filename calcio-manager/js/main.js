@@ -16,6 +16,11 @@ import {
   STYLES, ROLE_LABEL, MAX_BENCH, defaultTactics, tacticsProblem, tacticWarnings, lineupFromTactics,
 } from './engine/tactics.js';
 import { fmtDate, fmtDateTime, ROLE_NAMES, roleOrder, plural } from './ui/format.js';
+
+// Cosa include il numero di forza: reparti, staff e stile di gioco; la formazione è automatica se non è stata salvata.
+const strengthNote = (st) => (st.tactics
+  ? `include staff, stile ${(STYLES[st.tactics.style] || STYLES.equilibrato).label.toLowerCase()}, formazione salvata`
+  : 'include staff, stile equilibrato, XI automatico');
 import {
   autosave, loadAutosave, replaceAutosave, listSlots, saveSlot, loadSlot, deleteSlot,
   exportJson, parseImport, loadBackup, backupState, autosaveStatus,
@@ -202,7 +207,7 @@ function dashboard(note = '') {
   render(el('section', { class: 'card wide' },
     el('h1', { text: club.name }),
     el('p', { text: `Allenatore: ${current.manager.name} · Stagione ${current.season} · Reputazione ${club.reputation}` }),
-    el('p', { class: 'strength', text: `Forza squadra: ${teamStrength(current.squad, current.tactics || defaultTactics(current.squad)) ?? 'n.d.'} · Cassa: ${budgetOf(current, club).cash} mila €` }),
+    el('p', { class: 'strength', text: `Forza squadra: ${teamStrength(current.squad, current.tactics || defaultTactics(current.squad)) ?? 'n.d.'} (${strengthNote(current)}) · Cassa: ${budgetOf(current, club).cash} mila €` }),
     el('p', { class: 'muted', text: `${league.name} (${league.country}) · ${played} partite giocate su ${league.matches.length}` }),
     warnings.length ? el('ul', { class: 'warnings', 'aria-label': 'Avvisi del campionato' }, ...warnings) : null,
     fixtureBox,
@@ -365,7 +370,7 @@ function tacticsScreen() {
     el('p', { class: 'muted', text: 'Scegli 11 titolari e fino a 7 riserve. I cambi durante la partita restano automatici.' }),
     el('label', { class: 'speed' }, 'Stile ', styleSelect),
     countBox, strengthBox, warnBox, error,
-    el('div', { class: 'tactics-scroll' }, table),
+    el('div', { class: 'tactics-scroll', tabindex: '0', role: 'region', 'aria-label': 'Tabella della formazione' }, table),
     el('div', { class: 'stack' },
       saveBtn,
       el('button', { onclick: () => {
@@ -407,7 +412,7 @@ function standingsTable(league, clubId) {
 
 function squadList(players) {
   const sorted = [...players].sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || b.overall - a.overall);
-  return el('ul', { class: 'squad' }, ...sorted.map((p) =>
+  return el('ul', { class: 'squad', tabindex: '0', role: 'region', 'aria-label': 'Elenco della rosa' }, ...sorted.map((p) =>
     el('li', {},
       el('span', { class: 'role' }, ROLE_NAMES[p.role] || p.role),
       ` ${p.name}`,
@@ -759,7 +764,7 @@ function staffScreen(note = '') {
   render(el('section', { class: 'card wide' },
     el('h1', { text: 'Staff e bilancio' }),
     notice, error,
-    el('p', { class: 'strength', text: `Forza squadra: ${strength ?? 'n.d.'} · Cassa: ${money(budget.cash)} · Debito: ${money(budget.debt)}` }),
+    el('p', { class: 'strength', text: `Forza squadra: ${strength ?? 'n.d.'} (${strengthNote(current)}) · Cassa: ${money(budget.cash)} · Debito: ${money(budget.debt)}` }),
     negative ? el('p', { class: 'warn', role: 'alert', text: '⚠ Cassa negativa: assunzioni e rinnovi sono bloccati. Puoi chiedere un prestito.' }) : null,
     el('div', { class: 'split' },
       el('div', {},

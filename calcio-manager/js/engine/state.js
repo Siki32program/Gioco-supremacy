@@ -130,10 +130,15 @@ function structureProblem(value, depth = 0) {
 }
 
 // Motivo per cui uno stato non è valido (in italiano), oppure null se è valido.
+// Campi ammessi al primo livello del salvataggio: tutto il resto è rifiutato, non ignorato.
+const CAREER_KEYS = new Set(['budget', 'clubId', 'createdAt', 'debt', 'history', 'ideas', 'lent', 'lentDone', 'loanBoard', 'loans', 'manager', 'matchday', 'results', 'season', 'seed', 'sponsors', 'squad', 'staff', 'tactics', 'version', 'savedAt']);
+
 export function careerProblem(state) {
   if (!state || typeof state !== 'object' || Array.isArray(state)) return 'il contenuto non è una carriera';
   const structural = structureProblem(state);
   if (structural) return structural;
+  const unknown = Object.keys(state).find((k) => !CAREER_KEYS.has(k));
+  if (unknown) return `campo non riconosciuto nel salvataggio: ${unknown}`;
   if (state.version !== SAVE_VERSION) return `versione ${state.version} non supportata (serve ${SAVE_VERSION})`;
   if (!isInt(state.seed, 0, 0xffffffff)) return 'seme della carriera mancante o non valido';
   const club = findClub(state.clubId);
@@ -188,7 +193,7 @@ export function careerProblem(state) {
   if (staffIssue) return staffIssue;
   const loanIssue = loansProblem(state, club);
   if (loanIssue) return loanIssue;
-  const sponsorIssue = sponsorsProblem(state);
+  const sponsorIssue = sponsorsProblem(state, club);
   if (sponsorIssue) return sponsorIssue;
   return null;
 }
