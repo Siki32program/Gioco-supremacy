@@ -1,14 +1,15 @@
 // Stagione: giornate, risultati e avanzamento della carriera. Funzioni pure.
 // I risultati reali della fonte (openfootball) restano validi; le partite senza risultato
 // vengono simulate con il motore, con un seme fisso per partita (stessa carriera = stessi risultati).
-import { findClub, findLeague, clubsOfLeague } from '../data/clubs.js';
-import { isPlayed } from './standings.js';
+import { findClub, findLeague, clubsOfLeague, LEAGUE_LIST } from '../data/clubs.js';
+import { isPlayed, computeStandings } from './standings.js';
 import { makeRng, hashSeed } from './rng.js';
 import { generateSquad } from './squads.js';
 import { simulateMatch, lineupOf, strengths } from './match.js';
 import { defaultTactics } from './tactics.js';
 import { staffEffects, activeTechBoost, applyRoundFinance, maybeProposeIdea, expireIdeas, teamStrength } from './staff.js';
-import { tickLent, maybeOfferLoan } from './loans.js';
+import { tickLoans, maybeOfferLoan } from './loans.js';
+import { sponsorsRound, sponsorsSeasonEnd, maybeSponsorOffer } from './sponsors.js';
 
 // Il campionato del club dell'utente.
 export function leagueOfClub(clubId) {
@@ -157,14 +158,33 @@ export function commitRound(state, plan) {
   // Bilancio e staff: incasso e stipendi della giornata, idee dello staff, scadenza dei bonus.
   const club = findClub(state.clubId);
   next = applyRoundFinance(next, club);
-  next = tickLent(next, club);
+  next = tickLoans(next, club);
+  const u = plan.userMatch;
+  const won = u ? (u.homeId === club.id ? u.hg > u.ag : u.ag > u.hg) : null;
+  next = sponsorsRound(next, club, won);
+  next = settleSeasonIfDone(next, club);
   next = maybeOfferLoan(next, clubsOfLeague(club.leagueId).filter((c) => c.id !== club.id));
+  next = maybeSponsorOffer(next, club);
   next = expireIdeas(next);
   const last5 = clubResults(next).slice(-5);
   const wins = last5.filter((m) => (m.isHome ? m.hg > m.ag : m.ag > m.hg)).length;
   const strength = teamStrength(next.squad, next.tactics || defaultTactics(next.squad));
   next = maybeProposeIdea(next, club, strength, wins);
   return next;
+}
+
+// Quando tutte le partite del campionato sono giocate: obiettivi degli sponsor pagati o persi, una sola volta.
+function settleSeasonIfDone(state, club) {
+  if (state.sponsors?.settled) return state;
+  const league = findLeague(club.leagueId);
+  const merged = withResults(league, state.results?.[league.id] || {});
+  if (!merged.matches.every(isPlayed)) return state;
+  const rows = computeStandings(merged);
+  const position = rows.findIndex((r) => r.teamId === club.id) + 1;
+  const mine = clubResults(state);
+  const wins = mine.filter((m) => (m.isHome ? m.hg > m.ag : m.ag > m.hg)).length;
+  const tier = LEAGUE_LIST.find((l) => l.id === club.leagueId)?.tier ?? 1;
+  return sponsorsSeasonEnd(state, club, { position, teams: league.teams.length, wins, winTarget: Math.round(mine.length * 0.45), tier });
 }
 
 // Classifica del campionato del club, con i risultati della carriera.

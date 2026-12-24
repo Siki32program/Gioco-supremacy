@@ -4,10 +4,11 @@ import { makeRng } from './rng.js';
 import { generateSquad } from './squads.js';
 import { tacticsProblem } from './tactics.js';
 import { staffProblem, annualBudgetOf, IDEA_KINDS, budgetOf } from './staff.js';
-import { loansProblem } from './loans.js';
+import { loansProblem, BANKS, EXTENSION, BOARD, roundRate } from './loans.js';
+import { initialSponsors, sponsorsProblem } from './sponsors.js';
 
 // Versione 4: staff, bilancio, prestiti, idee. La versione 3 viene migrata (vedi migrateCareer).
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const MAX_SAVE_CHARS = 5_000_000;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -19,7 +20,7 @@ export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
   if (name.length > 40) throw new Error('Il nome dell\'allenatore può avere al massimo 40 caratteri');
   const rng = makeRng(seed >>> 0);
   const annual = annualBudgetOf(club.reputation);
-  return {
+  const base = {
     version: SAVE_VERSION,
     seed: seed >>> 0,
     manager: { name },
@@ -35,20 +36,22 @@ export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
     loans: [],
     lent: [],
     lentDone: [],
-    loanOffers: [],
+    loanBoard: { myRequest: null, clubRequests: [] },
     ideas: { pending: [], seasonCount: {}, boosts: [], talentDone: [] },
     createdAt: new Date().toISOString(),
   };
+  return { ...base, sponsors: initialSponsors(base, club) };
 }
 
 // Porta una carriera salvata alla versione corrente, passo per passo.
 // v3 → v4: bilancio, staff e idee con valori predefiniti.
-// v4 → v5: il debito diventa un prestito a tasso 6% presso una banca di fantasia (Monte Ferrante).
+// v4 → v5: il debito diventa un prestito a tasso 6% presso una banca (Monte Ferrante).
+// v5 → v6: prestiti con prestatore e scadenza, lista dei prestiti, sponsor.
 export function migrateCareer(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
   let state = raw;
+  const club = findClub(raw.clubId);
   if (state.version === 3) {
-    const club = findClub(raw.clubId);
     if (!club) return raw;
     const annual = annualBudgetOf(club.reputation);
     state = {
@@ -64,12 +67,39 @@ export function migrateCareer(raw) {
     const debt = Number.isInteger(state.debt) ? state.debt : 0;
     state = {
       ...state,
-      version: SAVE_VERSION,
+      version: 5,
       loans: debt > 0 ? [{ id: 'prestito-migrato', bankId: 'ferrante', principal: debt, rate: 0.06, takenMatchday: state.matchday ?? 0 }] : [],
       lent: [],
       lentDone: [],
       loanOffers: [],
     };
+  }
+  if (state.version === 5) {
+    if (!club) return raw;
+    const bankName = (id) => BANKS.find((b) => b.id === id)?.name ?? 'Banca';
+    const loans = (state.loans || []).map((l) => ({
+      id: l.id,
+      lenderKind: 'banca',
+      lenderId: l.bankId,
+      lenderName: bankName(l.bankId),
+      principal: l.principal,
+      rate: l.rate,
+      takenMatchday: l.takenMatchday ?? 0,
+      dueMatchday: (state.matchday ?? 0) + EXTENSION.rounds,
+      extended: false,
+    }));
+    const clubRequests = (state.loanOffers || []).map((o) => ({
+      id: o.id,
+      borrowerName: o.borrowerName,
+      amount: o.amount,
+      rate: o.rate,
+      maxRate: roundRate(o.rate + BOARD.cushion),
+      rounds: o.rounds,
+      defaultChance: o.defaultChance,
+      expiresMatchday: o.expiresMatchday,
+    }));
+    const { loanOffers, ...rest } = state;
+    state = { ...rest, version: 6, loans, loanBoard: { myRequest: null, clubRequests }, sponsors: initialSponsors({ ...rest, seed: rest.seed }, club) };
   }
   return state;
 }
@@ -158,6 +188,8 @@ export function careerProblem(state) {
   if (staffIssue) return staffIssue;
   const loanIssue = loansProblem(state, club);
   if (loanIssue) return loanIssue;
+  const sponsorIssue = sponsorsProblem(state);
+  if (sponsorIssue) return sponsorIssue;
   return null;
 }
 
