@@ -1,32 +1,51 @@
 # Calcio Manager
 
-Gestionale di calcio in italiano, nel browser, per uso personale. Nessun account, nessun server esterno.
+Gestionale di calcio in italiano, nel browser, per uso personale e locale. Nessun account, nessun server esterno, nessun audio.
 
 ## Avvio
 
-- **Modo semplice**: apri `index.html` nel browser.
-- **Server locale**: `npm start` oppure `python3 -m http.server 8080` dentro questa cartella, poi apri `http://localhost:8080`.
+- **Doppio clic su `index.html`**: il file è unico (CSS e JavaScript incorporati) e funziona anche senza server.
+- Se il browser blocca l'archiviazione dei file locali, il menu lo segnala: i salvataggi valgono solo per la scheda aperta.
+- Server locale, se preferito: `npm start` poi `http://localhost:8080`.
 
-## Test
+## Sviluppo
 
 ```bash
-npm test                    # logica di gioco
-npm i --no-save jsdom && node tests/ui_smoke.mjs   # flusso dell'interfaccia (opzionale)
+npm install            # solo esbuild, per generare index.html
+npm run build          # rigenera index.html da src/shell.html, css/style.css e js/
+npm test                # rigenera index.html e poi esegue i test di logica
+npm i --no-save jsdom@24 && node tests/ui_smoke.mjs   # flusso dell'interfaccia (opzionale)
 ```
+
+Modifica sempre i sorgenti in `js/` e `css/`, poi `npm run build`: `index.html` è un file generato.
 
 Specifica completa: [PROGETTO.md](PROGETTO.md).
 
 ## Dati
 
-I campionati e i calendari sono in `js/data/leagues.js`, generato dai file Football.TXT di openfootball (CC0).
-Per rigenerarlo scarica gli archivi (`https://codeload.github.com/openfootball/<repo>/zip/refs/heads/master`) per `italy`, `england`, `espana`, `deutschland` ed `europe`, estraili in una cartella e lancia:
+- **Campionati e calendari**: `js/data/leagues.js`, generato dai file Football.TXT di openfootball (CC0). Stagione 2026-27, 13 campionati, 3.974 partite. Per rigenerarlo scarica gli archivi (`https://codeload.github.com/openfootball/<repo>/zip/refs/heads/master`) per `italy`, `england`, `espana`, `deutschland` ed `europe`, estraili in una cartella e lancia `node tools/build-data.mjs --src /percorso/cartella`.
+- **Reputazioni**: `js/data/reputations.js`, generato da `node tools/build-reputations.mjs --src /percorso/cartella` dalla classifica 2025-26 (punti per partita, convertiti in 35-85). Le squadre senza dato usano un valore di base (44) e sono indicate come "stima". Le correzioni a mano vanno in `js/data/reputation-overrides.js`.
+- **Avviso sulla fonte**: openfootball ha una segnalazione aperta sulla provenienza dei dati Premier 2025/26, [openfootball/help#81](https://github.com/openfootball/help/issues/81). Il gioco la riporta nei campionati inglesi.
 
-```bash
-node tools/build-data.mjs --src /percorso/cartella
-```
+## Limiti noti
+
+- **Serie C**: non inclusa. Il repository openfootball `italy` non ha file della Serie C per la stagione in corso.
+- **Playoff e playout**: Scozia, Svizzera, Grecia e Repubblica Ceca non hanno le fasi finali nei dati: la stagione finisce con la regular season, e il gioco lo segnala.
+- **Partite rinviate**: si giocano nella prima giornata utile, senza risultato reale, e il campionato le segnala.
+- **Coppe europee e Coppa Italia**: non ancora nel gioco.
+- **Rose**: generate con nomi di fantasia, anche per i club stranieri reali.
 
 ## Stato
 
 - **Fase 1**: menu, scelta del club, nome dell'allenatore, salvataggio automatico, slot manuali, esportazione e importazione JSON.
-- **Fase 2**: 13 campionati con calendari e risultati reali (stagione 2026-27), classifiche calcolate dai risultati, rose generate con nomi di fantasia.
-- **Fase 3**: partite minuto per minuto in tempo reale, stagione simulata per le partite senza risultato, cronologia dei risultati del club.
+- **Fase 2**: 13 campionati con calendari e risultati reali, classifiche calcolate dai risultati, rose generate.
+- **Fase 3**: partita minuto per minuto con un tick per ogni minuto (ritmo lento, normale, veloce, o salto alla fine), statistiche live, pagelle, marcatori, formazioni, stagione simulata per le partite senza risultato, cronologia completa dei risultati del club.
+- **Stabilizzazione 3.1** (dal playtest):
+  - avvio con file singolo, senza server;
+  - reputazioni derivate dalla classifica 2025-26, nessun valore casuale per hash;
+  - possesso in percentuale che somma a 100;
+  - pagelle e statistiche durante e dopo la partita;
+  - espulsi, infortunati e cambi coerenti: chi esce o è espulso non gioca più, il secondo giallo espelle, le forze si ricalcolano;
+  - casa e trasferta corrette, date e giornate in italiano, nessun `[object PointerEvent]`;
+  - salvataggi con metadati (allenatore, club, stagione, giornata, data), conferma prima di sovrascrivere, caricare o importare, eliminazione degli slot, backup dell'ultimo stato valido;
+  - import che rifiuta file troncati o con valori fuori scala, senza toccare il salvataggio automatico.

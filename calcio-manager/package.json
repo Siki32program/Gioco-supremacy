@@ -5,7 +5,11 @@
   "type": "module",
   "description": "Calcio Manager: gestionale di calcio in italiano, per uso personale, gira nel browser.",
   "scripts": {
+    "build": "node tools/build-single.mjs",
     "start": "python3 -m http.server 8080",
-    "test": "node tests/run.js"
+    "test": "node tools/build-single.mjs && node tests/run.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
   }
 }

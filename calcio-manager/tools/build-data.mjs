@@ -18,19 +18,19 @@ const SEASON = '2026-27';
 // Campionati disponibili nei dataset per la stagione in corso.
 // Serie B e Serie C non sono ancora pubblicate per 2026-27 nel repo italy: vedi PROGETTO.md.
 const SOURCES = [
-  { id: 'it-1', file: 'italy-master/2026-27/1-seriea.txt', country: 'Italia', tier: 1 },
-  { id: 'en-1', file: 'england-master/2026-27/1-premierleague.txt', country: 'Inghilterra', tier: 1 },
-  { id: 'en-2', file: 'england-master/2026-27/2-championship.txt', country: 'Inghilterra', tier: 2 },
-  { id: 'es-1', file: 'espana-master/2026-27/1-liga.txt', country: 'Spagna', tier: 1 },
-  { id: 'de-1', file: 'deutschland-master/2026-27/1-bundesliga.txt', country: 'Germania', tier: 1 },
-  { id: 'fr-1', file: 'europe-master/france/2026-27_fr1.txt', country: 'Francia', tier: 1 },
-  { id: 'nl-1', file: 'europe-master/netherlands/2026-27_nl1.txt', country: 'Paesi Bassi', tier: 1 },
-  { id: 'pt-1', file: 'europe-master/portugal/2026-27_pt1.txt', country: 'Portogallo', tier: 1 },
-  { id: 'tr-1', file: 'europe-master/turkey/2026-27_tr1.txt', country: 'Turchia', tier: 1 },
-  { id: 'sco-1', file: 'europe-master/scotland/2026-27_sco1.txt', country: 'Scozia', tier: 1 },
-  { id: 'ch-1', file: 'europe-master/switzerland/2026-27_ch1.txt', country: 'Svizzera', tier: 1 },
-  { id: 'gr-1', file: 'europe-master/greece/2026-27_gr1.txt', country: 'Grecia', tier: 1 },
-  { id: 'cz-1', file: 'europe-master/czech-republic/2026-27_cz1.txt', country: 'Repubblica Ceca', tier: 1 },
+  { id: 'it-1', name: 'Serie A', file: 'italy-master/2026-27/1-seriea.txt', country: 'Italia', tier: 1 },
+  { id: 'en-1', name: 'Premier League', file: 'england-master/2026-27/1-premierleague.txt', country: 'Inghilterra', tier: 1 },
+  { id: 'en-2', name: 'Championship', file: 'england-master/2026-27/2-championship.txt', country: 'Inghilterra', tier: 2 },
+  { id: 'es-1', name: 'La Liga', file: 'espana-master/2026-27/1-liga.txt', country: 'Spagna', tier: 1 },
+  { id: 'de-1', name: 'Bundesliga', file: 'deutschland-master/2026-27/1-bundesliga.txt', country: 'Germania', tier: 1 },
+  { id: 'fr-1', name: 'Ligue 1', file: 'europe-master/france/2026-27_fr1.txt', country: 'Francia', tier: 1 },
+  { id: 'nl-1', name: 'Eredivisie', file: 'europe-master/netherlands/2026-27_nl1.txt', country: 'Paesi Bassi', tier: 1 },
+  { id: 'pt-1', name: 'Primeira Liga', file: 'europe-master/portugal/2026-27_pt1.txt', country: 'Portogallo', tier: 1 },
+  { id: 'tr-1', name: 'Süper Lig', file: 'europe-master/turkey/2026-27_tr1.txt', country: 'Turchia', tier: 1 },
+  { id: 'sco-1', name: 'Premiership scozzese', file: 'europe-master/scotland/2026-27_sco1.txt', country: 'Scozia', tier: 1 },
+  { id: 'ch-1', name: 'Super League svizzera', file: 'europe-master/switzerland/2026-27_ch1.txt', country: 'Svizzera', tier: 1 },
+  { id: 'gr-1', name: 'Super League greca', file: 'europe-master/greece/2026-27_gr1.txt', country: 'Grecia', tier: 1 },
+  { id: 'cz-1', name: 'Prima Lega ceca', file: 'europe-master/czech-republic/2026-27_cz1.txt', country: 'Repubblica Ceca', tier: 1 },
 ];
 
 export function slug(name) {
@@ -42,9 +42,38 @@ export function slug(name) {
     .replace(/^-|-$/g, '');
 }
 
+// Etichette delle giornate in italiano: "Matchday 6" -> "Giornata 6", "1st Phase - 8" -> "Fase 1 · Giornata 8".
+export function italianRound(label) {
+  const n = label.match(/(\d+)\s*$/);
+  const phase = label.match(/^(\d)(?:st|nd|rd|th) Phase/);
+  if (phase && n) return `Fase ${phase[1]} · Giornata ${n[1]}`;
+  if (n && /^(Matchday|Regular Season)/.test(label)) return `Giornata ${n[1]}`;
+  if (/^Regular Season$/.test(label)) return 'Stagione regolare';
+  return label;
+}
+
+// Campionati in cui i playoff o playout ufficiali non sono nei dati openfootball.
+const PHASE_MISSING = new Set(['sco-1', 'ch-1', 'gr-1', 'cz-1']);
+
+// Avvisi mostrati nel gioco accanto al campionato.
+export function leagueNotes(meta, parsed) {
+  const notes = [];
+  const postponed = parsed.matches.filter((m) => m.status && /rinvi|postpon/i.test(m.status)).length;
+  if (postponed) {
+    notes.push(`${postponed} ${postponed === 1 ? 'partita rinviata' : 'partite rinviate'} nei dati: si giocano nella prima giornata utile, senza risultato reale.`);
+  }
+  if (PHASE_MISSING.has(meta.id)) {
+    notes.push('Playoff e playout ufficiali non sono nei dati: la stagione finisce con la regular season.');
+  }
+  if (meta.id === 'en-1' || meta.id === 'en-2') {
+    notes.push('Fonte dei dati: openfootball (CC0). Segnalazione aperta sulla provenienza dei dati Premier 2025/26: openfootball/help#81.');
+  }
+  return notes;
+}
+
 export function buildLeague(src, text, meta) {
   const parsed = parseFootballTxt(text, { defaultSeason: Number(SEASON.slice(0, 4)) });
-  const { name } = splitLeagueName(parsed.name);
+  const name = meta.name;
   const teamNames = [...new Set(parsed.matches.flatMap((m) => [m.home, m.away]))].sort((a, b) => a.localeCompare(b, 'it'));
   const index = new Map(teamNames.map((t, i) => [t, i]));
   const teams = teamNames.map((t) => ({ id: slug(t), name: t }));
@@ -63,9 +92,11 @@ export function buildLeague(src, text, meta) {
     name,
     country: meta.country,
     tier: meta.tier,
+    sourceName: splitLeagueName(parsed.name).name,
+    notes: leagueNotes(meta, parsed),
     season: SEASON,
     source: 'openfootball (CC0)',
-    rounds: parsed.rounds,
+    rounds: parsed.rounds.map(italianRound),
     teams,
     matches,
   };
