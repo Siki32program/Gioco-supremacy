@@ -1,59 +1,140 @@
-// Test di fumo dell'interfaccia (opzionale): percorre il flusso principale in un DOM simulato.
-// Richiede jsdom, che NON è una dipendenza del gioco:  npm i --no-save jsdom  poi  node tests/ui_smoke.mjs
+// Test di interfaccia: carica index.html (file singolo) in jsdom e percorre il flusso da utente.
+// Richiede jsdom, che non è una dipendenza del gioco: npm i --no-save jsdom@24 && node tests/ui_smoke.mjs
+import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 let JSDOM;
 try {
   ({ JSDOM } = await import('jsdom'));
 } catch {
-  console.log('jsdom non installato: test di interfaccia saltato (npm i --no-save jsdom).');
+  console.log('jsdom non installato: test di interfaccia saltato (npm i --no-save jsdom@24).');
   process.exit(0);
 }
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dom = new JSDOM('<!doctype html><main id="app"></main>', { url: 'http://localhost/', pretendToBeVisual: true });
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.localStorage = dom.window.localStorage;
-globalThis.Blob = dom.window.Blob;
-URL.createObjectURL = () => 'blob:test';
-const app = document.getElementById('app');
-const btn = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(text));
-const click = (text) => {
-  const b = btn(text);
-  if (!b) throw new Error(`Pulsante non trovato: ${text}`);
+const file = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html');
+const html = fs.readFileSync(file, 'utf8');
+const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://localhost/index.html', pretendToBeVisual: true });
+const { window } = dom;
+const { document } = window;
+window.confirm = () => true; // risposte "sì" alle conferme (il rifiuto è verificato nel test)
+window.HTMLElement.prototype.scrollIntoView = function () {};
+window.HTMLElement.prototype.scrollTo = function () {};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const txt = () => document.getElementById('app').textContent;
+const btn = (label) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(label) && !b.disabled && !b.hidden);
+const click = async (label, wait = 20) => {
+  const b = btn(label);
+  if (!b) throw new Error(`Bottone non trovato: "${label}" — testo: ${txt().slice(0, 300)}`);
   b.click();
+  await sleep(wait);
 };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let n = 0;
-const check = (cond, msg) => {
-  if (!cond) throw new Error(`FALLITO: ${msg}`);
-  n += 1;
-  console.log('  ok', msg);
-};
+const log = (...a) => console.log(...a);
+const fails = [];
+const check = (cond, msg) => { if (cond) log('  ok ', msg); else { fails.push(msg); log('  FAIL', msg); } };
 
-await import(pathToFileURL(path.join(root, 'js', 'main.js')).href);
-check(app.textContent.includes('Calcio Manager'), 'schermata iniziale');
-click('Nuova carriera');
-click('Italian Serie A');
-click('Torino FC');
-document.querySelector('input[type=text]').value = 'Mister Test';
+await sleep(50);
+log('Menu');
+check(txt().includes('Calcio Manager') && btn('Nuova carriera'), 'menu visibile con doppio clic (file singolo)');
+check(!document.querySelector('script[src]') && !document.querySelector('script[type="module"]'), 'nessuno script esterno o modulo');
+
+log('Nuova carriera: campionato, club, nome');
+await click('Nuova carriera');
+await click('Serie A');
+await click('Juventus');
+const input = document.querySelector('input[type=text]');
+input.value = 'Mister Test';
 document.querySelector('form').dispatchEvent(new window.Event('submit', { cancelable: true, bubbles: true }));
-check(document.querySelector('h1')?.textContent === 'Torino FC', 'cruscotto del Torino');
-check(document.querySelectorAll('.table tbody tr').length === 20, 'classifica con 20 squadre');
-click('Gioca giornata');
-click('Salta alla fine');
-check(app.querySelector('.log')?.children.length > 5, 'cronaca completa');
-click('Continua');
-check(app.querySelectorAll('.results li').length === 1, 'risultato in cronologia');
-click('Gioca giornata');
-const sel = document.querySelector('select');
-sel.value = 'veloce';
-sel.dispatchEvent(new window.Event('change'));
-await wait(600);
-click('Esci e salva');
-const saved = JSON.parse(localStorage.getItem('calcio-manager:auto'));
-check(saved.history.length === 2, 'uscita dalla partita salva il risultato');
-console.log(`\nInterfaccia: ${n} controlli superati.`);
-process.exit(0);
+await sleep(30);
+check(txt().includes('Juventus') && txt().includes('Mister Test'), 'cruscotto con club e allenatore');
+check(!txt().includes('[object PointerEvent]') && !txt().includes('undefined'), 'nessun [object PointerEvent] / undefined nel cruscotto');
+check(/Giornata 0/.test(txt()) === false, 'nessun "Giornata 0"');
+check(/Matchday|Italian|English|Regular Season/.test(txt()) === false, 'nessuna etichetta inglese nel cruscotto');
+const nextText = document.querySelector('.fixture') ? document.querySelector('.fixture').textContent : '';
+log('   prossima:', nextText.slice(0, 160));
+
+log('Partita live');
+await click('Gioca giornata', 30);
+const app1 = txt();
+check(btn('Avvia') && app1.includes('Cronaca') && app1.includes('Statistiche'), 'vista partita con "Avvia", cronaca e statistiche');
+await click('Avvia', 1200);
+const clockA = document.querySelector('.clock') && document.querySelector('.clock').textContent;
+await sleep(1600);
+const clockB = document.querySelector('.clock').textContent;
+check(clockA !== clockB, `il clock avanza nel tempo (${clockA} -> ${clockB})`);
+check(btn('Pausa') !== undefined, 'il pulsante diventa Pausa durante la partita');
+await click('Pausa', 30);
+check(btn('Riprendi') !== undefined, 'il pulsante diventa Riprendi in pausa');
+await click('Riprendi', 30);
+await click('Salta alla fine', 50);
+const endTxt = txt();
+check(endTxt.includes('Partita terminata') || endTxt.includes('Riepilogo'), 'salto alla fine mostra il riepilogo');
+check(endTxt.includes('Pagelle'), 'pagelle mostrate a fine partita');
+check(endTxt.includes('Possesso') && /\d+%/.test(endTxt), 'possesso in percentuale');
+const poss = [...document.querySelectorAll('table.compare tbody tr')].find((r) => r.textContent.includes('Possesso'));
+if (poss) {
+  const nums = poss.querySelectorAll('td');
+  const sum = parseInt(nums[0].textContent, 10) + parseInt(nums[1].textContent, 10);
+  check(sum === 100, `possesso sommato = 100 (${nums[0].textContent} + ${nums[1].textContent})`);
+}
+check(!endTxt.includes('[object PointerEvent]'), 'nessun [object PointerEvent] nel riepilogo');
+check(!/1 minuti/.test(endTxt), 'niente "1 minuti"');
+check(btn('Torna alla carriera') !== undefined, 'pulsante di ritorno disponibile');
+await click('Torna alla carriera', 40);
+const dash = txt();
+check(dash.includes('Risultati') && !dash.includes('[object PointerEvent]'), 'dopo la partita: risultati aggiornati, nessun PointerEvent');
+check(document.querySelectorAll('.results li').length >= 1, 'almeno un risultato in lista');
+
+log('Salvataggi: salva, carica, elimina, backup');
+await click('Salvataggi', 30);
+check(txt().includes('Slot 1') && btn('Salva qui'), 'schermata salvataggi con slot');
+await click('Salva qui', 30);
+check(txt().includes('Mister Test') && btn('Carica') && btn('Elimina'), 'slot salvato con metadati (allenatore, club, giornata)');
+await click('Torna alla carriera', 30);
+// Sovrascrittura richiede conferma: simuliamo "no" per verificare che non cambi nulla.
+const savedBefore = window.localStorage.getItem('calcio-manager:slot:1');
+window.confirm = () => false;
+await click('Salvataggi', 30);
+await click('Sovrascrivi', 30);
+check(window.localStorage.getItem('calcio-manager:slot:1') === savedBefore, 'annullando la conferma lo slot resta invariato');
+window.confirm = () => true;
+await click('Sovrascrivi', 30);
+check(window.localStorage.getItem('calcio-manager:slot:1') !== null, 'con conferma lo slot viene sovrascritto');
+check(window.localStorage.getItem('calcio-manager:backup') !== null, 'al sovrascrivere resta un backup');
+await click('Torna alla carriera', 30);
+await click('Menu principale', 30);
+log('Menu: Continua, Carica da slot, elimina');
+check(btn('Continua') !== undefined, 'il menu offre "Continua"');
+await click('Salvataggi e importazione', 30);
+check(btn('Carica') !== undefined && !btn('Carica').disabled, 'il pulsante Carica è attivo per lo slot pieno');
+await click('Carica', 40);
+check(txt().includes('Mister Test'), 'caricamento dallo slot apre la carriera');
+await click('Menu principale', 30);
+await click('Salvataggi e importazione', 30);
+window.confirm = () => true;
+await click('Elimina', 30);
+check(window.localStorage.getItem('calcio-manager:slot:1') === null, 'eliminazione dello slot');
+
+log('Import: file troncato non sostituisce l\'autosave');
+const autoBefore = window.localStorage.getItem('calcio-manager:auto');
+const fileInput = document.querySelector('input[type=file]');
+const bad = new window.File(['{"version":3,"seed":'], 'bad.json', { type: 'application/json' });
+Object.defineProperty(fileInput, 'files', { value: [bad], configurable: true });
+fileInput.dispatchEvent(new window.Event('change'));
+await sleep(300);
+log('   testo import:', txt().slice(-260));
+check(txt().includes('troncato'), 'messaggio di file troncato in italiano');
+check(window.localStorage.getItem('calcio-manager:auto') === autoBefore, 'autosave invariato dopo import errato');
+
+log('Scelta club: avvisi campionati');
+await click('Torna alla carriera', 20);
+await click('Menu principale', 20);
+await click('Nuova carriera', 20);
+await click('Premiership scozzese');
+check(txt().includes('Playoff') && txt().includes('⚠'), 'avviso sui playoff mancanti');
+await click('Altri campionati', 20);
+await click('Primeira Liga', 20);
+check(txt().includes('rinviat'), 'avviso sulle partite rinviate');
+
+log('');
+log(fails.length ? `FALLITI: ${fails.length}` : 'Tutti i controlli di interfaccia superati.');
+process.exit(fails.length ? 1 : 0);

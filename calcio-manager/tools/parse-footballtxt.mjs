@@ -6,7 +6,8 @@
 
 const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 
-const DATE_FULL = /^\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+([A-Z][a-z]{2})\s+(\d{1,2})(?:\s+(\d{4}))?\s*$/;
+// Accetta anche l'orario e il luogo dopo la data ("Sat Aug 23 16:30 UTC+0 @ Stadio"), usati nei file 2025-26 completi.
+const DATE_FULL = /^\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+([A-Z][a-z]{2})\s+(\d{1,2})(?:\s+(\d{4}))?(?:\s+\d{1,2}:\d{2}.*)?\s*$/;
 const MATCH_A = /^\s*(?:\d{1,2}:\d{2}\s+)?(.+?)\s+v\s+(.+?)(?:\s+(\d+)-(\d+)(?:\s*\((\d+)-(\d+)\))?)?\s*$/;
 const MATCH_B = /^\s*(?:\d{1,2}:\d{2}\s+)?(.+?)\s+(\d+)-(\d+)(?:\s*\((\d+)-(\d+)\))?\s+(.+?)\s*$/;
 

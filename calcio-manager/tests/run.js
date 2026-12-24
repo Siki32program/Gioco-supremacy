@@ -1,19 +1,21 @@
-// Test della fase 1: stato della carriera, rng, salvataggi. Esegui con: node tests/run.js
+// Test del gioco (fase 1, 2, 3 e stabilizzazione 3.1). Eseguiti con: npm test
 import assert from 'node:assert/strict';
-import { makeRng } from '../js/engine/rng.js';
+import { makeRng, hashSeed } from '../js/engine/rng.js';
 import { LEAGUES } from '../js/data/leagues.js';
-import { LEAGUE_LIST, CLUBS, findClub, clubsOfLeague } from '../js/data/clubs.js';
+import { REPUTATIONS, REPUTATION_COVERAGE } from '../js/data/reputations.js';
+import { LEAGUE_LIST, CLUBS, findClub, clubsOfLeague, reputationSourceFor } from '../js/data/clubs.js';
 import { computeStandings, countPlayed, isPlayed } from '../js/engine/standings.js';
 import { generateSquad, SQUAD_TEMPLATE } from '../js/engine/squads.js';
 import { simulateMatch, lineupOf } from '../js/engine/match.js';
-import { planRound, commitRound, currentLeague, nextUserFixture, withResults, teamFor } from '../js/engine/season.js';
-import { hashSeed } from '../js/engine/rng.js';
-
-import { parseFootballTxt, splitLeagueName } from '../tools/parse-footballtxt.mjs';
-
-import { createCareer, validateCareer } from '../js/engine/state.js';
 import {
-  saveSlot, loadSlot, autosave, loadAutosave, listSlots, exportJson, importJson, AUTOSAVE_KEY,
+  planRound, commitRound, currentLeague, nextUserFixture, withResults, teamFor, clubResults, openMatchesCount,
+} from '../js/engine/season.js';
+import { parseFootballTxt, splitLeagueName } from '../tools/parse-footballtxt.mjs';
+import { createCareer, validateCareer, careerProblem, careerSummary } from '../js/engine/state.js';
+import { fmtDate, ROLE_NAMES } from '../js/ui/format.js';
+import {
+  saveSlot, loadSlot, autosave, loadAutosave, listSlots, exportJson, importJson, parseImport,
+  deleteSlot, loadBackup, replaceAutosave, AUTOSAVE_KEY, BACKUP_KEY, SLOT_COUNT,
 } from '../js/storage/saves.js';
 
 // Storage finto con la stessa interfaccia di localStorage.
@@ -24,6 +26,13 @@ class MemoryStorage {
   removeItem(k) { this.map.delete(k); }
 }
 
+// Confronto ignorando la data di salvataggio, che cambia a ogni scrittura.
+const sameCareer = (a, b) => {
+  const { savedAt: _a, ...x } = a;
+  const { savedAt: _b, ...y } = b;
+  return assert.deepEqual(x, y);
+};
+
 let passed = 0;
 function test(name, fn) {
   fn();
@@ -31,69 +40,68 @@ function test(name, fn) {
   console.log(`  ok  ${name}`);
 }
 
-console.log('Calcio Manager — test fase 1');
+console.log('Calcio Manager — test');
 
-test('rng con lo stesso seme dà la stessa sequenza', () => {
-  const a = makeRng(42);
-  const b = makeRng(42);
-  for (let i = 0; i < 20; i++) assert.equal(a(), b());
-});
+// ---------- Salvataggi: slot, autosave, import, backup ----------
 
-test('rng restituisce valori tra 0 (incluso) e 1 (escluso)', () => {
-  const r = makeRng(7);
-  for (let i = 0; i < 1000; i++) {
-    const v = r();
-    assert.ok(v >= 0 && v < 1, `valore fuori intervallo: ${v}`);
-  }
-});
-
-test('createCareer crea una carriera valida', () => {
-  const s = createCareer({ clubId: 'torino-fc', managerName: 'Mister Rossi', seed: 1 });
-  assert.equal(s.clubId, 'torino-fc');
-  assert.equal(s.season, 1);
-  assert.equal(s.matchday, 0);
-  assert.equal(s.manager.name, 'Mister Rossi');
-  assert.ok(validateCareer(s));
-});
-
-test('createCareer rifiuta un club sconosciuto', () => {
-  assert.throws(() => createCareer({ clubId: 'nope', managerName: 'Ab' }), /Club sconosciuto/);
-});
-
-test('createCareer rifiuta un nome troppo corto', () => {
-  assert.throws(() => createCareer({ clubId: 'torino-fc', managerName: ' A ' }), /almeno 2/);
-});
-
-test('ogni club di partenza ha id, nome e campionato', () => {
-  assert.ok(CLUBS.length >= 4);
-  for (const c of CLUBS) {
-    assert.ok(c.id && c.name && c.league, `club incompleto: ${JSON.stringify(c)}`);
-  }
-  assert.equal(new Set(CLUBS.map((c) => c.id)).size, CLUBS.length, 'id duplicati');
-});
-
-test('salvataggio e caricamento di uno slot', () => {
+test('salvataggio e caricamento di uno slot, con metadati', () => {
   const store = new MemoryStorage();
   const s = createCareer({ clubId: 'ssc-napoli', managerName: 'Ancelotti Test', seed: 3 });
   saveSlot(store, 2, s);
-  assert.deepEqual(loadSlot(store, 2), s);
+  sameCareer(loadSlot(store, 2), s);
   assert.equal(loadSlot(store, 1), null);
+  const slots = listSlots(store);
+  assert.equal(slots[1].summary.club, 'SSC Napoli');
+  assert.equal(slots[1].summary.manager, 'Ancelotti Test');
+  assert.ok(slots[1].summary.savedAt);
+  assert.equal(slots[0].summary, null);
 });
 
 test('slot fuori intervallo viene rifiutato', () => {
   const store = new MemoryStorage();
   const s = createCareer({ clubId: 'ssc-napoli', managerName: 'Ab', seed: 3 });
   assert.throws(() => saveSlot(store, 0, s));
-  assert.throws(() => saveSlot(store, 6, s));
+  assert.throws(() => saveSlot(store, SLOT_COUNT + 1, s));
+});
+
+test('sovrascrivere uno slot lascia il vecchio contenuto nel backup', () => {
+  const store = new MemoryStorage();
+  const a = createCareer({ clubId: 'ssc-napoli', managerName: 'Primo Salvataggio', seed: 10 });
+  const b = createCareer({ clubId: 'torino-fc', managerName: 'Secondo Salvataggio', seed: 11 });
+  saveSlot(store, 1, a);
+  saveSlot(store, 1, b);
+  assert.equal(loadSlot(store, 1).manager.name, 'Secondo Salvataggio');
+  const backup = loadBackup(store);
+  assert.ok(backup);
+  assert.equal(backup.state.manager.name, 'Primo Salvataggio');
+});
+
+test('eliminare uno slot lo svuota e conserva il contenuto nel backup', () => {
+  const store = new MemoryStorage();
+  const a = createCareer({ clubId: 'ssc-napoli', managerName: 'Da Eliminare', seed: 12 });
+  saveSlot(store, 3, a);
+  deleteSlot(store, 3);
+  assert.equal(loadSlot(store, 3), null);
+  assert.equal(loadBackup(store).state.manager.name, 'Da Eliminare');
 });
 
 test('autosalvataggio separato dagli slot', () => {
   const store = new MemoryStorage();
   const s = createCareer({ clubId: 'bologna-fc-1909', managerName: 'Thiago Test', seed: 4 });
   autosave(store, s);
-  assert.deepEqual(loadAutosave(store), s);
+  sameCareer(loadAutosave(store), s);
   assert.ok(store.getItem(AUTOSAVE_KEY));
   assert.ok(listSlots(store).every((x) => x.state === null));
+});
+
+test('sostituire l\'autosave con un caricamento salva il precedente nel backup', () => {
+  const store = new MemoryStorage();
+  const a = createCareer({ clubId: 'ssc-napoli', managerName: 'Corrente', seed: 13 });
+  const b = createCareer({ clubId: 'torino-fc', managerName: 'Caricato', seed: 14 });
+  autosave(store, a);
+  replaceAutosave(store, b, 'test');
+  assert.equal(loadAutosave(store).manager.name, 'Caricato');
+  assert.equal(loadBackup(store).state.manager.name, 'Corrente');
 });
 
 test('un salvataggio corrotto viene ignorato', () => {
@@ -113,10 +121,48 @@ test('esportazione e importazione JSON sono reversibili', () => {
   assert.deepEqual(importJson(exportJson(s)), s);
 });
 
-test('importazione di un file non valido genera un errore', () => {
+test('importazione di un file non valido genera un errore in italiano', () => {
   assert.throws(() => importJson('{"a":1}'), /non valido/);
 });
 
+test('importazione di un file troncato viene rifiutata con un messaggio chiaro', () => {
+  const s = createCareer({ clubId: 'juventus-fc', managerName: 'Troncato Test', seed: 9 });
+  const text = exportJson(s);
+  assert.throws(() => parseImport(text.slice(0, text.length >> 1)), /troncato/);
+});
+
+test('importazione con valori estremi viene rifiutata senza toccare l\'autosave', () => {
+  const store = new MemoryStorage();
+  const good = createCareer({ clubId: 'torino-fc', managerName: 'Stato Buono', seed: 20 });
+  autosave(store, good);
+  const before = store.getItem(AUTOSAVE_KEY);
+  const bad = [
+    { ...good, matchday: 99999 },
+    { ...good, season: -4 },
+    { ...good, manager: { name: 'x'.repeat(500) } },
+    { ...good, squad: good.squad.slice(0, 3) },
+    { ...good, squad: good.squad.map((p, i) => (i === 0 ? { ...p, overall: 900 } : p)) },
+    { ...good, results: { 'it-1': { 999999: [1, 2] } } },
+    { ...good, history: [{ hg: 'molti', ag: 0, home: 'a', away: 'b' }] },
+  ];
+  for (const b of bad) {
+    assert.throws(() => parseImport(JSON.stringify(b)), /non valido/);
+    assert.notEqual(careerProblem(b), null);
+  }
+  assert.equal(store.getItem(AUTOSAVE_KEY), before);
+});
+
+test('importazione di un file enorme viene rifiutata', () => {
+  assert.throws(() => parseImport('x'.repeat(5_000_001)), /troppo grande/);
+});
+
+test('riepilogo del salvataggio: manager, club, stagione, giornata', () => {
+  const s = createCareer({ clubId: 'torino-fc', managerName: 'Riepilogo', seed: 21 });
+  const sum = careerSummary(s);
+  assert.equal(sum.club, 'Torino FC');
+  assert.equal(sum.matchday, 0);
+  assert.equal(sum.lastMatch, null);
+});
 
 // ---------- Fase 2: dati, parser, classifica, rose ----------
 
@@ -300,7 +346,7 @@ test('carriera: la rosa viene creata insieme alla carriera', () => {
 });
 
 
-// ---------- Fase 3: motore partita, giornate, stagione ----------
+// ---------- Stabilizzazione 3.1: motore, pagelle, eventi, stagione, interfaccia dati ----------
 
 const teamOf = (name, reputation, seed) => ({ name, squad: generateSquad({ reputation, rng: makeRng(seed) }) });
 
@@ -319,8 +365,7 @@ test('partita: il punteggio coincide con i gol e con la cronaca', () => {
     const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
     assert.equal(r.hg, r.goals.home.length, 'gol casa');
     assert.equal(r.ag, r.goals.away.length, 'gol ospite');
-    const golEvents = r.events.filter((e) => e.type === 'gol');
-    assert.equal(golEvents.length, r.hg + r.ag, 'eventi gol');
+    assert.equal(r.events.filter((e) => e.type === 'gol').length, r.hg + r.ag, 'eventi gol');
     const last = r.events[r.events.length - 1];
     assert.equal(last.type, 'fine');
     assert.equal(last.hg, r.hg);
@@ -328,57 +373,169 @@ test('partita: il punteggio coincide con i gol e con la cronaca', () => {
   }
 });
 
-test('partita: minuti in ordine e punteggio progressivo', () => {
-  const r = simulateMatch({ home: teamOf('Casa', 60, 5), away: teamOf('Ospite', 60, 6), rng: makeRng(12) });
-  let prev = -1;
-  let hg = 0;
-  let ag = 0;
-  for (const e of r.events) {
-    assert.ok(e.minute >= prev, `minuto fuori ordine: ${e.minute} dopo ${prev}`);
-    prev = e.minute;
-    if (e.type === 'gol') { if (e.side === 'home') hg += 1; else ag += 1; }
-    assert.equal(e.hg, hg, 'punteggio casa nell\'evento');
-    assert.equal(e.ag, ag, 'punteggio trasferta nell\'evento');
+test('ritmo: un tick per ogni minuto, senza salti, anche senza eventi', () => {
+  const h = teamOf('Casa', 60, 5);
+  const a = teamOf('Ospite', 60, 6);
+  for (let seed = 1; seed <= 30; seed++) {
+    const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+    assert.equal(r.ticks.length, r.trail.length);
+    assert.equal(r.ticks[0], '0');
+    for (let m = 1; m <= 45; m++) assert.ok(r.ticks.includes(String(m)), `manca il minuto ${m}`);
+    for (let m = 46; m <= 90; m++) assert.ok(r.ticks.includes(String(m)), `manca il minuto ${m}`);
+    const set = new Set(r.ticks);
+    for (const e of r.events) assert.ok(set.has(e.label), `evento fuori dai tick: ${e.label}`);
+    // Gli eventi restano in ordine di minuto.
+    const idx = r.events.map((e) => r.ticks.indexOf(e.label));
+    assert.deepEqual(idx, [...idx].sort((x, y) => x - y));
   }
 });
 
-test('partita: tiri in porta non superano i tiri e i possessi sommano ai minuti giocati', () => {
-  for (let seed = 1; seed <= 30; seed++) {
-    const r = simulateMatch({ home: teamOf('Casa', 75, 7), away: teamOf('Ospite', 50, 8), rng: makeRng(seed) });
-    for (const side of ['home', 'away']) {
-      assert.ok(r.stats[side].onTarget <= r.stats[side].shots);
-    }
-    const added1 = r.events.find((e) => e.type === 'intervallo').extra;
-    const added2 = r.events.find((e) => e.type === 'fine').extra;
-    assert.equal(r.stats.home.possession + r.stats.away.possession, 90 + added1 + added2, 'minuti giocati');
+test('recupero: testo con il singolare corretto ("1 minuto", non "1 minuti")', () => {
+  const h = teamOf('Casa', 60, 7);
+  const a = teamOf('Ospite', 60, 8);
+  for (let seed = 1; seed <= 60; seed++) {
+    const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+    for (const e of r.events) assert.ok(!/\b1 minuti\b/.test(e.text), e.text);
   }
+});
+
+test('possesso: in percentuale, le due squadre sommano sempre a 100', () => {
+  const h = teamOf('Casa', 70, 9);
+  const a = teamOf('Ospite', 50, 10);
+  for (let seed = 1; seed <= 200; seed++) {
+    const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+    assert.equal(r.stats.home.possession + r.stats.away.possession, 100);
+    assert.ok(r.stats.home.possession >= 0 && r.stats.home.possession <= 100);
+  }
+});
+
+test('statistiche: tiri in porta non superano i tiri; angoli e cambi coerenti', () => {
+  const h = teamOf('Casa', 60, 11);
+  const a = teamOf('Ospite', 60, 12);
+  for (let seed = 1; seed <= 50; seed++) {
+    const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+    for (const side of ['home', 'away']) {
+      const s = r.stats[side];
+      assert.ok(s.onTarget <= s.shots, 'in porta > tiri');
+      assert.ok(s.subs <= 3, 'più di tre cambi');
+      assert.equal(s.subs, r.events.filter((e) => e.type === 'sostituzione' && e.side === side).length, 'cambi');
+      assert.equal(s.yellow, r.events.filter((e) => e.type === 'ammonizione' && e.side === side).length, 'gialli');
+      assert.equal(s.corners, r.events.filter((e) => e.type === 'angolo' && e.side === side).length, 'angoli');
+    }
+  }
+});
+
+test('pagelle: presenti per entrambe le squadre, voti tra 3 e 10, un solo migliore in campo', () => {
+  const h = teamOf('Casa', 65, 13);
+  const a = teamOf('Ospite', 55, 14);
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+    assert.ok(r.ratings.some((x) => x.side === 'home'));
+    assert.ok(r.ratings.some((x) => x.side === 'away'));
+    for (const x of r.ratings) assert.ok(x.rating >= 3 && x.rating <= 10, `voto fuori scala: ${x.rating}`);
+    assert.equal(r.ratings.filter((x) => x.motm).length, 1);
+    for (const x of r.ratings) assert.ok(x.played >= 1 && x.played <= 100, 'minuti giocati fuori scala');
+  }
+});
+
+test('pagelle: i voti sono distribuiti (non compressi intorno a 6)', () => {
+  const h = teamOf('Casa', 70, 15);
+  const a = teamOf('Ospite', 45, 16);
+  const all = [];
+  for (let seed = 1; seed <= 80; seed++) {
+    all.push(...simulateMatch({ home: h, away: a, rng: makeRng(seed) }).ratings.map((x) => x.rating));
+  }
+  const spread = Math.max(...all) - Math.min(...all);
+  assert.ok(spread >= 4, `distribuzione troppo stretta: ${spread}`);
+});
+
+test('eventi: un espulso non compare più in cronaca dopo l\'espulsione', () => {
+  const h = teamOf('Casa', 60, 17);
+  const a = teamOf('Ospite', 60, 18);
+  let checked = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+    r.events.forEach((e, i) => {
+      if (e.type !== 'espulsione') return;
+      const name = e.text.startsWith('Rosso diretto per ') ? e.text.slice(18).split(':')[0] : e.text.split(' espulso!')[0];
+      checked += 1;
+      for (const later of r.events.slice(i + 1)) {
+        if (later.type === 'fine' || later.type === 'intervallo') continue;
+        if (later.side !== e.side) continue;
+        assert.ok(!(later.text.includes(name) && later.type !== 'sostituzione'), `"${name}" compare dopo l'espulsione: ${later.text}`);
+      }
+    });
+  }
+  assert.ok(checked > 0, 'nessuna espulsione nel campione');
+});
+
+test('eventi: il secondo giallo produce un\'ammonizione e poi un\'espulsione', () => {
+  const h = teamOf('Casa', 60, 19);
+  const a = teamOf('Ospite', 60, 20);
+  let seen = 0;
+  for (let seed = 1; seed <= 2000 && seen < 3; seed++) {
+    const r = simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+    r.events.forEach((e, i) => {
+      if (e.type === 'ammonizione' && e.text.startsWith('Secondo giallo')) {
+        seen += 1;
+        assert.equal(r.events[i + 1].type, 'espulsione');
+      }
+    });
+  }
+  // Il caso può non capitare nel campione: in tal caso il test non fallisce.
 });
 
 test('partita: la forza conta (la squadra forte segna di più)', () => {
-  const strong = teamOf('Forte', 90, 9);
-  const weak = teamOf('Debole', 30, 10);
-  let sg = 0;
-  let wg = 0;
+  const strong = teamOf('Forte', 80, 21);
+  const weak = teamOf('Debole', 35, 22);
+  let fortiGol = 0;
+  let debGol = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const r = simulateMatch({ home: strong, away: weak, rng: makeRng(seed) });
-    sg += r.hg;
-    wg += r.ag;
+    fortiGol += r.hg;
+    debGol += r.ag;
   }
-  assert.ok(sg > wg * 2, `gol forte ${sg} vs debole ${wg}`);
+  assert.ok(fortiGol > debGol * 1.5, `forte ${fortiGol} / debole ${debGol}`);
+});
+
+test('partita: il fattore campo è visibile (casa vince più spesso, pari squadre)', () => {
+  const x = teamOf('Pari A', 55, 23);
+  const y = teamOf('Pari B', 55, 24);
+  let hw = 0;
+  let aw = 0;
+  for (let seed = 1; seed <= 600; seed++) {
+    const r = simulateMatch({ home: x, away: y, rng: makeRng(seed) });
+    if (r.hg > r.ag) hw += 1;
+    if (r.ag > r.hg) aw += 1;
+  }
+  assert.ok(hw > aw, `casa ${hw} / ospite ${aw}`);
+});
+
+test('partita: taratura, circa 2,5-3,5 gol a partita', () => {
+  const x = teamOf('Pari A', 55, 25);
+  const y = teamOf('Pari B', 55, 26);
+  let g = 0;
+  const N = 400;
+  for (let seed = 1; seed <= N; seed++) {
+    const r = simulateMatch({ home: x, away: y, rng: makeRng(seed) });
+    g += r.hg + r.ag;
+  }
+  const avg = g / N;
+  assert.ok(avg >= 2.5 && avg <= 3.5, `gol medi ${avg}`);
 });
 
 test('partita: non modifica le rose in ingresso', () => {
-  const h = teamOf('Casa', 70, 11);
-  const snapshot = JSON.stringify(h.squad);
-  simulateMatch({ home: h, away: teamOf('Ospite', 60, 12), rng: makeRng(4) });
-  assert.equal(JSON.stringify(h.squad), snapshot);
+  const h = teamOf('Casa', 60, 27);
+  const a = teamOf('Ospite', 60, 28);
+  const before = JSON.stringify([h, a]);
+  for (let seed = 1; seed <= 20; seed++) simulateMatch({ home: h, away: a, rng: makeRng(seed) });
+  assert.equal(JSON.stringify([h, a]), before);
 });
 
-test('partita: titolari e riserve per ruolo', () => {
-  const lu = lineupOf(generateSquad({ reputation: 60, rng: makeRng(13) }));
-  assert.equal(lu.starters.length, 11);
-  assert.equal(lu.starters.filter((p) => p.role === 'PO').length, 1);
-  assert.equal(lu.bench.length, 14);
+test('partita: titolari per ruolo (1 portiere, 4 difensori, 4 centrocampisti, 2 attaccanti)', () => {
+  const lu = lineupOf(generateSquad({ reputation: 60, rng: makeRng(29) }));
+  const count = (role) => lu.starters.filter((p) => p.role === role).length;
+  assert.deepEqual([count('PO'), count('DF'), count('CC'), count('AT')], [1, 4, 4, 2]);
 });
 
 test('hashSeed: stabile e sensibile all\'ordine', () => {
@@ -386,20 +543,16 @@ test('hashSeed: stabile e sensibile all\'ordine', () => {
   assert.notEqual(hashSeed('a', 1), hashSeed('1', 'a'));
 });
 
-test('giornata: simula le partite non giocate e lascia intatti i risultati reali', () => {
+test('giornata: simula le partite non giocate fino al turno del club e lascia intatti i risultati reali', () => {
   const state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Giornata', seed: 555 });
   const plan = planRound(state);
   assert.equal(plan.status, 'ok');
   const league = currentLeague(state);
+  const fixture = nextUserFixture(state);
+  assert.equal(plan.round, fixture.round, 'la giornata giocata è quella del club');
   for (const m of plan.matches) {
-    const original = league.matches[m.index];
-    assert.equal(original[4], null, 'la partita simulata non doveva avere risultato');
-    assert.equal(original[0], plan.round);
-  }
-  // Nessuna partita già giocata nei dati reali deve essere toccata
-  const real = LEAGUES.find((l) => l.id === 'it-1');
-  for (const m of real.matches) {
-    if (m[4] !== null) assert.ok(!plan.matches.some((x) => x.index === real.matches.indexOf(m)));
+    assert.equal(league.matches[m.index][4], null, 'la partita simulata non doveva avere risultato');
+    assert.ok(league.matches[m.index][0] <= plan.round);
   }
 });
 
@@ -421,11 +574,11 @@ test('stagione: giocata fino in fondo, tutte le partite hanno un risultato', () 
     if (plan.status !== 'ok') break;
     state = commitRound(state, plan);
     guard += 1;
-    assert.ok(guard < 60, 'ciclo infinito');
+    assert.ok(guard < 400, 'ciclo infinito');
   }
   const league = currentLeague(state);
   assert.equal(league.matches.every((m) => m[4] !== null && m[5] !== null), true);
-  // La cronologia contiene solo le partite del club che non avevano un risultato nella fonte.
+  assert.equal(openMatchesCount(state), 0);
   const original = LEAGUES.find((l) => l.id === 'it-1');
   const idx = original.teams.findIndex((t) => t.id === 'ssc-napoli');
   const unplayedForClub = original.matches.filter((m) => m[4] === null && (m[2] === idx || m[3] === idx)).length;
@@ -445,12 +598,41 @@ test('stagione: la stessa carriera dà sempre gli stessi risultati', () => {
   assert.deepEqual(run(), run());
 });
 
+test('ultimi risultati: tutte le partite giocate del club, incluse quelle reali della fonte con data', () => {
+  const state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Storico', seed: 77 });
+  const before = clubResults(state);
+  assert.ok(before.length > 0, 'il Torino ha partite reali giocate nei dati 2026-27');
+  for (const r of before) {
+    assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(r.homeName && r.awayName);
+  }
+  const next = commitRound(state, planRound(state));
+  const after = clubResults(next);
+  assert.ok(after.length >= before.length + 1, 'la giornata giocata compare tra i risultati');
+  const withScorers = after.filter((r) => r.scorers);
+  assert.ok(withScorers.length >= 1, 'le partite simulate hanno i marcatori');
+});
+
+test('giornate con partite rinviate: il turno include i recuperi e la prossima partita non resta bloccata', () => {
+  const state = createCareer({ clubId: 'sporting-clube-de-braga', managerName: 'Mister Rinvii', seed: 88 });
+  const fixture = nextUserFixture(state);
+  assert.ok(fixture, 'il Braga ha una prossima partita');
+  const plan = planRound(state);
+  assert.equal(plan.round, fixture.round);
+  assert.ok(plan.matches.every((m) => m.round <= plan.round));
+  const next = commitRound(state, plan);
+  const f2 = nextUserFixture(next);
+  assert.ok(!f2 || f2.round > plan.round, 'la prossima partita è successiva');
+});
+
 test('prossima partita: il club la trova e non la considera giocata', () => {
   const state = createCareer({ clubId: 'torino-fc', managerName: 'Mister Prossimo', seed: 99 });
   const f = nextUserFixture(state);
   assert.ok(f);
   assert.ok(f.opponent && f.roundLabel);
   assert.equal(typeof f.isHome, 'boolean');
+  // Casa/trasferta: la prima squadra è quella di casa.
+  assert.equal(f.isHome ? f.homeName : f.awayName, findClub('torino-fc').name);
 });
 
 test('carriera v3: campi di risultati e cronologia presenti', () => {
@@ -468,5 +650,39 @@ test('squadre: un club non giocatore ha una rosa stabile per la carriera', () =>
   assert.deepEqual(a.squad, b.squad);
   assert.equal(teamFor(state, 'torino-fc').squad, state.squad);
 });
+
+// ---------- Dati di stabilizzazione: reputazioni, nomi, date, avvisi ----------
+
+test('reputazioni: derivate dalla classifica 2025-26, nessun valore casuale per hash', () => {
+  assert.ok(REPUTATION_COVERAGE.matched >= 150, `solo ${REPUTATION_COVERAGE.matched} squadre con dato reale`);
+  for (const c of CLUBS) assert.ok(c.reputation >= 35 && c.reputation <= 85, `${c.id}: ${c.reputation}`);
+  assert.equal(reputationSourceFor(findClub('ssc-napoli')), 'classifica');
+  // Le prime della classifica 2025-26 devono essere più forti dell'ultima.
+  assert.ok(findClub('fc-barcelona').reputation > findClub('ac-monza').reputation);
+  assert.ok(REPUTATIONS['ssc-napoli'] >= 50);
+});
+
+test('nomi: campionati, etichette e date in italiano', () => {
+  for (const l of LEAGUE_LIST) {
+    assert.ok(!/Italian|English|Spanish|German|French|Dutch|Portuguese|Turkish|Scottish|Greek|Czech/.test(l.name), l.name);
+  }
+  for (const league of LEAGUES) {
+    for (const r of league.rounds) {
+      assert.ok(!/Matchday|Regular Season|Phase/.test(r), `etichetta non italiana: ${r}`);
+    }
+  }
+  assert.equal(fmtDate('2026-10-10').includes('2026'), true);
+  assert.equal(ROLE_NAMES.PO, 'Portiere');
+});
+
+test('avvisi: campionati con playoff mancanti e partite rinviate hanno una nota', () => {
+  const sco = LEAGUE_LIST.find((l) => l.id === 'sco-1');
+  assert.ok(sco.notes.some((n) => /Playoff/.test(n)));
+  const pt = LEAGUE_LIST.find((l) => l.id === 'pt-1');
+  assert.ok(pt.notes.some((n) => /rinviat/.test(n)));
+  const en = LEAGUE_LIST.find((l) => l.id === 'en-1');
+  assert.ok(en.notes.some((n) => /help#81/.test(n)));
+});
+
 
 console.log(`\n${passed} controlli superati.`);

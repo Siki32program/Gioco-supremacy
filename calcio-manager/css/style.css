@@ -86,3 +86,50 @@ select { font: inherit; background: #1c3527; color: var(--text); border: 1px sol
 .stats td, .stats th { text-align: center; }
 .match { text-align: left; }
 .match h2 { font-size: 1.05rem; }
+
+/* --- Stabilizzazione 3.1 --- */
+[hidden] { display: none !important; }
+.small { font-size: .85rem; }
+.warn { color: #ffd166; margin: 6px 0; }
+.warnings { color: #ffd166; font-size: .9rem; padding-left: 18px; margin: 8px 0; }
+.warn-badge { font-size: .75rem; color: #ffd166; }
+.danger { color: var(--danger); }
+.results { max-height: 360px; overflow: auto; }
+.results li.home { border-left: 3px solid var(--accent); padding-left: 8px; }
+.results li.away { border-left: 3px solid #4a6e8c; padding-left: 8px; }
+.row.slot { align-items: flex-start; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.backup { border: 1px dashed #2f4d3c; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.match-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.match-controls .speed { display: flex; align-items: center; gap: 6px; }
+.hint { font-size: .8rem; }
+.scoreboard { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 10px; text-align: center; }
+.scoreboard .team { font-weight: 600; }
+.scoreboard .sep { color: var(--muted); }
+.scoreboard .clock { grid-column: 1 / -1; color: var(--accent); font-size: 1.1rem; }
+.live-status { min-height: 1.2em; }
+.live-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; align-items: start; }
+.feed { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; }
+.feed li.ev { display: grid; grid-template-columns: 56px 24px 1fr; gap: 6px; padding: 6px 4px; border-bottom: 1px solid #24402f; animation: fade-in .25s ease-out; }
+.feed .min { color: var(--muted); font-variant-numeric: tabular-nums; }
+.feed .txt { line-height: 1.35; }
+.feed li.ev-gol { background: rgba(47, 191, 113, .16); font-weight: 600; }
+.feed li.ev-espulsione, .feed li.ev-infortunio { color: var(--danger); }
+.feed li.ev-intervallo, .feed li.ev-fine, .feed li.ev-inizio, .feed li.ev-recupero { color: var(--muted); }
+.live-stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; margin: 10px 0; }
+.live-stats dt { color: var(--muted); }
+.live-stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.poss-bar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; background: #24402f; }
+.poss-bar .poss-home { background: var(--accent); width: 50%; transition: width .3s; }
+.poss-bar .poss-away { background: #4a6e8c; width: 50%; transition: width .3s; }
+.compare th, .compare td { text-align: center; }
+.ratings td.vote { font-weight: 700; }
+.ratings tr.motm td { color: #ffd166; }
+.final-score { font-size: 1.4rem; font-weight: 700; margin: 6px 0; }
+.goals { padding-left: 18px; margin: 4px 0 10px; }
+.post { margin-top: 18px; border-top: 1px solid #24402f; padding-top: 12px; }
+.post h3 { margin: 14px 0 6px; font-size: 1rem; color: var(--accent); }
+@media (max-width: 760px) {
+  .live-grid, .split { grid-template-columns: 1fr; }
+  .scoreboard { grid-template-columns: 1fr auto auto auto 1fr; font-size: .9rem; }
+}

@@ -39,28 +39,44 @@ export function nextRound(league) {
   return Math.min(...open.map((m) => m[0]));
 }
 
-// Prepara la prossima giornata: simula tutte le partite non giocate e segna quella del club.
-// Non modifica lo stato: il risultato va confermato con commitRound.
+const involvesClub = (league, m, clubId) => league.teams[m[2]].id === clubId || league.teams[m[3]].id === clubId;
+
+export function roundLabelOf(league, round) {
+  return league.rounds[round] || `Giornata ${round + 1}`;
+}
+
+// Prepara la prossima giornata del club: simula le partite non giocate fino a quella giornata
+// (compresi eventuali recuperi rinviati di giornate precedenti). Se il club non ha più partite,
+// simula il resto del campionato. Non modifica lo stato: il risultato va confermato con commitRound.
 export function planRound(state) {
   const club = findClub(state.clubId);
   const league = findLeague(club.leagueId);
   const leagueResults = state.results?.[league.id] || {};
   const merged = withResults(league, leagueResults);
-  const round = nextRound(merged);
-  if (round === null) return { status: 'concluso', leagueId: league.id };
+  const open = merged.matches.filter((m) => !isPlayed(m));
+  if (!open.length) return { status: 'concluso', leagueId: league.id };
 
-  const matches = [];
-  merged.matches.forEach((m, index) => {
-    if (m[0] !== round || isPlayed(m)) return;
-    const home = teamFor(state, league.teams[m[2]].id);
-    const away = teamFor(state, league.teams[m[3]].id);
+  const userOpen = open.filter((m) => involvesClub(league, m, state.clubId));
+  const round = userOpen.length
+    ? Math.min(...userOpen.map((m) => m[0]))
+    : Math.max(...open.map((m) => m[0]));
+  const due = merged.matches
+    .map((m, index) => ({ m, index }))
+    .filter(({ m, index }) => !isPlayed(m) && m[0] <= round);
+
+  const matches = due.map(({ m, index }) => {
+    const homeId = league.teams[m[2]].id;
+    const awayId = league.teams[m[3]].id;
+    const home = teamFor(state, homeId);
+    const away = teamFor(state, awayId);
     const rng = makeRng(hashSeed(state.seed, league.id, index));
     const sim = simulateMatch({ home, away, rng });
-    matches.push({
+    return {
       index,
+      round: m[0],
       date: m[1],
-      homeId: league.teams[m[2]].id,
-      awayId: league.teams[m[3]].id,
+      homeId,
+      awayId,
       home: home.name,
       away: away.name,
       hg: sim.hg,
@@ -69,16 +85,19 @@ export function planRound(state) {
       stats: sim.stats,
       ratings: sim.ratings,
       events: sim.events,
-    });
+      ticks: sim.ticks,
+      trail: sim.trail,
+    };
   });
   const userMatch = matches.find((x) => x.homeId === state.clubId || x.awayId === state.clubId) || null;
   return {
     status: 'ok',
     leagueId: league.id,
     round,
-    roundLabel: league.rounds[round] || `Giornata ${round + 1}`,
+    roundLabel: roundLabelOf(league, round),
     matches,
     userMatch,
+    carried: matches.filter((x) => x.round < round).length,
   };
 }
 
@@ -95,7 +114,8 @@ export function commitRound(state, plan) {
     const u = plan.userMatch;
     history.push({
       leagueId: plan.leagueId,
-      round: plan.round,
+      index: u.index,
+      round: u.round,
       roundLabel: plan.roundLabel,
       date: u.date,
       home: u.home,
@@ -104,7 +124,9 @@ export function commitRound(state, plan) {
       ag: u.ag,
       homeId: u.homeId,
       awayId: u.awayId,
-      scorers: [...u.goals.home, ...u.goals.away].map((g) => `${g.name} ${g.minute}'`),
+      scorers: [...u.goals.home, ...u.goals.away]
+        .sort((a, b) => a.minute - b.minute || a.extra - b.extra)
+        .map((g) => `${g.name} ${g.minute}${g.extra ? `+${g.extra}` : ''}'`),
     });
   }
   return {
@@ -122,6 +144,35 @@ export function currentLeague(state) {
   return withResults(league, state.results?.[league.id] || {});
 }
 
+// Partite del club già giocate (reali della fonte o simulate), in ordine di giornata.
+// Le simulate hanno anche i marcatori, salvati nella cronologia.
+export function clubResults(state) {
+  const club = findClub(state.clubId);
+  const league = findLeague(club.leagueId);
+  const merged = withResults(league, state.results?.[league.id] || {});
+  const details = new Map((state.history || []).filter((h) => h.leagueId === league.id).map((h) => [h.index, h]));
+  return merged.matches
+    .map((m, index) => ({ m, index }))
+    .filter(({ m }) => isPlayed(m) && involvesClub(league, m, state.clubId))
+    .map(({ m, index }) => {
+      const home = league.teams[m[2]];
+      const away = league.teams[m[3]];
+      const d = details.get(index);
+      return {
+        index,
+        round: m[0],
+        roundLabel: roundLabelOf(league, m[0]),
+        date: m[1],
+        homeName: home.name,
+        awayName: away.name,
+        hg: m[4],
+        ag: m[5],
+        isHome: home.id === state.clubId,
+        opponent: home.id === state.clubId ? away.name : home.name,
+        scorers: d ? d.scorers : null,
+      };
+    });
+}
 
 // Prossima partita del club (senza simularla): giornata, data e avversario.
 export function nextUserFixture(state) {
@@ -129,7 +180,7 @@ export function nextUserFixture(state) {
   const league = findLeague(club.leagueId);
   const merged = withResults(league, state.results?.[league.id] || {});
   const open = merged.matches
-    .filter((m) => !isPlayed(m) && (league.teams[m[2]].id === state.clubId || league.teams[m[3]].id === state.clubId))
+    .filter((m) => !isPlayed(m) && involvesClub(league, m, state.clubId))
     .sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
   if (!open.length) return null;
   const m = open[0];
@@ -137,11 +188,18 @@ export function nextUserFixture(state) {
   const away = league.teams[m[3]];
   return {
     round: m[0],
-    roundLabel: league.rounds[m[0]] || `Giornata ${m[0] + 1}`,
+    roundLabel: roundLabelOf(league, m[0]),
     date: m[1],
     homeName: home.name,
     awayName: away.name,
     isHome: home.id === state.clubId,
     opponent: home.id === state.clubId ? away.name : home.name,
   };
+}
+
+// Partite del campionato ancora da giocare (incluse le rinviate).
+export function openMatchesCount(state) {
+  const club = findClub(state.clubId);
+  const league = findLeague(club.leagueId);
+  return withResults(league, state.results?.[league.id] || {}).matches.filter((m) => !isPlayed(m)).length;
 }
