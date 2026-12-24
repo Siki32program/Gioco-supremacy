@@ -6,6 +6,8 @@ import { isPlayed } from './standings.js';
 import { makeRng, hashSeed } from './rng.js';
 import { generateSquad } from './squads.js';
 import { simulateMatch, lineupOf, strengths } from './match.js';
+import { defaultTactics } from './tactics.js';
+import { staffEffects, activeTechBoost, applyRoundFinance, maybeProposeIdea, expireIdeas, teamStrength } from './staff.js';
 
 // Il campionato del club dell'utente.
 export function leagueOfClub(clubId) {
@@ -27,7 +29,11 @@ export function withResults(league, leagueResults = {}) {
 // Rosa di un club: quella salvata per il club dell'utente, altrimenti una generata con il seme della carriera.
 export function teamFor(state, clubId) {
   const club = findClub(clubId);
-  if (clubId === state.clubId) return { name: club.name, squad: state.squad, tactics: state.tactics || null };
+  if (clubId === state.clubId) {
+    const { mult } = staffEffects(state.staff);
+    const staffMult = { tecnico: Math.round((mult.tecnico + activeTechBoost(state)) * 100) / 100, medico: mult.medico };
+    return { name: club.name, squad: state.squad, tactics: state.tactics || null, staffMult };
+  }
   const rng = makeRng(hashSeed(state.seed, 'rosa', clubId));
   return { name: club.name, squad: generateSquad({ reputation: club.reputation, rng }) };
 }
@@ -129,12 +135,21 @@ export function commitRound(state, plan) {
         .map((g) => `${g.name} ${g.minute}${g.extra ? `+${g.extra}` : ''}'`),
     });
   }
-  return {
+  let next = {
     ...state,
     results,
     history,
     matchday: Math.max(state.matchday, plan.round + 1),
   };
+  // Bilancio e staff: incasso e stipendi della giornata, idee dello staff, scadenza dei bonus.
+  const club = findClub(state.clubId);
+  next = applyRoundFinance(next, club);
+  next = expireIdeas(next);
+  const last5 = clubResults(next).slice(-5);
+  const wins = last5.filter((m) => (m.isHome ? m.hg > m.ag : m.ag > m.hg)).length;
+  const strength = teamStrength(next.squad, next.tactics || defaultTactics(next.squad));
+  next = maybeProposeIdea(next, club, strength, wins);
+  return next;
 }
 
 // Classifica del campionato del club, con i risultati della carriera.

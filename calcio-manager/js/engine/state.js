@@ -3,6 +3,7 @@ import { findClub, findLeague } from '../data/clubs.js';
 import { makeRng } from './rng.js';
 import { generateSquad } from './squads.js';
 import { tacticsProblem } from './tactics.js';
+import { staffProblem, budgetOf, annualBudgetOf } from './staff.js';
 
 export const SAVE_VERSION = 3;
 export const MAX_SAVE_CHARS = 5_000_000;
@@ -24,6 +25,9 @@ export function createCareer({ clubId, managerName, seed = Date.now() >>> 0 }) {
     results: {},
     history: [],
     squad: generateSquad({ reputation: club.reputation, rng }),
+    staff: [],
+    budget: { annual: annualBudgetOf(club.reputation), cash: Math.round(annualBudgetOf(club.reputation) * 0.5) },
+    ideas: { pending: [], seasonCount: {}, boosts: [] },
     createdAt: new Date().toISOString(),
   };
 }
@@ -75,6 +79,12 @@ export function careerProblem(state) {
     if (!isInt(h.hg, 0, 30) || !isInt(h.ag, 0, 30) || !isText(h.home, 60) || !isText(h.away, 60)) return 'cronologia non valida';
   }
   if (typeof state.createdAt !== 'string') return 'data di creazione mancante';
+  const staffIssue = staffProblem(state);
+  if (staffIssue) return staffIssue;
+  if (state.ideas !== undefined) {
+    const i = state.ideas;
+    if (!i || !Array.isArray(i.pending) || !Array.isArray(i.boosts) || typeof i.seasonCount !== 'object') return 'idee dello staff non valide';
+  }
   if (state.tactics !== undefined && state.tactics !== null) {
     const problem = tacticsProblem(state.squad, state.tactics);
     if (problem) return `formazione non valida: ${problem}`;
