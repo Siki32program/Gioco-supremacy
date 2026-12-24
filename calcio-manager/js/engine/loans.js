@@ -26,7 +26,10 @@ export const TERMS = [
 ];
 export const TERM_ROUNDS = TERMS.map((t) => t.rounds);
 // Proroga di un prestito non saldato a scadenza: più tempo, tasso più alto.
-export const EXTENSION = { rounds: 10, penalty: 0.02 };
+export const EXTENSION = { rounds: 10, penalty: 0.02, maxCount: 2 };
+// Dopo due proroghe di un prestito non se ne prendono di nuovi, finché quel debito non è saldato.
+const extendedTooMuch = (state) => (state.loans || []).some((l) => (l.extensions || 0) >= EXTENSION.maxCount);
+const EXTENDED_MSG = 'hai un prestito prorogato due volte: saldalo prima di chiederne altri';
 // Club che chiedono prestiti al giocatore.
 export const CLUB_LENDING = { limitShare: 0.2, top: 0.07, slope: 0.03, min: 0.03, max: 0.07 };
 export const BOARD = { requestTtl: 3, clubChance: 0.25, maxClubRequests: 3, clubTtl: 4, cushion: 0.015 };
@@ -76,6 +79,7 @@ const capLeft = (state, club) => Math.max(0, Math.round(budgetOf(state, club).an
 
 // Richiesta del giocatore: banche e due club della lega rispondono con proposte.
 export function requestLoan(state, { amount, rounds }, club, peers) {
+  if (extendedTooMuch(state)) return { error: EXTENDED_MSG };
   const n = Math.round(Number(amount));
   if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) return { error: 'importo del prestito non valido' };
   if (!TERM_ROUNDS.includes(Number(rounds))) return { error: 'durata del prestito non valida' };
@@ -115,6 +119,7 @@ export function acceptLoanProposal(state, proposalId, club) {
   const p = req.proposals.find((x) => x.id === proposalId);
   if (!p) return { error: 'proposta non trovata' };
   if (!p.ok) return { error: p.reason };
+  if (extendedTooMuch(state)) return { error: EXTENDED_MSG };
   if (req.amount > capLeft(state, club)) return { error: 'supera il limite complessivo dei prestiti' };
   if (p.lenderKind === 'banca') {
     const t = bankTerms(state, club, p.lenderId, req.rounds);
@@ -132,6 +137,7 @@ export function acceptLoanProposal(state, proposalId, club) {
     takenMatchday: state.matchday,
     dueMatchday: state.matchday + req.rounds,
     extended: false,
+    extensions: 0,
   });
   return {
     state: {
@@ -200,7 +206,8 @@ export function answerClubRequest(state, reqId, { accept, rate, amount }, club) 
   if (!accept) return { state: { ...state, loanBoard: { ...board, clubRequests: remaining } } };
   const r = rate === undefined ? req.rate : roundRate(Number(rate));
   if (!(r > 0 && r <= 0.2)) return { error: 'tasso non valido' };
-  if (r > req.maxRate) return { error: `il club rifiuta: il tasso massimo che accetta è ${(req.maxRate * 100).toFixed(1).replace('.', ',')}%` };
+  // Un tasso sopra il limite del club: il rifiuto è generico (il limite non si rivela) e la richiesta si chiude.
+  if (r > req.maxRate) return { state: { ...state, loanBoard: { ...board, clubRequests: remaining } }, error: 'il club non accetta queste condizioni: la richiesta è chiusa' };
   const a = amount === undefined ? req.amount : Math.round(Number(amount));
   if (!Number.isInteger(a) || a <= 0 || a > req.amount) return { error: 'importo non valido (non oltre la richiesta)' };
   const budget = budgetOf(state, club);
@@ -236,7 +243,7 @@ export function tickLoans(state, club) {
       budget = { ...budget, cash: budget.cash - l.principal };
       continue; // rimborsato automaticamente a scadenza
     }
-    loans.push({ ...l, rate: roundRate(Math.min(RATE.max, l.rate + EXTENSION.penalty)), dueMatchday: l.dueMatchday + EXTENSION.rounds, extended: true });
+    loans.push({ ...l, rate: roundRate(Math.min(RATE.max, l.rate + EXTENSION.penalty)), dueMatchday: l.dueMatchday + EXTENSION.rounds, extended: true, extensions: (l.extensions || 0) + 1 });
   }
   const lent = [];
   const done = [...(state.lentDone || [])];
@@ -276,6 +283,8 @@ export function loansProblem(state, club) {
     if (!isInt(l.principal, 1, 1_000_000)) return 'capitale del prestito non valido';
     if (typeof l.rate !== 'number' || !(l.rate >= RATE.min - 1e-9 && l.rate <= RATE.max + 1e-9)) return 'tasso del prestito fuori dall\'intervallo';
     if (!isInt(l.dueMatchday, 0, 600)) return 'scadenza del prestito non valida';
+    if (l.extensions !== undefined && !isInt(l.extensions, 0, 10)) return 'proroghe del prestito non valide';
+    if (l.extended !== undefined && typeof l.extended !== 'boolean') return 'stato di proroga non valido';
     total += l.principal;
   }
   if (total !== (state.debt ?? 0)) return 'debito non coerente con i prestiti';

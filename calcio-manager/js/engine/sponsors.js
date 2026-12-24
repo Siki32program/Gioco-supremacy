@@ -16,9 +16,9 @@ export const SPONSOR_KINDS = {
   bonus: { title: 'Bonus vittoria', text: 'Una somma per ogni vittoria nel periodo del contratto. Se non vinci, non ricevi nulla.' },
   obiettivo: { title: 'Obiettivo di stagione', text: 'Una somma a fine stagione, solo se raggiungi l\'obiettivo.' },
 };
-export const SPONSOR_RULES = { offerTtl: 5, maxOffers: 3, maxActive: 3, inSeasonChance: 0.15, durations: [10, 20, 38], advanceCooldown: 10 };
-// Taratura: con la strategia "accetta tutto" il Napoli incassava circa 31% del budget annuo; questo fattore porta la media intorno al 15%.
-export const SPONSOR_SCALE = 0.5;
+export const SPONSOR_RULES = { offerTtl: 5, maxOffers: 3, maxActive: 3, inSeasonChance: 0.15, durations: [10, 20, 38], bonusDurations: [10, 20], bonusPerWin: 0.005, advanceCooldown: 10 };
+// Taratura (fase 6.2): con "accetta tutto" Napoli circa 16%, Torino circa 12%, Frosinone circa 13% del budget annuo (target 12–18%).
+export const SPONSOR_SCALE = 0.7;
 // Obiettivi: valore in quota del budget annuo, prova sul risultato a fine stagione.
 export const OBJECTIVES = {
   salvezza: { title: 'Salvezza', share: 0.05, label: 'evitare gli ultimi tre posti', test: (c) => c.position <= c.teams - 3 },
@@ -56,12 +56,13 @@ export function makeSponsorOffer(state, club, rng) {
     expiresMatchday: state.matchday + SPONSOR_RULES.offerTtl,
   };
   const duration = SPONSOR_RULES.durations[Math.floor(rng() * SPONSOR_RULES.durations.length)];
+  const bonusDuration = SPONSOR_RULES.bonusDurations[Math.floor(rng() * SPONSOR_RULES.bonusDurations.length)];
   if (kind === 'anticipato') return { ...base, amount: Math.round(annual * 0.06 * scale) };
   if (kind === 'rate') {
     const total = Math.round(annual * 0.10 * scale * (duration / 38));
     return { ...base, duration, total, perRound: Math.round(total / duration) };
   }
-  if (kind === 'bonus') return { ...base, duration, perWin: Math.round(annual * 0.01 * scale) };
+  if (kind === 'bonus') return { ...base, duration: bonusDuration, perWin: Math.round(annual * SPONSOR_RULES.bonusPerWin * scale) };
   const eligible = OBJECTIVE_IDS.filter((id) => (OBJECTIVES[id].minTier ?? 1) <= tierOf(club));
   const objective = eligible[Math.floor(rng() * eligible.length)];
   return { ...base, objective, amount: Math.round(annual * OBJECTIVES[objective].share * scale) };

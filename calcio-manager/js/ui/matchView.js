@@ -293,7 +293,7 @@ export function renderLiveMatch(container, { match, roundLabel, onFinish, onBack
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     const onControl = e.target && e.target.closest && e.target.closest('button, input, select, textarea, a');
     if (e.code === 'Space' && !finished && !onControl) { e.preventDefault(); toggle(); }
-    if ((e.key === 's' || e.key === 'S') && !finished) skipToEnd();
+    if ((e.key === 's' || e.key === 'S') && !finished && !onControl) skipToEnd();
   };
   document.addEventListener('keydown', onKey);
 

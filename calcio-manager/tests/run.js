@@ -801,14 +801,28 @@ import { findClub as _fc } from '../js/data/clubs.js';
 const TORINO = _fc('torino-fc');
 const freshState = (seed = 61) => createCareer({ clubId: 'torino-fc', managerName: 'Mister Staff', seed });
 
-test('staff: moltiplicatori di reparto con crepe oltre i 3 addetti', () => {
+test('staff: moltiplicatori di reparto a plateau (+3% massimo, nessuna penalità)', () => {
   assert.equal(departmentMultiplier(0), 1);
   assert.equal(departmentMultiplier(1), 1.01);
   assert.equal(departmentMultiplier(3), 1.03);
-  assert.ok(departmentMultiplier(4) < departmentMultiplier(3), 'il quarto addetto deve creare crepe');
-  assert.ok(departmentMultiplier(9) >= 0.9, 'il minimo è 0,90');
+  assert.equal(departmentMultiplier(4), 1.03, 'oltre tre unità l\'effetto resta al massimo');
+  assert.equal(departmentMultiplier(9), 1.03, 'nessuna crepa: la difesa non scende sotto zero');
   const crowd = ['allenatore', 'allenatore', 'vice_allenatore', 'vice_allenatore', 'match_analyst', 'match_analyst', 'medico', 'medico'].map((roleId) => ({ roleId }));
-  assert.ok(staffEffects(crowd).warnings.some((w) => /Difesa.*crepe/.test(w)));
+  assert.ok(staffEffects(crowd).warnings.some((w) => /Difesa.*costano senza aumentarla/.test(w)));
+});
+
+test('staff: il secondo addetto ha effetto visibile e l\'anteprima mostra il guadagno', () => {
+  const one = [{ roleId: 'medico' }];
+  const pv = hirePreview(one, 'medico', 60);
+  assert.ok(pv.rows.some((r) => r.gain > 0), 'il secondo addetto deve avere un guadagno non nullo');
+  // Reparto difesa saturato (somma >= 3): un altro addetto di difesa non aggiunge nulla.
+  const saturated = [];
+  for (const roleId of ['medico', 'fisioterapista', 'match_analyst', 'allenatore', 'vice_allenatore', 'medico', 'fisioterapista', 'match_analyst']) {
+    if (staffEffects(saturated).sums.defense < 3) saturated.push({ roleId, id: `x${saturated.length}` });
+  }
+  assert.ok(staffEffects(saturated).sums.defense >= 3, 'il reparto deve essere saturo');
+  assert.equal(hirePreview(saturated, 'medico', 60).noGain, true);
+  assert.ok(channelMultiplier(3.25) >= channelMultiplier(3), 'il canale non scende oltre la soglia');
 });
 
 test('staff: assunzione paga la firma, rifiuta cassa insufficiente e durata non valida', () => {
@@ -866,7 +880,9 @@ test('forza squadra: numero visibile tra 1 e 99, null senza formazione completa'
 
 test('idee: condizioni globali (forza 58, cassa >10%, 2 vittorie su 5) e massimo per stagione', () => {
   const st = freshState();
-  assert.equal(ideaEligible(st, TORINO, IDEA_RULES.minStrength - 1, 5), false);
+  assert.equal(ideaEligible(st, TORINO, ideaMinStrength(TORINO) - 1, 5), false);
+  assert.equal(ideaMinStrength({ reputation: 50 }), IDEA_RULES.minStrengthSmall, 'squadra piccola: soglia 60');
+  assert.equal(ideaMinStrength({ reputation: 70 }), IDEA_RULES.minStrength, 'squadra grande: soglia 62');
   assert.equal(ideaEligible({ ...st, budget: { ...st.budget, cash: 0 } }, TORINO, 70, 5), false);
   assert.equal(ideaEligible(st, TORINO, 70, 2), false);
   assert.equal(ideaEligible(st, TORINO, 70, 3), true);
@@ -927,10 +943,11 @@ test('staff: un reparto tecnico con più addetti non domina (Monte Carlo)', () =
 // ---------- Fase 5.1: affidabilità, validazione, economia, idee, numeri ----------
 
 import { budgetOf, talentTarget } from '../js/engine/staff.js';
+import { hirePreview, channelMultiplier } from '../js/engine/staff.js';
 import { requestLoan, acceptLoanProposal, repayLoan, bankTerms, maybeOfferLoan, answerClubRequest, tickLoans, BANKS, TERM_ROUNDS, RATE } from '../js/engine/loans.js';
-import { makeSponsorOffer, acceptSponsorOffer, sponsorsRound, sponsorsSeasonEnd, maybeSponsorOffer, sponsorsProblem, OBJECTIVES, valueScale } from '../js/engine/sponsors.js';
+import { makeSponsorOffer, acceptSponsorOffer, sponsorsRound, sponsorsSeasonEnd, maybeSponsorOffer, sponsorsProblem, OBJECTIVES, valueScale, SPONSOR_RULES } from '../js/engine/sponsors.js';
 import { migrateCareer } from '../js/engine/state.js';
-import { ideaChance } from '../js/engine/staff.js';
+import { ideaChance, ideaMinStrength } from '../js/engine/staff.js';
 import { readSaveStatus, CORRUPT_KEY } from '../js/storage/saves.js';
 
 class MemStore {
@@ -1166,7 +1183,9 @@ test('6 club: le richieste dei club arrivano nella lista; accettare alle condizi
   const counter = answerClubRequest(withReq, r.id, { accept: true, rate: r.maxRate }, club).state;
   assert.equal(counter.lent[0].rate, r.maxRate);
   const tooHigh = answerClubRequest(withReq, r.id, { accept: true, rate: r.maxRate + 0.01 }, club);
-  assert.match(tooHigh.error, /rifiuta/);
+  assert.match(tooHigh.error, /non accetta/);
+  assert.doesNotMatch(tooHigh.error, /%|massimo/, 'il rifiuto non rivela il tasso massimo');
+  assert.equal(tooHigh.state.loanBoard.clubRequests.length, 0, 'il tentativo chiude la richiesta');
   assert.equal(answerClubRequest(withReq, r.id, { accept: false }, club).state.loanBoard.clubRequests.length, 0);
 });
 
@@ -1374,3 +1393,33 @@ test('6.1 stili: offensivo non domina e difensivo aiuta la squadra più debole (
 });
 
 console.log(`\n${passed} controlli superati.`);
+
+// Playtest c45ace4, pagine 7–12 (fase 6.2 prep).
+test('prestiti: dopo due proroghe non si chiedono né si accettano nuovi prestiti', () => {
+  const st = freshState();
+  const old = { id: 'p-old', lenderKind: 'banca', lenderId: 'rivalto', lenderName: 'Credito Rivalto', principal: 100, rate: 0.05, takenMatchday: 1, dueMatchday: 2, extended: true, extensions: 2 };
+  const blocked = { ...st, loans: [old], debt: 100 };
+  assert.match(requestLoan(blocked, { amount: 100, rounds: 10 }, TORINO, []).error, /prorogato due volte/);
+  const fresh = { ...st, loans: [{ ...old, extensions: 1 }], debt: 100 };
+  assert.ok(requestLoan(fresh, { amount: 100, rounds: 10 }, TORINO, []).state, 'con una sola proroga si può ancora chiedere');
+});
+
+test('import: campi annidati sconosciuti rifiutati con il nome del campo', () => {
+  const st = freshState();
+  const bad = { ...st, squad: st.squad.map((p, i) => (i === 0 ? { ...p, hack: 1 } : p)) };
+  assert.match(careerProblem(bad) || '', /campo non riconosciuto.*hack/);
+  const badLoan = { ...st, loans: [{ id: 'x', lenderKind: 'banca', lenderId: 'rivalto', lenderName: 'R', principal: 10, rate: 0.05, takenMatchday: 1, dueMatchday: 5, extra: true }], debt: 10 };
+  assert.match(careerProblem(badLoan) || '', /campo non riconosciuto.*extra/);
+});
+
+test('talento: non sceglie mai un titolare, anche con formazione automatica', () => {
+  const st = { ...freshState(), tactics: undefined };
+  const starters = new Set(defaultTactics(st.squad).starters);
+  const target = talentTarget(st);
+  if (target) assert.equal(starters.has(target.id), false, 'il bersaglio non è un titolare automatico');
+});
+
+test('sponsor bonus: 0,5% del budget per vittoria e durata massima 20 giornate', () => {
+  assert.equal(SPONSOR_RULES.bonusPerWin, 0.005);
+  assert.ok(Math.max(...SPONSOR_RULES.bonusDurations) <= 20);
+});

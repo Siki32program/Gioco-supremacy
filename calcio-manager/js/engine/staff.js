@@ -4,6 +4,7 @@
 // idee rare con anti-ripetizione e talento limitato.
 import { makeRng, hashSeed } from './rng.js';
 import { slotValues } from './match.js';
+import { defaultTactics } from './tactics.js';
 
 export const ROUNDS_PER_SEASON = 38; // stipendi, incassi e interessi sono ripartiti sulle giornate
 export const DEPARTMENTS = {
@@ -49,9 +50,10 @@ export const OPERATING = { incomeShare: 0.85, costShare: 0.85 };
 // Idee dello staff: rare e geniali (probabilità 7% per giornata quando le condizioni sono vere).
 export const IDEA_RULES = {
   minStrength: 62,
+  minStrengthSmall: 60,
   minCashShare: 0.10,
   minWinsLast5: 3,
-  chancePerRound: 0.07,
+  chancePerRound: 0.09,
   // Le squadre piccole ricevono più idee: la probabilità cresce con la distanza dalla reputazione massima.
   smallClubBoost: 1.5,
   maxPerSeason: 2,
@@ -62,6 +64,7 @@ export const IDEA_RULES = {
 const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round2 = (v) => Math.round(v * 100) / 100;
+const round4 = (v) => Math.round(v * 10000) / 10000;
 
 export function roleOf(id) {
   return has(STAFF_ROLES, id) ? STAFF_ROLES[id] : null;
@@ -73,11 +76,29 @@ export function annualBudgetOf(reputation) {
 }
 
 // Moltiplicatore di un canale con somma di pesi S.
-// Fino a 3 unità collaborano: +1% ciascuna. Oltre, ogni unità in più fa perdere il 2% (crepe). Minimo 0,90.
+// Fino a 3 unità collaborano: +1% ciascuna. Oltre la soglia l'effetto resta al massimo (+3%): nessuna penalità,
+// ma il costo cresce. Non arrotondato: il secondo addetto (peso 0,5) deve restare visibile.
+export const CHANNEL_CAP = 3;
 export function channelMultiplier(S) {
   if (S <= 0) return 1;
-  const m = S <= 3 ? 1 + 0.01 * S : clamp(1.03 - 0.02 * (S - 3), 0.9, 1.03);
-  return round2(m);
+  return 1 + 0.01 * Math.min(S, CHANNEL_CAP);
+}
+
+// Anteprima prima di assumere: per ogni canale, moltiplicatore prima e dopo, con il prossimo addetto.
+export function hirePreview(staff, roleId, reputation) {
+  const role = roleOf(roleId);
+  if (!role) return null;
+  const before = staffEffects(staff);
+  const after = staffEffects([...(staff || []), { id: 'anteprima', roleId, name: role.label }]);
+  const rows = CHANNELS.filter((ch) => role.channels[ch] !== undefined).map((ch) => ({
+    channel: ch,
+    label: CHANNEL_LABEL[ch],
+    before: before.mult[ch],
+    after: after.mult[ch],
+    gain: round4(after.mult[ch] - before.mult[ch]),
+  }));
+  const noGain = rows.length > 0 && rows.every((r) => r.gain <= 0);
+  return { rows, noGain, warning: noGain ? `${role.label}: su questi canali l'effetto è già al massimo. Costa ${salaryFor(roleId, reputation, (staff || []).filter((s) => s.roleId === roleId).length + 1)} mila € l'anno senza aumentare l'efficacia.` : null };
 }
 
 // Moltiplicatore per numero di addetti (uso semplice e test): equivale a un canale con peso 1 per addetto.
@@ -114,11 +135,11 @@ export function staffEffects(staff) {
     for (const [ch, w] of Object.entries(role.channels)) sums[ch] += w * factor;
   }
   const mult = {};
-  for (const ch of CHANNELS) mult[ch] = channelMultiplier(round2(sums[ch]));
+  for (const ch of CHANNELS) mult[ch] = channelMultiplier(sums[ch]);
   const counts = countByDept(staff);
   const warnings = [];
   for (const ch of CHANNELS) {
-    if (sums[ch] > 3) warnings.push(`${CHANNEL_LABEL[ch]}: troppi addetti, crepe (efficacia ${Math.round((mult[ch] - 1) * 100)}%)`);
+    if (sums[ch] > CHANNEL_CAP) warnings.push(`${CHANNEL_LABEL[ch]}: oltre ${CHANNEL_CAP} unità l'efficacia è al massimo (+${Math.round((mult[ch] - 1) * 100)}%): gli addetti in più costano senza aumentarla`);
   }
   if (!(staff || []).some((s) => s.roleId === 'allenatore')) warnings.push('Nessun allenatore assunto');
   return { counts, sums, mult, warnings };
@@ -270,7 +291,7 @@ export const IDEA_KINDS = {
   },
   talento_panchina: {
     title: 'Un giovane dalla panchina',
-    text: 'Il settore giovanile segnala la riserva più promettente: +1 di valutazione, senza superare il suo potenziale. Un solo giocatore per carriera.',
+    text: 'Il settore giovanile segnala la riserva più promettente: +1 di valutazione, senza superare il suo potenziale. Ogni riserva riceve il bonus una sola volta; mai un titolare.',
     effect: { kind: 'talent', amount: 1 },
   },
 };
@@ -279,18 +300,22 @@ export const IDEA_KIND_IDS = Object.keys(IDEA_KINDS);
 // Bersaglio del talento: la riserva migliore che non ha ancora ricevuto l'idea e può crescere.
 export function talentTarget(state) {
   const done = new Set(state.ideas?.talentDone || []);
-  const starters = new Set(state.tactics?.starters || []);
+  const saved = state.tactics?.starters;
+  const starters = new Set(saved && saved.length === 11 ? saved : defaultTactics(state.squad || []).starters);
   const candidates = (state.squad || []).filter((p) => !starters.has(p.id) && !done.has(p.id) && p.overall < (p.potential ?? p.overall));
   if (!candidates.length) return null;
   return [...candidates].sort((a, b) => b.overall - a.overall || a.id.localeCompare(b.id))[0];
 }
+
+// Soglia di forza relativa alla fascia del club: 60 per le squadre piccole (reputazione sotto 55), 62 per le altre.
+export const ideaMinStrength = (club) => (club.reputation < 55 ? IDEA_RULES.minStrengthSmall : IDEA_RULES.minStrength);
 
 // Condizioni globali per proporre un'idea.
 export function ideaEligible(state, club, strength, winsLast5) {
   const ideas = state.ideas || { pending: [], seasonCount: {}, boosts: [] };
   if ((ideas.pending || []).length > 0) return false;
   if ((ideas.seasonCount?.[String(state.season)] || 0) >= IDEA_RULES.maxPerSeason) return false;
-  if (strength === null || strength < IDEA_RULES.minStrength) return false;
+  if (strength === null || strength < ideaMinStrength(club)) return false;
   const budget = budgetOf(state, club);
   if (budget.cash / budget.annual <= IDEA_RULES.minCashShare) return false;
   if (winsLast5 < IDEA_RULES.minWinsLast5) return false;
