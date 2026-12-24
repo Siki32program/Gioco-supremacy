@@ -1,15 +1,16 @@
 // Club e campionati, ricavati dai dati reali openfootball (stagione in corso).
 // La reputazione (scala 35-85) deriva dalla classifica 2025-26: vedi tools/build-reputations.mjs.
 import { LEAGUES } from './leagues.js';
-import { REPUTATIONS, REPUTATION_FALLBACK } from './reputations.js';
+import { REPUTATIONS, REPUTATION_SOURCE, REPUTATION_FALLBACK } from './reputations.js';
 
 export function reputationFor(club) {
-  return REPUTATIONS[club.id] ?? REPUTATION_FALLBACK;
+  return Object.hasOwn(REPUTATIONS, club.id) ? REPUTATIONS[club.id] : REPUTATION_FALLBACK;
 }
 
 // Da dove viene il valore: "classifica" (dato reale 2025-26) oppure "stima" (valore di base).
+// Legge la provenienza dalla mappa generata: 'classifica', 'stima' o 'manuale'. Mai dedotta dalla presenza in tabella.
 export function reputationSourceFor(club) {
-  return club.id in REPUTATIONS ? 'classifica' : 'stima';
+  return Object.hasOwn(REPUTATION_SOURCE, club.id) ? REPUTATION_SOURCE[club.id] : 'stima';
 }
 
 export const LEAGUE_LIST = LEAGUES.map((l) => ({

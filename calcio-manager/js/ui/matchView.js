@@ -291,7 +291,8 @@ export function renderLiveMatch(container, { match, roundLabel, onFinish, onBack
     if (!root.isConnected) { document.removeEventListener('keydown', onKey); return; }
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if (e.code === 'Space' && !finished) { e.preventDefault(); toggle(); }
+    const onControl = e.target && e.target.closest && e.target.closest('button, input, select, textarea, a');
+    if (e.code === 'Space' && !finished && !onControl) { e.preventDefault(); toggle(); }
     if ((e.key === 's' || e.key === 'S') && !finished) skipToEnd();
   };
   document.addEventListener('keydown', onKey);

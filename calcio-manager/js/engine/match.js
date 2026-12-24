@@ -111,15 +111,15 @@ function makeSide(team, side) {
   };
 }
 
-// Effetto dello staff sulle forze di reparto: il reparto tecnico agisce su attacco, centrocampo e difesa,
-// il reparto medico solo sulla difesa. Senza staff (squadre generate) i moltiplicatori valgono 1.
-function withStaff(team, f) {
+// Effetto dello staff sulle forze di reparto: ogni reparto ha il suo moltiplicatore (attacco, centrocampo, difesa).
+// Senza staff (squadre generate) i moltiplicatori valgono 1.
+export function withStaff(team, f) {
   const m = team.staffMult;
   if (!m) return f;
   return {
-    attack: f.attack * m.tecnico,
-    midfield: f.midfield * m.tecnico,
-    defense: f.defense * m.tecnico * m.medico,
+    attack: f.attack * (m.attack ?? 1),
+    midfield: f.midfield * (m.midfield ?? 1),
+    defense: f.defense * (m.defense ?? 1),
   };
 }
 

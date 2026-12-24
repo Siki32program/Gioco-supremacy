@@ -26,13 +26,25 @@ export function withResults(league, leagueResults = {}) {
   };
 }
 
+// Moltiplicatori dello staff per il club dell'utente (anche per report e anteprime).
+// Il bonus delle idee si somma al moltiplicatore di ciascun reparto.
+export function userStaffMult(state) {
+  const { mult } = staffEffects(state.staff);
+  const boost = activeTechBoost(state);
+  return {
+    attack: round2(mult.attack + boost),
+    midfield: round2(mult.midfield + boost),
+    defense: round2(mult.defense + boost),
+    income: mult.income,
+  };
+}
+const round2 = (v) => Math.round(v * 100) / 100;
+
 // Rosa di un club: quella salvata per il club dell'utente, altrimenti una generata con il seme della carriera.
 export function teamFor(state, clubId) {
   const club = findClub(clubId);
   if (clubId === state.clubId) {
-    const { mult } = staffEffects(state.staff);
-    const staffMult = { tecnico: Math.round((mult.tecnico + activeTechBoost(state)) * 100) / 100, medico: mult.medico };
-    return { name: club.name, squad: state.squad, tactics: state.tactics || null, staffMult };
+    return { name: club.name, squad: state.squad, tactics: state.tactics || null, staffMult: userStaffMult(state) };
   }
   const rng = makeRng(hashSeed(state.seed, 'rosa', clubId));
   return { name: club.name, squad: generateSquad({ reputation: club.reputation, rng }) };

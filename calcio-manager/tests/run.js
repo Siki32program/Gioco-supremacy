@@ -636,9 +636,9 @@ test('prossima partita: il club la trova e non la considera giocata', () => {
   assert.equal(f.isHome ? f.homeName : f.awayName, findClub('torino-fc').name);
 });
 
-test('carriera v3: campi di risultati e cronologia presenti', () => {
+test('carriera: versione corrente 4 con campi di risultati e cronologia', () => {
   const s = createCareer({ clubId: 'torino-fc', managerName: 'Mister Versione', seed: 1 });
-  assert.equal(s.version, 3);
+  assert.equal(s.version, 4);
   assert.deepEqual(s.results, {});
   assert.deepEqual(s.history, []);
   assert.ok(validateCareer(s));
@@ -807,7 +807,8 @@ test('staff: moltiplicatori di reparto con crepe oltre i 3 addetti', () => {
   assert.equal(departmentMultiplier(3), 1.03);
   assert.ok(departmentMultiplier(4) < departmentMultiplier(3), 'il quarto addetto deve creare crepe');
   assert.ok(departmentMultiplier(9) >= 0.9, 'il minimo è 0,90');
-  assert.ok(staffEffects([{ roleId: 'allenatore' }, { roleId: 'preparatore' }, { roleId: 'scout' }, { roleId: 'match_analyst' }, { roleId: 'vice_allenatore' }]).warnings.some((w) => /crepe/.test(w)));
+  const crowd = ['allenatore', 'allenatore', 'vice_allenatore', 'vice_allenatore', 'match_analyst', 'match_analyst', 'medico', 'medico'].map((roleId) => ({ roleId }));
+  assert.ok(staffEffects(crowd).warnings.some((w) => /Difesa.*crepe/.test(w)));
 });
 
 test('staff: assunzione paga la firma, rifiuta cassa insufficiente e durata non valida', () => {
@@ -829,8 +830,12 @@ test('staff: licenziamento con penale sugli anni residui, rinnovo estende il con
   let st = freshState();
   st = hireStaff(st, { roleId: 'medico', name: 'Anna Sole', years: 3, season: 1 }, TORINO).state;
   const id = st.staff[0].id;
-  const renewed = renewStaff(st, id, 1).state;
-  assert.equal(renewed.staff[0].expiresSeason, 3 + 2, "il rinnovo parte dalla scadenza");
+  const renewed = renewStaff(st, id, 1, TORINO);
+  assert.match(renewed.error, /massimo/);
+  const short = hireStaff(freshState(), { roleId: 'medico', name: 'Breve', years: 1, season: 1 }, TORINO).state;
+  const extended = renewStaff(short, short.staff[0].id, 1, TORINO);
+  assert.equal(extended.state.staff[0].expiresSeason, 3);
+  assert.ok(extended.fee > 0);
   const fired = dismissStaff(st, id, TORINO, 1);
   assert.equal(fired.state.staff.length, 0);
   assert.equal(fired.penalty, Math.round(st.staff[0].salary * 0.5 * 3));
@@ -838,14 +843,17 @@ test('staff: licenziamento con penale sugli anni residui, rinnovo estende il con
 
 test('staff: stipendi e incassi per giornata; la cassa cambia dopo una giornata giocata', () => {
   let st = freshState();
-  st = hireStaff(st, { roleId: 'responsabile_finanziario', name: 'Carlo Fin', years: 1, season: 1 }, TORINO).state;
+  st = hireStaff(st, { roleId: 'allenatore', name: 'Carlo Coach', years: 1, season: 1 }, TORINO).state;
   const f = roundFinance(st, TORINO);
-  assert.ok(f.income > 0 && f.wages > 0);
+  assert.ok(f.income > 0 && f.wages > 0 && f.net < 0);
   const plan = planRound(st);
   assert.equal(plan.status, 'ok');
   const after = commitRound(st, plan);
   assert.equal(after.budget.cash, st.budget.cash + f.net);
   assert.notEqual(after.budget.cash, st.budget.cash);
+  // Senza staff, incassi e costi di gestione si compensano: la cassa non cresce da sola.
+  const bare = commitRound(freshState(), planRound(freshState()));
+  assert.equal(bare.budget.cash, freshState().budget.cash);
 });
 
 test('forza squadra: numero visibile tra 1 e 99, null senza formazione completa', () => {
@@ -860,8 +868,8 @@ test('idee: condizioni globali (forza 58, cassa >10%, 2 vittorie su 5) e massimo
   const st = freshState();
   assert.equal(ideaEligible(st, TORINO, IDEA_RULES.minStrength - 1, 5), false);
   assert.equal(ideaEligible({ ...st, budget: { ...st.budget, cash: 0 } }, TORINO, 70, 5), false);
-  assert.equal(ideaEligible(st, TORINO, 70, 1), false);
-  assert.equal(ideaEligible(st, TORINO, 70, 2), true);
+  assert.equal(ideaEligible(st, TORINO, 70, 2), false);
+  assert.equal(ideaEligible(st, TORINO, 70, 3), true);
   const capped = { ...st, ideas: { pending: [], seasonCount: { '1': IDEA_RULES.maxPerSeason }, boosts: [] } };
   assert.equal(ideaEligible(capped, TORINO, 70, 5), false);
 });
@@ -890,8 +898,8 @@ test('idee: il bonus tecnico dura per le giornate indicate', () => {
 test('staff: stato con staff o bilancio non validi viene rifiutato', () => {
   const st = freshState();
   assert.ok(validateCareer({ ...st, staff: [] }));
-  assert.match(careerProblem({ ...st, staff: [{ roleId: 'inventato', name: 'X', salary: 10, expiresSeason: 1 }] }), /ruolo dello staff/);
-  assert.match(careerProblem({ ...st, budget: { annual: 0, cash: 10 } }), /bilancio/);
+  assert.match(careerProblem({ ...st, staff: [{ id: 's1', roleId: 'inventato', name: 'X', salary: 10, years: 1, expiresSeason: 1 }] }), /ruolo dello staff/);
+  assert.match(careerProblem({ ...st, budget: { annual: 0, cash: 10 } }), /budget annuo|bilancio/);
   assert.ok(validateCareer({ ...st, staff: undefined, budget: undefined, ideas: undefined }), 'carriere senza campi nuovi restano valide');
 });
 
@@ -902,7 +910,7 @@ test('staff: un reparto tecnico con più addetti non domina (Monte Carlo)', () =
   const winsWith = (mult) => {
     let w = 0;
     for (let i = 0; i < N; i++) {
-      const home = { name: 'T', squad: sqA, tactics: defaultTactics(sqA), staffMult: { tecnico: mult, medico: 1 } };
+      const home = { name: 'T', squad: sqA, tactics: defaultTactics(sqA), staffMult: { attack: mult, midfield: mult, defense: mult } };
       const m = simulateMatch({ home, away: { name: 'A', squad: sqB }, rng: makeRng(12000 + i) });
       if (m.hg > m.ag) w += 1;
     }
@@ -912,6 +920,167 @@ test('staff: un reparto tecnico con più addetti non domina (Monte Carlo)', () =
   const boosted = winsWith(departmentMultiplier(3));
   assert.ok(boosted >= base - 0.05, `il reparto tecnico non deve peggiorare: ${boosted} vs ${base}`);
   assert.ok(boosted < 0.6, `il reparto tecnico non deve dominare: ${boosted}`);
+});
+
+// ---------- Fase 5.1: affidabilità, validazione, economia, idee, numeri ----------
+
+import { takeLoan, repayLoan, budgetOf, talentTarget } from '../js/engine/staff.js';
+import { migrateCareer } from '../js/engine/state.js';
+import { readSaveStatus, CORRUPT_KEY } from '../js/storage/saves.js';
+
+class MemStore {
+  constructor(failOn = null) { this.m = new Map(); this.failOn = failOn; this.writes = 0; }
+  getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
+  setItem(k, v) {
+    this.writes += 1;
+    if (this.failOn && this.failOn(k, this.writes)) throw new Error('QuotaExceededError (test)');
+    this.m.set(k, String(v));
+  }
+  removeItem(k) { this.m.delete(k); }
+}
+
+test('5.1 salvataggi: sostituzione fallita non tocca autosave né backup (byte per byte)', () => {
+  const a = createCareer({ clubId: 'ssc-napoli', managerName: 'Primo Stato', seed: 201 });
+  const b = createCareer({ clubId: 'torino-fc', managerName: 'Secondo Stato', seed: 202 });
+  const store = new MemStore();
+  replaceAutosave(store, a, 'iniziale');
+  replaceAutosave(store, b, 'sostituzione');
+  const autoBefore = store.getItem(AUTOSAVE_KEY);
+  const backupBefore = store.getItem(BACKUP_KEY);
+  const c = createCareer({ clubId: 'juventus-fc', managerName: 'Terzo Stato', seed: 203 });
+  const failing = new MemStore((k) => k === AUTOSAVE_KEY);
+  failing.m = new Map(store.m);
+  assert.throws(() => replaceAutosave(failing, c, 'fallisce'), /annullata|nessuna modifica/);
+  assert.equal(failing.getItem(AUTOSAVE_KEY), autoBefore);
+  assert.equal(failing.getItem(BACKUP_KEY), backupBefore);
+});
+
+test('5.1 salvataggi: un salvataggio corrotto non viene perso in silenzio', () => {
+  const store = new MemStore();
+  store.setItem(AUTOSAVE_KEY, '{"version":4,"tronc');
+  assert.equal(readSaveStatus(store, AUTOSAVE_KEY).status, 'corrupt');
+  const c = createCareer({ clubId: 'ssc-napoli', managerName: 'Nuovo Inizio', seed: 204 });
+  replaceAutosave(store, c, 'nuova carriera');
+  assert.equal(store.getItem(CORRUPT_KEY), '{"version":4,"tronc');
+  assert.equal(loadAutosave(store).clubId, 'ssc-napoli');
+});
+
+test('5.1 salvataggi: eliminazione di uno slot lascia il backup dello stato valido', () => {
+  const store = new MemStore();
+  const a = createCareer({ clubId: 'ssc-napoli', managerName: 'Da Slot', seed: 205 });
+  saveSlot(store, 1, a);
+  deleteSlot(store, 1);
+  assert.equal(readSaveStatus(store, 'calcio-manager:slot:1').status, 'empty');
+  assert.equal(loadBackup(store).state.manager.name, 'Da Slot');
+});
+
+test('5.1 import: chiavi di prototipo, infiniti e ruoli/stili inventati sono rifiutati in italiano', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Import Test', seed: 206 });
+  assert.throws(() => parseImport('{"__proto__":{"x":1}}'), /non consentita|non valido/);
+  const bigCash = JSON.stringify({ ...st, budget: { ...st.budget, cash: 1e15 } });
+  assert.throws(() => parseImport(bigCash), /cassa non valida/);
+  const inf = JSON.stringify(st).replace('"seed":', '"seed":1e999,"x":');
+  assert.throws(() => parseImport(inf), /non valido|non consentito|numero/);
+  assert.throws(() => parseImport(JSON.stringify({ ...st, staff: [{ id: 's1', roleId: 'toString', name: 'X', salary: 5, years: 1, expiresSeason: 1 }] })), /ruolo dello staff/);
+  assert.throws(() => parseImport(JSON.stringify({ ...st, tactics: { starters: [], bench: [], style: 'toString' } })), /formazione|stile/);
+  const bom = '\uFEFF' + JSON.stringify(st);
+  assert.equal(parseImport(bom).clubId, 'ssc-napoli');
+});
+
+test('5.1 validazione: giornata oltre il calendario, budget incoerente, debito oltre il limite', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Limiti Test', seed: 207 });
+  assert.match(careerProblem({ ...st, matchday: 500 }), /giornata/);
+  assert.match(careerProblem({ ...st, budget: { ...st.budget, annual: 99999 } }), /budget annuo/);
+  assert.match(careerProblem({ ...st, debt: 999999 }), /debito/);
+});
+
+test('5.1 idee: l\'effetto è quello canonico del tipo, mai quello presente nel file', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Idea Forgiata', seed: 208 });
+  const forged = { ...st, ideas: { pending: [{ id: 'bonus_sponsor-1-1', kindId: 'bonus_sponsor', expiresMatchday: 9, effect: { kind: 'cash', share: 1000 } }], seasonCount: {}, boosts: [], talentDone: [] } };
+  const before = budgetOf(forged, findClub('ssc-napoli')).cash;
+  const r = answerIdea(forged, 'bonus_sponsor-1-1', true, findClub('ssc-napoli'), forged.squad).state;
+  assert.equal(r.budget.cash, before + Math.round(findClub('ssc-napoli').reputation * 100 * 0.02));
+});
+
+test('5.1 idee: bonus tecnico attivo per esattamente cinque partite, con tetto +3%', () => {
+  let st = { ...createCareer({ clubId: 'ssc-napoli', managerName: 'Bonus Test', seed: 209 }), matchday: 4 };
+  const pending = (id) => ({ id, kindId: 'lavoro_mirato', expiresMatchday: 99 });
+  st = { ...st, ideas: { pending: [pending('a')], seasonCount: {}, boosts: [], talentDone: [] } };
+  const one = answerIdea(st, 'a', true, findClub('ssc-napoli'), st.squad).state;
+  const at = (s, m) => activeTechBoost({ ...s, matchday: m });
+  assert.equal(at(one, 4), 0.02);
+  assert.equal(at(one, 8), 0.02);
+  assert.equal(at(one, 9), 0);
+  const two = { ...one, ideas: { ...one.ideas, pending: [pending('b')] } };
+  const both = answerIdea(two, 'b', true, findClub('ssc-napoli'), two.squad).state;
+  assert.equal(at(both, 5), 0.03);
+});
+
+test('5.1 idee: talento +1 al massimo fino al potenziale, una sola volta per giocatore', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Talento Test', seed: 210 });
+  const target = talentTarget(st);
+  assert.ok(target, 'serve una riserva che possa crescere');
+  const squad = st.squad.map((p) => (p.id === target.id ? { ...p, overall: p.potential } : p));
+  const capped = { ...st, squad, ideas: { pending: [{ id: 't1', kindId: 'talento_panchina', expiresMatchday: 99 }], seasonCount: {}, boosts: [], talentDone: [] } };
+  const r = answerIdea(capped, 't1', true, findClub('ssc-napoli'), squad).state;
+  assert.equal(r.squad.find((p) => p.id === target.id).overall, target.potential);
+  assert.notEqual(talentTarget(r)?.id, target.id, 'lo stesso giocatore non riceve di nuovo il talento');
+});
+
+test('5.1 staff: terzo addetto dello stesso ruolo rifiutato, secondo costa il doppio e vale la metà', () => {
+  let st = freshState();
+  const a = hireStaff(st, { roleId: 'scout', name: 'Uno', years: 1, season: 1 }, TORINO);
+  const b = hireStaff(a.state, { roleId: 'scout', name: 'Due', years: 1, season: 1 }, TORINO);
+  assert.equal(b.cost.salary, a.cost.salary * 2);
+  assert.match(hireStaff(b.state, { roleId: 'scout', name: 'Tre', years: 1, season: 1 }, TORINO).error, /al massimo 2/);
+  const eff1 = staffEffects(a.state.staff).sums.attack;
+  const eff2 = staffEffects(b.state.staff).sums.attack;
+  assert.ok(Math.abs((eff2 - eff1) - 0.25) < 1e-9, 'il secondo scout vale la metà del primo (0,5 × 0,5)');
+});
+
+test('5.1 staff: cassa negativa blocca assunzioni e rinnovi; prestito entro il limite e rimborso', () => {
+  let st = freshState();
+  st = { ...st, budget: { ...st.budget, cash: -10 } };
+  assert.match(hireStaff(st, { roleId: 'medico', name: 'X', years: 1, season: 1 }, TORINO).error, /cassa negativa/);
+  const loan = takeLoan(freshState(), 500, TORINO);
+  assert.equal(loan.state.debt, 500);
+  assert.match(takeLoan(freshState(), 999999, TORINO).error, /limite/);
+  const back = repayLoan(loan.state, 200, TORINO);
+  assert.equal(back.state.debt, 300);
+  assert.ok(roundFinance(loan.state, TORINO).interest > 0);
+});
+
+test('5.1 staff: il rinnovo ha un costo e non supera due anni oltre la stagione', () => {
+  const st = hireStaff(freshState(), { roleId: 'medico', name: 'Lungo', years: 3, season: 1 }, TORINO).state;
+  const r = renewStaff(st, st.staff[0].id, 1, TORINO);
+  assert.match(r.error, /massimo/);
+  const short = hireStaff(freshState(), { roleId: 'medico', name: 'Breve', years: 1, season: 1 }, TORINO).state;
+  const ok = renewStaff(short, short.staff[0].id, 1, TORINO);
+  assert.ok(ok.fee > 0);
+});
+
+test('5.1 migrazione: una carriera versione 3 diventa versione 4 con valori predefiniti', () => {
+  const v4 = createCareer({ clubId: 'ssc-napoli', managerName: 'Vecchio Salvataggio', seed: 211 });
+  const { staff, budget, debt, ideas, ...rest } = v4;
+  const old = { ...rest, version: 3 };
+  const migrated = migrateCareer(old);
+  assert.equal(migrated.version, 4);
+  assert.ok(validateCareer(migrated));
+  assert.deepEqual(migrated.staff, []);
+});
+
+test('5.1 reputazioni: provenienza letta dalla mappa, nessun fallback etichettato come classifica', () => {
+  const stima = CLUBS.filter((c) => c.reputationSource === 'stima').length;
+  const classifica = CLUBS.filter((c) => c.reputationSource === 'classifica').length;
+  assert.equal(classifica + stima, CLUBS.length);
+  assert.equal(stima, CLUBS.length - REPUTATION_COVERAGE.matched);
+  for (const c of CLUBS) if (c.reputationSource === 'stima') assert.equal(c.reputation, 44);
+});
+
+test('5.1 report avversario: la frase indica chiaramente chi gioca in casa', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Report Test', seed: 212 });
+  const rep = opponentReport(st);
+  assert.equal(typeof rep.isHome, 'boolean');
 });
 
 console.log(`\n${passed} controlli superati.`);
