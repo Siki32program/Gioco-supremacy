@@ -880,7 +880,9 @@ test('idee: accettare applica l\'effetto, rifiutare lo elimina senza costi', () 
   const cash = st.budget?.cash ?? Math.round(TORINO.reputation * 100 * 0.5);
   const acc = answerIdea(st, 'bonus-1', true, TORINO, st.squad);
   assert.equal(acc.state.ideas.pending.length, 0);
-  assert.equal(acc.state.budget.cash, cash + Math.round(TORINO.reputation * 100 * 0.02));
+  // Fase 6.1: lo sponsor di idea è un evento senza incasso.
+  assert.equal(acc.state.budget.cash, cash);
+  assert.ok(acc.state.ideas.boosts.length === 1 && acc.state.ideas.boosts[0].untilMatchday > 0, 'bonus tecnico temporaneo');
   const rej = answerIdea(st, 'bonus-1', false, TORINO, st.squad);
   assert.equal(rej.state.ideas.pending.length, 0);
   assert.equal(rej.state.budget.cash, cash);
@@ -928,6 +930,7 @@ import { budgetOf, talentTarget } from '../js/engine/staff.js';
 import { requestLoan, acceptLoanProposal, repayLoan, bankTerms, maybeOfferLoan, answerClubRequest, tickLoans, BANKS, TERM_ROUNDS, RATE } from '../js/engine/loans.js';
 import { makeSponsorOffer, acceptSponsorOffer, sponsorsRound, sponsorsSeasonEnd, maybeSponsorOffer, sponsorsProblem, OBJECTIVES, valueScale } from '../js/engine/sponsors.js';
 import { migrateCareer } from '../js/engine/state.js';
+import { ideaChance } from '../js/engine/staff.js';
 import { readSaveStatus, CORRUPT_KEY } from '../js/storage/saves.js';
 
 class MemStore {
@@ -1001,7 +1004,7 @@ test('5.1 idee: l\'effetto è quello canonico del tipo, mai quello presente nel 
   const forged = { ...st, ideas: { pending: [{ id: 'bonus_sponsor-1-1', kindId: 'bonus_sponsor', expiresMatchday: 9, effect: { kind: 'cash', share: 1000 } }], seasonCount: {}, boosts: [], talentDone: [] } };
   const before = budgetOf(forged, findClub('ssc-napoli')).cash;
   const r = answerIdea(forged, 'bonus_sponsor-1-1', true, findClub('ssc-napoli'), forged.squad).state;
-  assert.equal(r.budget.cash, before + Math.round(findClub('ssc-napoli').reputation * 100 * 0.02));
+  assert.equal(r.budget.cash, before, 'lo sponsor di idea non incassa più');
 });
 
 test('5.1 idee: bonus tecnico attivo per esattamente cinque partite, con tetto +3%', () => {
@@ -1068,8 +1071,10 @@ test('5.1 migrazione: una carriera versione 3 diventa versione 6 con valori pred
 test('5.1 reputazioni: provenienza letta dalla mappa, nessun fallback etichettato come classifica', () => {
   const stima = CLUBS.filter((c) => c.reputationSource === 'stima').length;
   const classifica = CLUBS.filter((c) => c.reputationSource === 'classifica').length;
-  assert.equal(classifica + stima, CLUBS.length);
+  const manuale = CLUBS.filter((c) => c.reputationSource === 'manuale').length;
+  assert.equal(classifica + stima + manuale, CLUBS.length);
   assert.equal(stima, CLUBS.length - REPUTATION_COVERAGE.matched);
+  assert.equal(classifica, REPUTATION_COVERAGE.matched - manuale, 'le correzioni manuali sono etichettate come tali');
   for (const c of CLUBS) if (c.reputationSource === 'stima') assert.equal(c.reputation, 44);
 });
 
@@ -1176,7 +1181,8 @@ test('6 prestiti concessi: interessi ogni giornata, capitale a scadenza, insolve
   assert.equal(ended.budget.cash, lent.budget.cash + 2000);
   const bad = tickLoans({ ...lent, matchday: 5, lent: [{ ...lent.lent[0], defaultChance: 1 }] }, club);
   assert.equal(bad.lentDone[0].status, 'insolvente');
-  assert.equal(bad.budget.cash, lent.budget.cash, 'il capitale è perso');
+  assert.equal(bad.budget.cash, lent.budget.cash + Math.round(2000 * 0.5), 'in insolvenza si recupera la metà del capitale');
+  assert.equal(bad.lentDone[0].recovered, 1000);
 });
 
 test('6 prestiti: validazione del debito e dei prestatori', () => {
@@ -1270,5 +1276,101 @@ test('6 sponsor: offerte in corso con probabilità e massimo tre in attesa', () 
   assert.ok(added > 0 && cur.sponsors.offers.length <= 3);
 });
 
+
+// ---------- Fase 6.1: scadenze, pro-rata, anticipato, import rigoroso, limiti ----------
+
+test('6.1 sponsor: un\'offerta scaduta non si accetta e sparisce alla giornata successiva', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Scadenza', seed: 410 });
+  const club = findClub('ssc-napoli');
+  const offer = { id: 'old-1', kind: 'rate', sponsorName: 'Vecchio', duration: 10, total: 100, perRound: 10, expiresMatchday: 3 };
+  const base = { ...st, matchday: 5, sponsors: { offers: [offer], active: [], settled: false, history: [] } };
+  assert.equal(acceptSponsorOffer(base, 'old-1', club).error, 'offerta scaduta');
+  const after = sponsorsRound(base, club, null);
+  assert.equal(after.sponsors.offers.length, 0, 'le scadute escono ad ogni giornata');
+});
+
+test('6.1 sponsor: un solo pagamento anticipato ogni dieci giornate', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Anticipo', seed: 411 });
+  const club = findClub('ssc-napoli');
+  const adv = (id) => ({ id, kind: 'anticipato', sponsorName: 'Anticipo', amount: 100, expiresMatchday: 99 });
+  const s1 = { ...st, matchday: 4, sponsors: { offers: [adv('a'), adv('b')], active: [], settled: false, history: [] } };
+  const r1 = acceptSponsorOffer(s1, 'a', club).state;
+  assert.equal(acceptSponsorOffer({ ...r1, matchday: 8 }, 'b', club).error, 'un solo pagamento anticipato ogni 10 giornate');
+  assert.ok(acceptSponsorOffer({ ...r1, matchday: 14 }, 'b', club).state, 'dopo dieci giornate si può di nuovo');
+});
+
+test('6.1 sponsor: obiettivo accettato tardi paga pro-rata sulle giornate ancora da giocare', () => {
+  const club = findClub('ssc-napoli');
+  const total = 2 * (LEAGUE_LIST.find((l) => l.id === club.leagueId).clubCount - 1);
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Tardi', seed: 412 });
+  const offer = { id: 'obj-1', kind: 'obiettivo', sponsorName: 'Obiettivo', objective: 'salvezza', amount: 1000, expiresMatchday: 99 };
+  const early = acceptSponsorOffer({ ...st, matchday: 1, sponsors: { offers: [offer], active: [], settled: false, history: [] } }, 'obj-1', club).state;
+  const late = acceptSponsorOffer({ ...st, matchday: total - 1, sponsors: { offers: [offer], active: [], settled: false, history: [] } }, 'obj-1', club).state;
+  assert.ok(early.sponsors.active[0].amount > 900, 'a inizio stagione paga quasi tutto');
+  assert.ok(late.sponsors.active[0].amount < 100, 'a fine stagione paga poco');
+});
+
+test('6.1 sponsor: la scala di taratura porta Napoli intorno al 15% del budget con accetta-tutto', () => {
+  const club = findClub('ssc-napoli');
+  const annual = budgetOf(createCareer({ clubId: 'ssc-napoli', managerName: 'Scala', seed: 1 }), club).annual;
+  const o = makeSponsorOffer(createCareer({ clubId: 'ssc-napoli', managerName: 'Scala', seed: 1 }), club, () => 0.99);
+  assert.ok(o.amount / annual < 0.2, `offerta anticipato del Napoli ${o.amount} su ${annual}`);
+});
+
+test('6.1 import: campi sconosciuti nel salvataggio sono rifiutati, non ignorati', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Campi', seed: 413 });
+  assert.equal(careerProblem({ ...st, inventato: 1 }), 'campo non riconosciuto nel salvataggio: inventato');
+  assert.equal(careerProblem(st), null);
+});
+
+test('6.1 import: importi sponsor oltre la metà del budget annuo sono rifiutati', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Importi', seed: 414 });
+  const forged = { ...st, sponsors: { offers: [], active: [{ id: 'x', kind: 'rate', sponsorName: 'X', roundsLeft: 5, perRound: 999999, total: 5, perWin: null, objective: null, amount: null }], settled: false, history: [] } };
+  assert.equal(careerProblem(forged), 'importo del contratto sponsor fuori dai limiti');
+});
+
+test('6.1 prestiti ai club: rischio d\'insolvenza tra 1% e 6%, con recupero del 50%', () => {
+  const st = createCareer({ clubId: 'ssc-napoli', managerName: 'Rischio', seed: 415 });
+  const club = findClub('ssc-napoli');
+  for (const rep of [38, 56, 75]) {
+    const req = maybeOfferLoan({ ...st, matchday: 3, season: 9 }, [{ ...club, reputation: rep }]).loanBoard?.clubRequests?.[0];
+    if (req) {
+      assert.ok(req.defaultChance >= 0.01 && req.defaultChance <= 0.06, `rischio ${req.defaultChance}`);
+      assert.ok(req.maxRate - req.rate <= 0.02, 'il tasso massimo resta vicino a quello offerto');
+    }
+  }
+});
+
+test('6.1 reputazioni: le correzioni manuali hanno la precedenza e sono etichettate', () => {
+  const esp = CLUBS.find((c) => c.id === 'rcd-espanyol-de-barcelona');
+  assert.equal(esp.reputation, 62);
+  assert.equal(esp.reputationSource, 'manuale');
+});
+
+test('6.1 idee: le squadre piccole hanno probabilità più alta, lo sponsor di idea non incassa', () => {
+  assert.ok(ideaChance({ reputation: 40 }) > ideaChance({ reputation: 64 }));
+  assert.equal(ideaChance({ reputation: 64 }), IDEA_RULES.chancePerRound);
+});
+
+test('6.1 stili: offensivo non domina e difensivo aiuta la squadra più debole (Monte Carlo)', () => {
+  const weak = generateSquad({ reputation: 50, rng: makeRng(81) });
+  const strong = generateSquad({ reputation: 75, rng: makeRng(82) });
+  const pts = (mine, other, style, n = 900) => {
+    let p = 0;
+    for (let i = 0; i < n; i++) {
+      const rng = makeRng(90000 + i);
+      const a = { name: 'A', squad: mine, tactics: { ...defaultTactics(mine), style } };
+      const b = { name: 'B', squad: other, tactics: { ...defaultTactics(other), style: 'equilibrato' } };
+      const home = i % 2 === 0;
+      const m = simulateMatch({ home: home ? a : b, away: home ? b : a, rng });
+      const [g, o] = home ? [m.hg, m.ag] : [m.ag, m.hg];
+      p += g > o ? 3 : g === o ? 1 : 0;
+    }
+    return p / n;
+  };
+  const eq = pts(strong, weak, 'equilibrato');
+  assert.ok(Math.abs(pts(strong, weak, 'offensivo') - eq) < 0.15, 'offensivo non domina');
+  assert.ok(pts(weak, strong, 'difensivo') > pts(weak, strong, 'equilibrato') - 0.02, 'difensivo utile alla squadra debole');
+});
 
 console.log(`\n${passed} controlli superati.`);

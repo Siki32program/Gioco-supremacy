@@ -13,8 +13,8 @@ export const OUT_OF_ROLE_FACTOR = 0.8; // valutazione effettiva di un giocatore 
 // exposure: variazione della frequenza con cui gli avversari attaccano (il costo difensivo dello stile).
 export const STYLES = {
   equilibrato: { label: 'Equilibrato', attack: 0, defense: 0, attackChance: 0, exposure: 0, possession: 0 },
-  offensivo: { label: 'Offensivo', attack: 4, defense: -4, attackChance: 0.03, exposure: 0.03, possession: 2 },
-  difensivo: { label: 'Difensivo', attack: -4, defense: 4, attackChance: -0.03, exposure: -0.03, possession: -2 },
+  offensivo: { label: 'Offensivo', attack: 3, defense: -5, attackChance: 0.02, exposure: 0.04, possession: 2 },
+  difensivo: { label: 'Difensivo', attack: -3, defense: 5, attackChance: -0.02, exposure: -0.05, possession: -2 },
 };
 
 const byOverall = (a, b) => b.overall - a.overall;

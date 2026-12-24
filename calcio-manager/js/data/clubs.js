@@ -2,14 +2,17 @@
 // La reputazione (scala 35-85) deriva dalla classifica 2025-26: vedi tools/build-reputations.mjs.
 import { LEAGUES } from './leagues.js';
 import { REPUTATIONS, REPUTATION_SOURCE, REPUTATION_FALLBACK } from './reputations.js';
+import { REPUTATION_OVERRIDES } from './reputation-overrides.js';
 
 export function reputationFor(club) {
+  if (Object.hasOwn(REPUTATION_OVERRIDES, club.id)) return REPUTATION_OVERRIDES[club.id];
   return Object.hasOwn(REPUTATIONS, club.id) ? REPUTATIONS[club.id] : REPUTATION_FALLBACK;
 }
 
 // Da dove viene il valore: "classifica" (dato reale 2025-26) oppure "stima" (valore di base).
 // Legge la provenienza dalla mappa generata: 'classifica', 'stima' o 'manuale'. Mai dedotta dalla presenza in tabella.
 export function reputationSourceFor(club) {
+  if (Object.hasOwn(REPUTATION_OVERRIDES, club.id)) return 'manuale';
   return Object.hasOwn(REPUTATION_SOURCE, club.id) ? REPUTATION_SOURCE[club.id] : 'stima';
 }
 
